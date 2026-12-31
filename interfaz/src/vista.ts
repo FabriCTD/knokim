@@ -1,6 +1,7 @@
-import type { Bloque, Config } from './config.ts';
+import { type Bloque, type Config, type Llave, encima } from './config.ts';
 import { type EstadoServidor, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
 import { paisaje } from './paisaje.ts';
+import { htmlSelector } from './selector-color.ts';
 import { type Clave, fecha, limpiar, t } from './textos.ts';
 
 const trazo = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -36,6 +37,7 @@ export const HTML = `
   <div class="paso"></div>
   <div class="guiado-bajo"><button class="plano" data-atras></button><button class="tecla" data-seguir></button></div>
 </section>
+<section class="config" data-ta="configuracion" inert><nav></nav><div class="config-cuerpo paso"></div><button class="plano config-volver" data-seguir data-t="listo"></button></section>
 <div class="launcher">
   <aside>
     <div class="marca" data-tauri-drag-region>${LOGO}<span>knokim</span></div>
@@ -103,7 +105,8 @@ export function filasMundos(p: Tarjeta | undefined): string {
 export type Estado = EstadoServidor | 'consultando' | 'apagado';
 
 function gente(e: Estado | undefined, larga: boolean): string {
-  if (!e || e === 'consultando') return t('consultando');
+  if (!e) return t('sin_consultar');
+  if (e === 'consultando') return t('consultando');
   if (e === 'apagado') return t('apagado');
   if (larga) return t('gente_de', { n: e.gente, tope: e.tope });
   return e.gente ? t('gente', { n: e.gente }) : t('vacio');
@@ -142,10 +145,15 @@ export const opciones = (titulo: string, atributo: string, actual: string, lista
 const deConfig = (c: Config, clave: keyof Config, titulo: Clave, lista: [string, Clave, Clave?][]): string =>
   opciones(t(titulo), `data-clave="${clave}"`, String(c[clave]), lista.map(([v, n, d]) => [v, t(n), d && t(d)] as Opcion));
 
+/** Se recuerda entre repintados del paso. */
+export const selectorAbierto = { si: false };
 const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
 
 export const elegirFotos = (c: Config, fotos: string[]): string =>
   `<div class="fotos">${fotos.map((f, i) => `<button data-foto="${limpiar(f)}" aria-pressed="${c.fondo !== 'perfil' && c.fotos.includes(f)}" aria-label="${t('foto_n', { n: i + 1 })}"><img src="${limpiar(urlFoto(f, 240))}" alt="" loading="lazy"></button>`).join('')}<button class="sumar" data-sumar>${ICONOS.mas}<small>${t('tus_fotos')}</small></button></div>`;
+
+export const llaves = (c: Config, titulo: Clave, lista: Llave[]): string =>
+  `<fieldset><legend>${t(titulo)}</legend><div class="llaves">${lista.map((k) => `<button type="button" role="switch" data-llave="${k}" aria-checked="${!c.apagados.includes(k)}"><b>${t(`llave_${k}`)}</b><i></i></button>`).join('')}</div></fieldset>`;
 
 export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Config, fotos: string[]) => string }[] = [
   {
@@ -162,9 +170,11 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
     titulo: 'color_titulo',
     texto: 'color_texto',
     html: (c) =>
-      `<div class="colores">${COLORES.map((h) => `<button data-color="${h}" style="--h:${h}" aria-label="${t('color_n', { c: h })}" aria-pressed="${!c.colorDeFoto && c.color === h}"></button>`).join('')}<label class="otro">${t('otro')}<input type="color" value="${c.color}"></label></div>
+      `<div class="colores">${COLORES.map((h) => `<button data-color="${h}" style="--h:${h}" aria-label="${t('color_n', { c: h })}" aria-pressed="${!c.colorDeFoto && c.color === h}"></button>`).join('')}<button class="otro" data-otro-color aria-pressed="${!c.colorDeFoto && !COLORES.includes(c.color)}" style="--h:${COLORES.includes(c.color) ? 'var(--alto)' : c.color}; color:${COLORES.includes(c.color) ? 'inherit' : encima(c.color)}">${t('otro')}</button></div>
+      ${selectorAbierto.si ? htmlSelector(c.color) : ''}
       <div class="llaves"><button role="switch" aria-checked="${c.colorDeFoto}" data-clave="colorDeFoto" data-valor="${!c.colorDeFoto}"><b>${t('color_foto')}</b><i></i></button></div>
-      ${deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}`,
+      ${deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}
+      ${deConfig(c, 'esquinas', 'esquinas', [['rectas', 'esq_rectas'], ['suaves', 'esq_suaves'], ['redondas', 'esq_redondas']])}`,
   },
   {
     nombre: 'paso_fondo',
@@ -179,16 +189,16 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
     texto: 'portada_texto',
     html: (c) =>
       `<div class="orden">${c.orden.map((b, i) => `<div data-orden="${b}"><span class="agarre">${ICONOS.agarre}</span><b>${t(b)}</b><button class="flecha" data-subir="${b}" aria-label="${t('subir_x', { x: t(b) })}"${i ? '' : ' disabled'}>${ICONOS.subir}</button><button role="switch" aria-label="${t('mostrar_x', { x: t(b) })}" aria-checked="${!c.ocultos.includes(b)}" data-ocultar="${b}"><i></i></button></div>`).join('')}</div>
-      ${deConfig(c, 'jugar', 'boton_jugar', [['menu', 'jugar_menu'], ['mundo', 'jugar_mundo'], ['servidor', 'jugar_servidor']])}
-      ${deConfig(c, 'alJugar', 'mientras', [['duerme', 'duerme'], ['cierra', 'cierra'], ['queda', 'queda']])}
       ${deConfig(c, 'menu', 'menu_izq', [['expande', 'menu_expande'], ['abierto', 'menu_abierto'], ['chico', 'menu_chico']])}
-      ${deConfig(c, 'lista', 'listas', [['comoda', 'comodas'], ['compacta', 'compactas']])}`,
+      ${deConfig(c, 'lista', 'listas', [['comoda', 'comodas'], ['compacta', 'compactas']])}
+      ${llaves(c, 'se_ve', ['titulo', 'datos', 'buscador', 'boton_perfil', 'boton_fondo'])}`,
   },
   {
     nombre: 'paso_movimiento',
     titulo: 'mov_titulo',
     texto: 'mov_texto',
-    html: (c) => deConfig(c, 'movimiento', 'animaciones', [['epico', 'epico', 'epico_d'], ['suave', 'suave', 'suave_d'], ['quieto', 'quieto', 'quieto_d']]),
+    html: (c) =>
+      `${deConfig(c, 'movimiento', 'animaciones', [['epico', 'epico', 'epico_d'], ['suave', 'suave', 'suave_d'], ['quieto', 'quieto', 'quieto_d']])}${c.movimiento === 'epico' ? llaves(c, 'de_a_una', ['relieve', 'golpes', 'temblor', 'entradas']) : ''}`,
   },
   {
     nombre: 'paso_sonido',
@@ -197,5 +207,14 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
     html: (c) =>
       `${deConfig(c, 'sonido', 'donde_suena', [['todo', 'en_todo'], ['jugar', 'solo_jugar'], ['nada', 'en_nada']])}${deConfig(c, 'teclado', 'tecla', [['suave', 'tecla_suave'], ['seca', 'tecla_seca'], ['grave', 'tecla_grave']])}
       <label class="volumen">${t('volumen')}<input type="range" data-volumen min="0" max="1" step="0.05" value="${c.volumen}"></label>`,
+  },
+  {
+    nombre: 'paso_juego',
+    titulo: 'juego_titulo',
+    texto: 'juego_texto',
+    html: (c) =>
+      `${deConfig(c, 'jugar', 'boton_jugar', [['menu', 'jugar_menu'], ['mundo', 'jugar_mundo'], ['servidor', 'jugar_servidor']])}
+      ${deConfig(c, 'alJugar', 'mientras', [['duerme', 'duerme'], ['cierra', 'cierra'], ['queda', 'queda']])}
+      ${llaves(c, 'avisos', ['avisos_mods', 'ping'])}`,
   },
 ];

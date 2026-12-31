@@ -18,6 +18,7 @@ pub fn mostrar(app: &AppHandle) {
         "config": *k.config.lock().unwrap(),
         "panorama": ordenes::panorama(&k).ok(),
         "idioma": k.idioma,
+        "ram": (f64::from(knokim_nucleo::rendimiento::memoria_total_mb()) / 1024.0).round(),
     });
     let guion = format!("window.__KNOKIM__={}", datos.to_string().replace("</", "<\\/"));
     let v = WebviewWindowBuilder::new(app, NOMBRE, WebviewUrl::default())

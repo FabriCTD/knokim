@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
-export async function abrir({ datos, exe = 'target/debug/knokim.exe', puerto = 9333 }) {
+export async function abrir({ datos, exe = process.env.KNOKIM_EXE ?? 'target/debug/knokim.exe', puerto = 9333 }) {
   const inicio = performance.now();
   const proceso = spawn(exe, [], {
     env: { ...process.env, KNOKIM_DATOS: datos, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto}` },

@@ -100,7 +100,53 @@ export interface Catalogo {
   versions: { id: string; type: string; releaseTime: string }[];
 }
 
+export type TipoPieza = 'mundo' | 'mod' | 'servidor' | 'recurso' | 'shader' | 'capturas' | 'ajustes' | 'config';
+
+export interface Pieza {
+  tipo: TipoPieza;
+  ruta: string;
+  nombre: string;
+  detalle: string;
+  tam: number;
+  jugado: number;
+}
+
+export interface Propuesta {
+  nombre: string;
+  mc: string;
+  loader: Loader;
+  loader_version: string;
+  de: 'oficial' | 'prism';
+  piezas: Pieza[];
+}
+
+export interface CuentaVista {
+  uuid: string;
+  nombre: string;
+  activa: boolean;
+  skins: { url: string; state: string; variant: string }[];
+  capas: { id: string; url: string; state: string; alias: string }[];
+}
+
+export interface Espacio {
+  perfiles: number;
+  juego: number;
+  java: number;
+  temporal: number;
+  libre: number;
+}
+
 interface Ordenes {
+  cuentas: [Record<string, never>, CuentaVista[]];
+  entrar_cuenta: [{ listo: string }, CuentaVista[]];
+  elegir_cuenta: [{ uuid: string }, CuentaVista[]];
+  quitar_cuenta: [{ uuid: string }, CuentaVista[]];
+  medir_espacio: [Record<string, never>, Espacio];
+  limpiar_temporal: [Record<string, never>, null];
+  abrir_datos: [Record<string, never>, null];
+  mirar_otros: [Record<string, never>, Propuesta[]];
+  traer: [{ elecciones: { propuesta: number; nombre: string; piezas: number[] }[] }, Perfil[]];
+  cancelar_traer: [Record<string, never>, null];
   ver: [Record<string, never>, Panorama];
   guardar_config: [{ config: Config }, null];
   catalogo: [Record<string, never>, Catalogo];
@@ -128,7 +174,7 @@ interface Ordenes {
 
 export const pedir = <K extends keyof Ordenes>(orden: K, datos: Ordenes[K][0]): Promise<Ordenes[K][1]> => invoke(orden, datos);
 
-export const imagen = (tipo: 'mundo' | 'foto' | 'fondo' | 'mod' | 'skin', partes: string[], ancho = 0): string =>
+export const imagen = (tipo: 'mundo' | 'foto' | 'fondo' | 'mod' | 'skin' | 'traer', partes: string[], ancho = 0): string =>
   `http://imagen.localhost/${[tipo, ...partes].map(encodeURIComponent).join('/')}${ancho ? `?ancho=${ancho}` : ''}`;
 
 export function explicar(e: unknown): string {

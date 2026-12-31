@@ -1,9 +1,10 @@
 //! `http://imagen.localhost/<tipo>/<perfil>/<archivo>?ancho=n`: lo único del disco que la interfaz puede ver.
+use crate::Knokim;
 use knokim_nucleo::{Res, Falla, mods, perfiles, rutas::{Rutas, dentro, escribir}};
 use std::path::{Path, PathBuf};
 use tauri::http::{Response, StatusCode, Uri};
 
-pub fn responder(r: &Rutas, uri: &Uri) -> Response<Vec<u8>> {
+pub fn responder(k: &Knokim, uri: &Uri) -> Response<Vec<u8>> {
     let armar = |s: StatusCode, tipo: &str, b: Vec<u8>| {
         Response::builder()
             .status(s)
@@ -13,7 +14,7 @@ pub fn responder(r: &Rutas, uri: &Uri) -> Response<Vec<u8>> {
             .body(b)
             .unwrap_or_default()
     };
-    match buscar(r, uri) {
+    match buscar(k, uri) {
         Ok(b) => {
             let tipo = if b.starts_with(b"\x89PNG") { "image/png" } else if b.starts_with(b"RIFF") { "image/webp" } else { "image/jpeg" };
             armar(StatusCode::OK, tipo, b)
@@ -39,7 +40,8 @@ fn descifrar(s: &str) -> String {
     String::from_utf8_lossy(&v).into_owned()
 }
 
-fn buscar(r: &Rutas, uri: &Uri) -> Res<Vec<u8>> {
+fn buscar(k: &Knokim, uri: &Uri) -> Res<Vec<u8>> {
+    let r = &k.rutas;
     let p: Vec<_> = uri.path().trim_start_matches('/').split('/').map(descifrar).collect();
     let ancho = uri.query().and_then(|q| q.strip_prefix("ancho=")).and_then(|n| n.parse::<u32>().ok()).filter(|n| (16..=2560).contains(n));
     let no = || Falla::nueva("no_existe");
@@ -59,6 +61,14 @@ fn buscar(r: &Rutas, uri: &Uri) -> Res<Vec<u8>> {
             let b = mods::icono(&ruta).and_then(|b| achicar(&b, 96)).unwrap_or_default();
             escribir(&copia, &b)?;
             if b.is_empty() { Err(no()) } else { Ok(b) }
+        }
+        ["traer", propuesta, pieza] => {
+            let ruta = {
+                let v = k.propuestas.lock().unwrap();
+                let p = propuesta.parse::<usize>().ok().and_then(|i| v.get(i)).ok_or_else(no)?;
+                p.origen.join(&pieza.parse::<usize>().ok().and_then(|i| p.piezas.get(i)).ok_or_else(no)?.ruta)
+            };
+            if ruta.is_dir() { Ok(std::fs::read(ruta.join("icon.png"))?) } else { mods::icono(&ruta).and_then(|b| achicar(&b, 96)).ok_or_else(no) }
         }
         _ => Err(no()),
     }

@@ -2,19 +2,22 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
-import { type Bloque, type Config, INICIAL, colorDe, completar, encima, legible } from './config.ts';
+import { type Bloque, type Config, type Llave, INICIAL, colorDe, completar, encima, legible } from './config.ts';
 import { avisar, llano, todos, traducir, uno } from './dom.ts';
-import { type Avance, type Falla, type Novedad, type Panorama, type Servidor, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
+import { type Avance, type Falla, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { PantallaMods } from './pantalla-mods.ts';
 import { PantallaCrear, PantallaPerfil } from './pantalla-perfil.ts';
+import { PantallaTraer } from './pantalla-traer.ts';
+import { prepararSelector } from './selector-color.ts';
+import { SECCIONES, htmlConfig } from './config-vista.ts';
 import { Sonido } from './sonido.ts';
 import { Tapa } from './tapa.ts';
-import { type Clave, type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
-import { type Estado, HTML, ICONOS, PASOS, dibujo, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
+import { type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
+import { type Estado, HTML, ICONOS, PASOS, selectorAbierto, dibujo, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
 
 declare global {
   interface Window {
-    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma };
+    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number };
   }
 }
 
@@ -23,7 +26,7 @@ interface Destino {
   valor: string;
   nombre: string;
 }
-type Pagina = 'inicio' | 'mods' | 'crear' | 'perfil';
+type Pagina = 'inicio' | 'mods' | 'crear' | 'perfil' | 'traer';
 type Final = { estado: string; perfil: string; codigo?: number; falla?: Falla };
 
 const SUAVE = 'cubic-bezier(.16,1,.3,1)';
@@ -63,6 +66,7 @@ const vistos = new Map<string, number>();
 const nuevos = new Map<string, Novedad[]>();
 
 const quieto = (): boolean => config.movimiento === 'quieto';
+const usa = (k: Llave): boolean => !config.apagados.includes(k);
 const actual = (): Tarjeta | undefined => perfiles[perfil];
 const fotos = (): string[] => [...fondos.map((f) => `fondo/${f}`), ...perfiles.flatMap((p) => p.fotos.slice(0, 12).map((f) => `${p.id}/${f}`))].slice(0, 36);
 
@@ -151,6 +155,7 @@ function reunirServidores(): void {
 
 let repinta = 0;
 function consultar(): void {
+  if (!usa('ping')) return;
   for (const { direccion } of servidores.slice(0, 24)) {
     if (Date.now() - (vistos.get(direccion) ?? 0) < 60_000) continue;
     vistos.set(direccion, Date.now());
@@ -207,7 +212,7 @@ async function mirarMods(): Promise<void> {
     const lista = await pedir('listar_mods', { perfil: p.id });
     modsDe.set(p.id, lista.map((m) => ({ archivo: m.archivo, nombre: m.ficha.nombre })));
     if (actual() === p) pintarMods();
-    if (nuevos.has(p.id)) return;
+    if (nuevos.has(p.id) || !usa('avisos_mods')) return;
     nuevos.set(p.id, await pedir('novedades', { perfil: p.id }));
     if (actual() === p) pintarMods();
   } catch (e) {
@@ -365,6 +370,15 @@ const pantallaCrear = new PantallaCrear(pagina, async (id) => {
 });
 const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'));
 
+const pantallaTraer = new PantallaTraer(
+  pagina,
+  async (id) => {
+    await recargar(id);
+    if (id) ir('inicio');
+  },
+  () => ir('crear'),
+);
+
 function ir(a: Pagina | 'buscar-mods'): void {
   if (fase !== 'quieto') return;
   cerrarGlobo();
@@ -384,6 +398,7 @@ function ir(a: Pagina | 'buscar-mods'): void {
   if (va === 'inicio') pagina.replaceChildren();
   else if (va === 'mods') void pantallaMods.abrir(p!, a === 'buscar-mods' ? 'modrinth' : 'instalados');
   else if (va === 'crear') void pantallaCrear.abrir();
+  else if (va === 'traer') void pantallaTraer.abrir(!perfiles.length);
   else pantallaPerfil.abrir(p!);
   // La entrada se repite aunque la pantalla ya estuviera abierta con otro contenido.
   pagina.style.animation = 'none';
@@ -409,7 +424,7 @@ function arrancar(): void {
   const [x, y] = lugar(jugar);
   tapa.golpear(x, y);
   setTimeout(() => tapa.golpear(x, y), 130);
-  if (config.movimiento === 'epico') {
+  if (config.movimiento === 'epico' && usa('temblor')) {
     launcher.animate([{ transform: 'none' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(2px,-1px)' }, { transform: 'none' }, { transform: 'translate(3px,1px)' }, { transform: 'none' }], { duration: 260 });
   }
   // El ancho queda fijo para que el texto de la carga no mueva el botón.
@@ -495,7 +510,9 @@ function aplicar(): void {
   pintarColor(config.color);
   Object.assign(app.dataset, { tono: config.tono, tamano: config.tamano, menu: config.menu, lista: config.lista, mov: config.movimiento });
   tapa.quieto = quieto();
-  tapa.relieve = config.movimiento === 'epico' ? 1 : 0;
+  app.dataset['esquinas'] = config.esquinas;
+  app.dataset['apagados'] = config.apagados.join(' ');
+  tapa.relieve = config.movimiento === 'epico' && usa('relieve') ? 1 : 0;
   Object.assign(sonido, { tecla: config.teclado, volumen: config.volumen, donde: config.sonido });
   const abajo = uno('.abajo');
   const cajas = todos('.bloque', abajo);
@@ -522,25 +539,127 @@ function cambiar(c: Partial<Config>): void {
 }
 
 function pintarPaso(entra = true): void {
-  const p = PASOS[paso]!;
-  const caja = uno('.paso');
+  if (modo === 'ajustes') return pintarConfig(entra);
+  const lista = PASOS;
+  const p = lista[paso]!;
+  const caja = uno('.guiado .paso');
   const alto = caja.scrollTop;
   caja.innerHTML = `<h2>${t(p.titulo)}</h2><p>${t(p.texto)}</p>${p.html(config, fotos())}`;
   caja.classList.toggle('entra', entra);
   caja.scrollTop = entra ? 0 : alto;
-  uno('.pestanas').innerHTML = PASOS.map((x, i) => `<button role="tab" data-paso="${i}" aria-selected="${i === paso}">${t(x.nombre)}</button>`).join('');
-  const ultimo = paso === PASOS.length - 1;
-  uno('[data-atras]').textContent = t(modo === 'inicio' ? (paso ? 'atras' : 'saltear') : 'original');
-  uno('[data-seguir]').textContent = t(modo === 'ajustes' ? 'listo' : ultimo ? 'entrar' : 'seguir');
+  uno('.pestanas').innerHTML = lista.map((x, i) => `<button role="tab" data-paso="${i}" aria-selected="${i === paso}">${t(x.nombre)}</button>`).join('');
+  const ultimo = paso === lista.length - 1;
+  uno('[data-atras]').textContent = t(paso ? 'atras' : 'saltear');
+  uno('.guiado [data-seguir]').textContent = t(ultimo ? 'entrar' : 'seguir');
+  conectarSelector(caja);
 }
+
+/* Configuración: una pantalla propia, distinta del primer uso */
+
+const configurador = uno('.config');
+let cuentas: CuentaVista[] | undefined;
+let entrando = false;
+let espacio: Espacio | undefined;
+
+function conectarSelector(caja: HTMLElement): void {
+  const s = caja.querySelector<HTMLElement>('.selector');
+  if (!s) return;
+  prepararSelector(
+    s,
+    (c) => {
+      // Arrastrando no hay transición ni guardado: medio segundo por cada paso trababa toda la ventana.
+      app.toggleAttribute('data-eligiendo', true);
+      pintarColor(c);
+      const b = caja.querySelector<HTMLElement>('[data-otro-color]');
+      b?.style.setProperty('--h', c);
+      b?.style.setProperty('color', encima(c));
+    },
+    (c) => {
+      app.toggleAttribute('data-eligiendo', false);
+      config = { ...config, color: c, colorDeFoto: false };
+      guardar();
+      caja.querySelectorAll('[data-color]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      caja.querySelector('[data-otro-color]')?.setAttribute('aria-pressed', 'true');
+    },
+  );
+}
+
+function pintarConfig(entra = true): void {
+  const s = SECCIONES[paso]!;
+  const caja = uno('.config-cuerpo');
+  const alto = caja.scrollTop;
+  const foco = document.activeElement instanceof HTMLElement && caja.contains(document.activeElement) ? document.activeElement.dataset : undefined;
+  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), cuentas, entrando, espacio, ram: llegada.ram });
+  // Cambiar una opción repinta la sección: quien usa teclado sigue parado en el mismo lugar.
+  if (foco) [...caja.querySelectorAll<HTMLElement>('button, input')].find((b) => JSON.stringify({ ...b.dataset }) === JSON.stringify({ ...foco }))?.focus({ preventScroll: true });
+  caja.classList.toggle('entra', entra);
+  caja.scrollTop = entra ? 0 : alto;
+  app.toggleAttribute('data-mira', !!s.mira);
+  uno('nav', configurador).innerHTML = `<h1>${t('configuracion')}</h1>${SECCIONES.map((x, i) => `<button data-paso="${i}"${i === paso ? ' aria-current="page"' : ''}>${t(x.nombre)}</button>`).join('')}<button class="original" data-atras>${t('original')}</button>`;
+  conectarSelector(caja);
+  if (!entra) return;
+  if (s.id === 'cuentas') void traerCuentas(pedir('cuentas', {}));
+  if (s.id === 'espacio') void medirEspacio();
+}
+
+async function traerCuentas(p: Promise<CuentaVista[]>): Promise<void> {
+  try {
+    cuentas = await p;
+  } catch (e) {
+    avisar(explicar(e));
+  }
+  entrando = false;
+  if (modo === 'ajustes') pintarConfig(false);
+}
+
+async function medirEspacio(): Promise<void> {
+  try {
+    espacio = await pedir('medir_espacio', {});
+    if (modo === 'ajustes') pintarConfig(false);
+  } catch (e) {
+    avisar(explicar(e));
+  }
+}
+
+configurador.addEventListener('click', (e) => {
+  const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
+  if (!d) return;
+  if ('memoriaGeneral' in d) {
+    cambiar({ memoria: config.memoria === null ? 4 : null });
+    pintarConfig(false);
+  } else if ('entrarCuenta' in d) {
+    entrando = true;
+    void traerCuentas(pedir('entrar_cuenta', { listo: t('cuenta_lista') }));
+    pintarConfig(false);
+  } else if (d['usarCuenta']) void traerCuentas(pedir('elegir_cuenta', { uuid: d['usarCuenta'] }));
+  else if (d['quitarCuenta']) void traerCuentas(pedir('quitar_cuenta', { uuid: d['quitarCuenta'] }));
+  else if ('abrirDatos' in d) void pedir('abrir_datos', {}).catch((x: unknown) => avisar(explicar(x)));
+  else if ('limpiarTemporal' in d) void pedir('limpiar_temporal', {}).then(medirEspacio, (x: unknown) => avisar(explicar(x)));
+});
+
+configurador.addEventListener('input', (e) => {
+  const c = e.target as HTMLInputElement;
+  const clave = c.dataset['campo'];
+  if (clave === 'javaExtra') config = { ...config, javaExtra: c.value };
+  else if (clave === 'memoria') {
+    config = { ...config, memoria: Number(c.value) };
+    uno('output', c.parentElement!).textContent = t('mb_n', { n: Number(c.value) });
+  } else if (clave === 'ancho' || clave === 'alto') {
+    const n = Number(c.value);
+    if (!Number.isInteger(n) || n < 320 || n > 8192) return;
+    config = { ...config, [clave]: n };
+  } else return;
+  guardar();
+});
 
 function abrirConfig(m: 'inicio' | 'ajustes', p = 0): void {
   if (fase !== 'quieto') return;
+  if (m === 'inicio') void pantallaTraer.buscar().catch(() => undefined);
   ir('inicio');
   modo = m;
   paso = p;
   app.dataset['modo'] = m;
-  guiado.removeAttribute('inert');
+  (m === 'inicio' ? guiado : configurador).removeAttribute('inert');
   launcher.setAttribute('inert', '');
   pintarPaso();
 }
@@ -549,11 +668,16 @@ function cerrarConfig(): void {
   const eraInicio = modo === 'inicio';
   modo = 'uso';
   delete app.dataset['modo'];
+  app.removeAttribute('data-mira');
+  selectorAbierto.si = false;
   guiado.setAttribute('inert', '');
+  configurador.setAttribute('inert', '');
   launcher.removeAttribute('inert');
   guardar();
   tapa.golpear(0.5, 0.5);
-  if (eraInicio && !perfiles.length) setTimeout(() => ir('crear'), quieto() ? 0 : 500);
+  if (!eraInicio || perfiles.length) return;
+  // Si no hay nada para traer, se arma el primer perfil desde cero.
+  setTimeout(() => void pantallaTraer.buscar().then((v) => ir(v.length ? 'traer' : 'crear'), () => ir('crear')), quieto() ? 0 : 500);
 }
 
 function poner(clave: keyof Config, crudo: string): void {
@@ -649,7 +773,8 @@ function reunir(): Resultado[] {
         },
       })),
     ),
-    ...PASOS.map((p, i) => ({ nombre: t('configurar_x', { x: t(p.nombre).toLowerCase() }), detalle: t('configuracion'), dibujo: ICONOS.configurar, hacer: () => abrirConfig('ajustes', i) })),
+    { nombre: t('traer_titulo'), detalle: t('configuracion'), dibujo: ICONOS.mas, hacer: () => ir('traer') },
+    ...SECCIONES.map((p, i) => ({ nombre: t('configurar_x', { x: t(p.nombre).toLowerCase() }), detalle: t('configuracion'), dibujo: ICONOS.configurar, hacer: () => abrirConfig('ajustes', i) })),
   ];
 }
 
@@ -698,9 +823,13 @@ function llevarHalo(fila: HTMLElement): void {
 }
 
 function navegar(a: string): void {
-  if (a === 'configurar') abrirConfig('ajustes', 1);
-  else if (a === 'inicio' || a === 'mods' || a === 'crear' || a === 'perfil' || a === 'buscar-mods') ir(a);
-  else avisar(t('todavia_no', { x: t((a === 'skins' ? 'skins' : 'tu_cuenta') satisfies Clave) }));
+  if (a === 'configurar') abrirConfig('ajustes', SECCIONES.findIndex((s) => s.id === 'juego'));
+  else if (a === 'cuenta') abrirConfig('ajustes', 0);
+  else if (a === 'inicio' || a === 'mods' || a === 'crear' || a === 'perfil' || a === 'buscar-mods' || a === 'traer') {
+    if (modo !== 'uso') cerrarConfig();
+    ir(a);
+  }
+  else avisar(t('todavia_no', { x: t('skins') }));
 }
 
 document.addEventListener('click', (e) => {
@@ -741,7 +870,16 @@ document.addEventListener('click', (e) => {
   else if (d['clave']) {
     poner(d['clave'] as keyof Config, d['valor']!);
     refrescarFotos();
+  } else if (d['llave']) {
+    const k = d['llave'] as Llave;
+    cambiar({ apagados: usa(k) ? [...config.apagados, k] : config.apagados.filter((x) => x !== k) });
+    if (k === 'ping' || k === 'avisos_mods') pintarPerfil();
+    pintarPaso(false);
+  } else if ('otroColor' in d) {
+    selectorAbierto.si = !selectorAbierto.si;
+    pintarPaso(false);
   } else if (d['color']) {
+    selectorAbierto.si = false;
     cambiar({ color: d['color'], colorDeFoto: false });
     pintarPaso(false);
   } else if (d['subir']) {
@@ -762,8 +900,8 @@ document.addEventListener('click', (e) => {
     pintarPaso();
   } else if ('atras' in d) {
     if (modo === 'ajustes') {
-      // El idioma y los últimos servidores no son diseño.
-      cambiar({ ...structuredClone(INICIAL), idioma: config.idioma, ultimos: config.ultimos });
+      // El idioma, la memoria y los últimos servidores no son diseño.
+      cambiar({ ...structuredClone(INICIAL), idioma: config.idioma, ultimos: config.ultimos, memoria: config.memoria, javaExtra: config.javaExtra });
       pintarPerfil();
       pintarPaso(false);
     } else if (paso) {
@@ -805,7 +943,7 @@ document.addEventListener('pointerdown', (e) => {
   const x = e.target as Element;
   const b = x.closest('button');
   if (b) sonido.bajar(b === jugar);
-  else if (x.closest('.sombra, .frente') && modo === 'uso') {
+  else if (x.closest('.sombra, .frente') && modo === 'uso' && usa('golpes')) {
     const m = tapa.lienzo.getBoundingClientRect();
     tapa.golpear((e.clientX - m.left) / m.width, (e.clientY - m.top) / m.height);
   }
@@ -876,8 +1014,7 @@ principal.addEventListener('pointerleave', () => tapa.tocar());
 
 document.addEventListener('input', (e) => {
   const c = e.target as HTMLInputElement;
-  if (c.type === 'color') cambiar({ color: c.value, colorDeFoto: false });
-  else if (c.matches('[data-volumen]')) {
+  if (c.matches('[data-volumen]')) {
     cambiar({ volumen: Number(c.value) });
     sonido.bajar(true);
   }

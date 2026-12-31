@@ -5,7 +5,7 @@ mod ordenes;
 mod partida;
 mod ventana;
 
-use knokim_nucleo::{Falla, Res, descargas::Descargador, rutas::{Rutas, escribir}};
+use knokim_nucleo::{Falla, Res, cuentas::{Cuentas, Servicios}, descargas::{Avance, Descargador}, importar::Propuesta, rutas::{Rutas, escribir}};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use tauri::{Manager, RunEvent, tray::TrayIconBuilder};
@@ -19,19 +19,28 @@ pub struct Knokim {
     /// Cómo terminó la última partida, para la ventana que se arma después.
     pub ultimo_final: Arc<Mutex<Option<Value>>>,
     pub idioma: String,
+    pub cuentas: Arc<Cuentas>,
+    /// Lo último que se encontró en otros launchers: la interfaz elige por posición y nunca manda rutas.
+    pub propuestas: Arc<Mutex<Vec<Propuesta>>>,
+    pub trayendo: Arc<Mutex<Option<Arc<Avance>>>>,
 }
 
 impl Knokim {
     fn nuevo() -> Res<Self> {
         let rutas = Rutas::del_sistema()?;
         let config = std::fs::read(rutas.base.join("config.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+        let descargador = Arc::new(Descargador::nuevo()?);
+        let cuentas = Arc::new(Cuentas::nuevas(&rutas, descargador.cliente.clone(), Servicios::reales()));
         Ok(Self {
             rutas,
-            descargador: Arc::new(Descargador::nuevo()?),
+            descargador,
             config: Arc::new(Mutex::new(config)),
             partida: Arc::default(),
             ultimo_final: Arc::default(),
             idioma: knokim_nucleo::rendimiento::idioma(),
+            cuentas,
+            propuestas: Arc::default(),
+            trayendo: Arc::default(),
         })
     }
 
@@ -70,7 +79,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(k)
         .register_asynchronous_uri_scheme_protocol("imagen", |ctx, pedido, responder| {
-            let r = ctx.app_handle().state::<Knokim>().rutas.clone();
+            let r = ctx.app_handle().state::<Knokim>().inner().clone();
             tauri::async_runtime::spawn_blocking(move || responder.respond(imagenes::responder(&r, pedido.uri())));
         })
         .invoke_handler(tauri::generate_handler![
@@ -97,6 +106,16 @@ fn main() {
             ordenes::abrir_carpeta,
             ordenes::jugar,
             ordenes::cancelar,
+            ordenes::cuentas,
+            ordenes::entrar_cuenta,
+            ordenes::elegir_cuenta,
+            ordenes::quitar_cuenta,
+            ordenes::medir_espacio,
+            ordenes::limpiar_temporal,
+            ordenes::abrir_datos,
+            ordenes::mirar_otros,
+            ordenes::traer,
+            ordenes::cancelar_traer,
         ])
         .setup(|app| {
             ventana::mostrar(app.handle());

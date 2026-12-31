@@ -3,8 +3,8 @@ use crate::{Knokim, ventana};
 use knokim_nucleo::{
     Falla, Res,
     descargas::Avance,
-    juego::{self, Entrada, Sesion},
-    perfiles, rendimiento,
+    juego::{self, Entrada, Ventana},
+    perfiles::{self, General}, rendimiento,
 };
 use serde_json::json;
 use std::{sync::Arc, time::{Duration, Instant}};
@@ -56,10 +56,28 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
             }
         })
     };
-    let sesion = Sesion::demo();
+    let sesion = match k.cuentas.sesion().await {
+        Ok(s) => s,
+        Err(e) => {
+            reloj.abort();
+            return Err(e);
+        }
+    };
     let cuantos = std::fs::read_dir(perfiles::carpeta_juego(&k.rutas, perfil)?.join("mods")).map_or(0, |l| l.count());
-    let memoria = rendimiento::memoria_sugerida(rendimiento::memoria_total_mb(), cuantos);
-    let abierto = perfiles::abrir(&k.descargador, &k.rutas, perfil, &sesion, memoria, entrada, avance).await;
+    let general = {
+        let c = k.config.lock().unwrap();
+        let n = |x: &str| c[x].as_u64().unwrap_or(0) as u32;
+        General {
+            memoria_mb: c["memoria"].as_f64().map_or_else(|| rendimiento::memoria_sugerida(rendimiento::memoria_total_mb(), cuantos), |g| ((g * 1024.0) as u32).max(512)),
+            java_extra: c["javaExtra"].as_str().unwrap_or_default().split_whitespace().filter(|a| a.starts_with('-')).map(String::from).collect(),
+            ventana: match c["ventana"].as_str() {
+                Some("completa") => Ventana::Completa,
+                Some("medida") => Ventana::Medida(n("ancho").clamp(320, 8192), n("alto").clamp(240, 8192)),
+                _ => Ventana::Normal,
+            },
+        }
+    };
+    let abierto = perfiles::abrir(&k.descargador, &k.rutas, perfil, &sesion, &general, entrada, avance).await;
     let mut g = match abierto {
         Ok(g) => g,
         Err(e) => {

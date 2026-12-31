@@ -3,6 +3,8 @@ import type { Idioma } from './textos.ts';
 
 export type Bloque = 'mundos' | 'servidores' | 'mods';
 
+export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas';
+
 export interface Config {
   color: string;
   colorDeFoto: boolean;
@@ -22,6 +24,16 @@ export interface Config {
   volumen: number;
   sonido: 'todo' | 'jugar' | 'nada';
   idioma: Idioma | 'sistema';
+  /** Para los perfiles que no eligieron la suya. En GB; null es automática. */
+  memoria: number | null;
+  javaExtra: string;
+  ventana: 'normal' | 'medida' | 'completa';
+  ancho: number;
+  alto: number;
+  dependencias: 'preguntar' | 'solas';
+  esquinas: 'rectas' | 'suaves' | 'redondas';
+  /** Lo que la persona apagó, de a una cosa. */
+  apagados: Llave[];
   /** Dónde se jugó por última vez en cada perfil. */
   ultimos: Record<string, string>;
 }
@@ -44,6 +56,14 @@ export const INICIAL: Config = {
   volumen: 0.5,
   sonido: 'todo',
   idioma: 'sistema',
+  memoria: null,
+  javaExtra: '',
+  ventana: 'normal',
+  ancho: 1280,
+  alto: 720,
+  dependencias: 'preguntar',
+  esquinas: 'suaves',
+  apagados: [],
   ultimos: {},
 };
 

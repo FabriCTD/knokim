@@ -1,19 +1,23 @@
 use crate::{Knokim, partida};
 use knokim_nucleo::{
     Falla, Res,
+    cuentas::Vista,
     descargas::Avance,
+    importar::{self, Eleccion, Propuesta},
     loaders::{self, Loader},
     mods::{self, Mod},
     modrinth::{self, Hallazgos, Novedad},
     mundos::{self, Mundo},
     perfiles::{self, Perfil},
+    rendimiento,
     servidores::{self, Estado, Servidor},
     versiones,
 };
 use serde::Serialize;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, State};
+use std::{sync::Arc, time::Duration};
+use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
 
 type K<'a> = State<'a, Knokim>;
@@ -240,4 +244,107 @@ pub fn cancelar(k: K<'_>) {
     if let Some(p) = k.partida.lock().unwrap().as_ref() {
         p.avance.cancelar();
     }
+}
+
+/// Solo lee: los originales no se tocan.
+#[tauri::command]
+pub async fn mirar_otros(k: K<'_>) -> Res<Vec<Propuesta>> {
+    // Sin internet solo se pierde el perfil que dice "la última versión".
+    let ultima = versiones::catalogo(&k.descargador, &k.rutas).await.map(|c| c.latest.release).unwrap_or_default();
+    let v = aparte(move || Ok(importar::buscar(&ultima))).await?;
+    *k.propuestas.lock().unwrap() = v.clone();
+    Ok(v)
+}
+
+#[tauri::command]
+pub async fn traer(app: AppHandle, k: K<'_>, elecciones: Vec<Eleccion>) -> Res<Vec<Perfil>> {
+    let avance = Arc::new(Avance::default());
+    {
+        let mut t = k.trayendo.lock().unwrap();
+        if t.is_some() {
+            return Err(Falla::nueva("ya_trayendo"));
+        }
+        *t = Some(avance.clone());
+    }
+    let reloj = {
+        let avance = avance.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let _ = app.emit("avance_traer", avance.foto());
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+    };
+    let (r, v) = (k.rutas.clone(), k.propuestas.lock().unwrap().clone());
+    let hecho = aparte(move || importar::traer(&r, &v, &elecciones, &avance)).await;
+    reloj.abort();
+    *k.trayendo.lock().unwrap() = None;
+    hecho
+}
+
+#[tauri::command]
+pub fn cancelar_traer(k: K<'_>) {
+    if let Some(a) = k.trayendo.lock().unwrap().as_ref() {
+        a.cancelar();
+    }
+}
+
+#[tauri::command]
+pub fn cuentas(k: K<'_>) -> Res<Vec<Vista>> {
+    k.cuentas.ver()
+}
+
+#[tauri::command]
+pub async fn entrar_cuenta(app: AppHandle, k: K<'_>, listo: String) -> Res<Vec<Vista>> {
+    k.cuentas.entrar(|u| app.opener().open_url(u, None::<&str>).map_err(|e| Falla::nueva("archivo").por(e)), &listo).await?;
+    crate::ventana::mostrar(&app);
+    k.cuentas.ver()
+}
+
+#[tauri::command]
+pub fn elegir_cuenta(k: K<'_>, uuid: String) -> Res<Vec<Vista>> {
+    k.cuentas.elegir(&uuid)?;
+    k.cuentas.ver()
+}
+
+#[tauri::command]
+pub fn quitar_cuenta(k: K<'_>, uuid: String) -> Res<Vec<Vista>> {
+    k.cuentas.quitar(&uuid)?;
+    k.cuentas.ver()
+}
+
+#[derive(Serialize)]
+pub struct Espacio {
+    perfiles: u64,
+    juego: u64,
+    java: u64,
+    temporal: u64,
+    libre: u64,
+}
+
+#[tauri::command]
+pub async fn medir_espacio(k: K<'_>) -> Res<Espacio> {
+    let r = k.rutas.clone();
+    aparte(move || {
+        std::fs::create_dir_all(&r.base)?;
+        let p = importar::peso;
+        Ok(Espacio { perfiles: p(&r.perfiles()), juego: p(&r.juego()), java: p(&r.java()), temporal: p(&r.temporal()), libre: rendimiento::espacio_libre(&r.base).unwrap_or(0) })
+    })
+    .await
+}
+
+/// Son miniaturas y descargas a medio hacer: se vuelven a crear solas.
+#[tauri::command]
+pub async fn limpiar_temporal(k: K<'_>) -> Res<()> {
+    if k.partida.lock().unwrap().is_some() {
+        return Err(Falla::nueva("ya_hay_partida"));
+    }
+    let t = k.rutas.temporal();
+    aparte(move || if t.exists() { Ok(std::fs::remove_dir_all(t)?) } else { Ok(()) }).await
+}
+
+#[tauri::command]
+pub fn abrir_datos(app: AppHandle, k: K<'_>) -> Res<()> {
+    std::fs::create_dir_all(&k.rutas.base)?;
+    app.opener().open_path(k.rutas.base.to_string_lossy(), None::<&str>).map_err(|e| Falla::nueva("archivo").por(e))
 }

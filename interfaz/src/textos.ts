@@ -30,4 +30,9 @@ export function fecha(segundos: number): string {
   return new Intl.DateTimeFormat(idioma, { day: 'numeric', month: 'short', ...(este ? {} : { year: 'numeric' }) }).format(d);
 }
 
+export function peso(bytes: number): string {
+  const [n, unidad] = bytes >= 1e9 ? [bytes / 1073741824, 'GB'] : bytes >= 1e6 ? [bytes / 1048576, 'MB'] : [bytes / 1024, 'KB'];
+  return `${new Intl.NumberFormat(idioma, { maximumFractionDigits: unidad === 'GB' ? 1 : 0 }).format(n)} ${unidad}`;
+}
+
 export const cifra = (n: number): string => new Intl.NumberFormat(idioma, { notation: n >= 10_000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);
