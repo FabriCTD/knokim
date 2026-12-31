@@ -1,0 +1,22 @@
+[package]
+name = "knokim-nucleo"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Núcleo de Knokim: descarga, prepara y abre Minecraft Java"
+
+[[bin]]
+name = "knokim-consola"
+path = "src/bin/consola.rs"
+
+[dependencies]
+futures-util = "0.3.34"
+hex = "0.4.3"
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json", "stream", "http2"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+sha1 = "0.11.0"
+sha2 = "0.11.3"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "fs", "process", "time", "sync", "io-util"] }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+zip = "9.10.1"
