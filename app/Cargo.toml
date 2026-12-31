@@ -5,6 +5,9 @@ edition = "2024"
 license = "GPL-3.0-only"
 description = "Launcher de Minecraft Java, gratis y de código abierto"
 
+[features]
+demo = ["knokim-nucleo/demo"]
+
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 knokim-nucleo = { path = "../nucleo" }

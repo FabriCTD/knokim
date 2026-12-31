@@ -15,7 +15,7 @@ try {
   await p.waitForTimeout(500);
   await foto('2-ingles');
   await p.click('[data-clave=idioma][data-valor=es]');
-  await p.click('[data-paso="5"]');
+  await p.click('[data-paso="7"]');
   await p.click('[data-seguir]');
   await p.waitForSelector('.linea', { timeout: 20000 });
   await p.click('[data-loader][data-valor=fabric]');

@@ -8,6 +8,11 @@ description = "Núcleo de Knokim: descarga, prepara y abre Minecraft Java"
 [[bin]]
 name = "knokim-consola"
 path = "src/bin/consola.rs"
+required-features = ["demo"]
+
+[features]
+# Solo para desarrollar: abre el modo demo oficial sin cuenta. Las versiones publicadas van sin esto.
+demo = []
 
 [dependencies]
 base64 = "0.23.1"

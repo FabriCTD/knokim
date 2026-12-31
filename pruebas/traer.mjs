@@ -11,7 +11,7 @@ const { pagina: p } = k;
 const foto = (n) => p.screenshot({ path: `fotos/${n}.png` });
 try {
   await p.waitForTimeout(600);
-  for (let i = 0; i < 6; i++) await p.click('[data-seguir]');
+  for (let i = 0; i < 7; i++) await p.click('[data-seguir]');
   await p.waitForTimeout(400);
   await foto('t1-juego');
   await p.click('[data-seguir]');

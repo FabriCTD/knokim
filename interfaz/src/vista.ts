@@ -1,5 +1,5 @@
 import { type Bloque, type Config, type Llave, encima } from './config.ts';
-import { type EstadoServidor, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
+import { type CuentaVista, type EstadoServidor, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
 import { paisaje } from './paisaje.ts';
 import { htmlSelector } from './selector-color.ts';
 import { type Clave, fecha, limpiar, t } from './textos.ts';
@@ -155,7 +155,27 @@ export const elegirFotos = (c: Config, fotos: string[]): string =>
 export const llaves = (c: Config, titulo: Clave, lista: Llave[]): string =>
   `<fieldset><legend>${t(titulo)}</legend><div class="llaves">${lista.map((k) => `<button type="button" role="switch" data-llave="${k}" aria-checked="${!c.apagados.includes(k)}"><b>${t(`llave_${k}`)}</b><i></i></button>`).join('')}</div></fieldset>`;
 
-export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Config, fotos: string[]) => string }[] = [
+export interface Ingreso {
+  cuentas: CuentaVista[];
+  /** El navegador está abierto y falta que la persona termine ahí. */
+  entrando: boolean;
+  falla: string;
+  /** Compilación de desarrollo: se puede seguir sin cuenta. */
+  prueba: boolean;
+}
+
+export const htmlCuentas = ({ cuentas, entrando, falla }: Ingreso): string => `${
+  cuentas.length
+    ? `<div class="cuentas">${cuentas
+        .map(
+          (c) => `<div class="cuenta-fila"><button data-usar-cuenta="${limpiar(c.uuid)}" aria-pressed="${c.activa}"><b>${limpiar(c.nombre)}</b><small>${t(c.activa ? 'cuenta_en_uso' : 'usar_cuenta')}</small></button><button class="plano" data-quitar-cuenta="${limpiar(c.uuid)}">${t('quitar')}</button></div>`,
+        )
+        .join('')}</div>`
+    : ''
+}<button class="tecla entrar" data-entrar-cuenta>${t(entrando ? 'abrir_de_nuevo' : cuentas.length ? 'sumar_cuenta' : 'entrar_microsoft')}</button>
+  <p class="nota${falla ? ' mal' : ''}" role="status">${entrando ? t('segui_en_navegador') : limpiar(falla) || t('cuenta_nota')}</p>`;
+
+export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Config, fotos: string[], i: Ingreso) => string }[] = [
   {
     nombre: 'paso_idioma',
     titulo: 'idioma_titulo',
@@ -164,6 +184,12 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
       const actual = c.idioma === 'sistema' ? document.documentElement.lang : c.idioma;
       return opciones(t('idioma'), 'data-clave="idioma"', actual, [['es', 'Español'], ['en', 'English']]);
     },
+  },
+  {
+    nombre: 'tu_cuenta',
+    titulo: 'cuenta_titulo',
+    texto: 'cuenta_texto',
+    html: (_c, _f, i) => `${htmlCuentas(i)}<p class="nota original-si">${t(i.prueba ? 'cuenta_prueba' : 'cuenta_original')}</p>`,
   },
   {
     nombre: 'paso_color',

@@ -1,13 +1,12 @@
 import type { Config } from './config.ts';
-import type { CuentaVista, Espacio } from './nucleo.ts';
+import type { Espacio } from './nucleo.ts';
 import { type Clave, limpiar, peso, t } from './textos.ts';
-import { PASOS, llaves, opciones } from './vista.ts';
+import { type Ingreso, PASOS, htmlCuentas, llaves, opciones } from './vista.ts';
 
 export interface Datos {
   config: Config;
   fotos: string[];
-  cuentas: CuentaVista[] | undefined;
-  entrando: boolean;
+  ingreso: Ingreso;
   espacio: Espacio | undefined;
   /** Memoria de la PC, en GB. */
   ram: number;
@@ -24,7 +23,7 @@ export interface Seccion {
 
 const dePaso = (nombre: Clave): ((d: Datos) => string) => {
   const p = PASOS.find((x) => x.nombre === nombre)!;
-  return (d) => p.html(d.config, d.fotos);
+  return (d) => p.html(d.config, d.fotos, d.ingreso);
 };
 
 const campo = (clave: string, titulo: Clave, valor: string | number, extra = ''): string =>
@@ -41,16 +40,6 @@ const juego = (d: Datos): string => `${dePaso('paso_juego')(d)}
   ${memoria(d)}
   ${campo('javaExtra', 'java_args', d.config.javaExtra, 'placeholder="-XX:+UseZGC"')}<p class="nota">${t('java_args_nota')}</p>`;
 
-const cuentas = ({ cuentas: v, entrando }: Datos): string => `${
-  v?.length
-    ? `<div class="cuentas">${v
-        .map(
-          (c) => `<div class="cuenta-fila"><button data-usar-cuenta="${limpiar(c.uuid)}" aria-pressed="${c.activa}"><b>${limpiar(c.nombre)}</b><small>${t(c.activa ? 'cuenta_en_uso' : 'usar_cuenta')}</small></button><button class="plano" data-quitar-cuenta="${limpiar(c.uuid)}">${t('quitar')}</button></div>`,
-        )
-        .join('')}</div>`
-    : `<p class="nota">${t('sin_cuentas')}</p>`
-}<button class="tecla" data-entrar-cuenta${entrando ? ' disabled' : ''}>${t(entrando ? 'segui_en_navegador' : v?.length ? 'sumar_cuenta' : 'entrar_microsoft')}</button><p class="nota">${t('cuenta_nota')}</p>`;
-
 const espacio = ({ espacio: e }: Datos): string => {
   if (!e) return `<p class="nota">${t('midiendo')}</p>`;
   const filas: [Clave, number][] = [['esp_perfiles', e.perfiles], ['esp_juego', e.juego], ['esp_java', e.java], ['esp_temporal', e.temporal]];
@@ -61,7 +50,7 @@ const espacio = ({ espacio: e }: Datos): string => {
 };
 
 export const SECCIONES: Seccion[] = [
-  { id: 'cuentas', nombre: 'tu_cuenta', texto: 'cuentas_texto', html: cuentas },
+  { id: 'cuentas', nombre: 'tu_cuenta', texto: 'cuentas_texto', html: (d) => htmlCuentas(d.ingreso) },
   { id: 'juego', nombre: 'paso_juego', texto: 'juego_texto', html: juego },
   { id: 'mods', nombre: 'mods', texto: 'mods_texto', html: ({ config: c }) => `${opciones(t('dependencias'), 'data-clave="dependencias"', c.dependencias, [['preguntar', t('dep_preguntar'), t('dep_preguntar_d')], ['solas', t('dep_solas'), t('dep_solas_d')]])}${llaves(c, 'avisos', ['avisos_mods', 'opcionales'])}` },
   { id: 'color', nombre: 'paso_color', texto: 'color_texto', mira: true, html: dePaso('paso_color') },

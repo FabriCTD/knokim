@@ -25,6 +25,7 @@ pub struct Sesion {
 
 impl Sesion {
     /// Modo de prueba que trae el propio juego para quien no lo compró.
+    #[cfg(feature = "demo")]
     pub fn demo() -> Self {
         Self { nombre: "Player".into(), uuid: "00000000000000000000000000000000".into(), token: "0".into(), xuid: "0".into(), demo: true }
     }

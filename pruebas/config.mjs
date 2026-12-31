@@ -26,7 +26,7 @@ const arrastrar = async (donde) => {
 };
 try {
   await p.waitForTimeout(500);
-  await p.click('.guiado [data-paso="1"]');
+  await p.click('.guiado [data-paso="2"]');
   await p.click('.guiado [data-otro-color]');
   await arrastrar('.guiado');
   await p.waitForTimeout(500);

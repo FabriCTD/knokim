@@ -13,11 +13,11 @@ import { SECCIONES, htmlConfig } from './config-vista.ts';
 import { Sonido } from './sonido.ts';
 import { Tapa } from './tapa.ts';
 import { type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
-import { type Estado, HTML, ICONOS, PASOS, selectorAbierto, dibujo, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
+import { type Estado, HTML, ICONOS, type Ingreso, PASOS, selectorAbierto, dibujo, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
 
 declare global {
   interface Window {
-    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number };
+    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number; cuentas: CuentaVista[]; demo: boolean };
   }
 }
 
@@ -540,16 +540,21 @@ function cambiar(c: Partial<Config>): void {
 
 function pintarPaso(entra = true): void {
   if (modo === 'ajustes') return pintarConfig(entra);
-  const lista = PASOS;
+  const lista = pasos();
   const p = lista[paso]!;
   const caja = uno('.guiado .paso');
   const alto = caja.scrollTop;
-  caja.innerHTML = `<h2>${t(p.titulo)}</h2><p>${t(p.texto)}</p>${p.html(config, fotos())}`;
+  caja.innerHTML = `<h2>${t(p.titulo)}</h2><p>${t(p.texto)}</p>${p.html(config, fotos(), ingreso)}`;
   caja.classList.toggle('entra', entra);
   caja.scrollTop = entra ? 0 : alto;
-  uno('.pestanas').innerHTML = lista.map((x, i) => `<button role="tab" data-paso="${i}" aria-selected="${i === paso}">${t(x.nombre)}</button>`).join('');
+  const tope = faltaCuenta() ? lista.findIndex((x) => x.nombre === 'tu_cuenta') : lista.length;
+  uno('.pestanas').hidden = lista.length === 1;
+  uno('.pestanas').innerHTML = lista.map((x, i) => `<button role="tab" data-paso="${i}" aria-selected="${i === paso}"${i > tope ? ' disabled' : ''}>${t(x.nombre)}</button>`).join('');
   const ultimo = paso === lista.length - 1;
   uno('[data-atras]').textContent = t(paso ? 'atras' : 'saltear');
+  uno('[data-atras]').hidden = !paso && faltaCuenta();
+  uno<HTMLButtonElement>('.guiado [data-seguir]').disabled = paso >= tope;
+  uno('.guiado [data-seguir]').hidden = soloCuenta;
   uno('.guiado [data-seguir]').textContent = t(ultimo ? 'entrar' : 'seguir');
   conectarSelector(caja);
 }
@@ -557,8 +562,13 @@ function pintarPaso(entra = true): void {
 /* Configuración: una pantalla propia, distinta del primer uso */
 
 const configurador = uno('.config');
-let cuentas: CuentaVista[] | undefined;
-let entrando = false;
+let ingreso: Ingreso = { cuentas: llegada.cuentas, entrando: false, falla: '', prueba: llegada.demo };
+let intento = 0;
+/** Quien ya configuró todo y se quedó sin cuenta ve solamente ese paso. */
+let soloCuenta = false;
+
+const faltaCuenta = (): boolean => !ingreso.cuentas.length && !llegada.demo;
+const pasos = (): typeof PASOS => (soloCuenta ? PASOS.filter((p) => p.nombre === 'tu_cuenta') : PASOS);
 let espacio: Espacio | undefined;
 
 function conectarSelector(caja: HTMLElement): void {
@@ -589,7 +599,7 @@ function pintarConfig(entra = true): void {
   const caja = uno('.config-cuerpo');
   const alto = caja.scrollTop;
   const foco = document.activeElement instanceof HTMLElement && caja.contains(document.activeElement) ? document.activeElement.dataset : undefined;
-  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), cuentas, entrando, espacio, ram: llegada.ram });
+  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), ingreso, espacio, ram: llegada.ram });
   // Cambiar una opción repinta la sección: quien usa teclado sigue parado en el mismo lugar.
   if (foco) [...caja.querySelectorAll<HTMLElement>('button, input')].find((b) => JSON.stringify({ ...b.dataset }) === JSON.stringify({ ...foco }))?.focus({ preventScroll: true });
   caja.classList.toggle('entra', entra);
@@ -603,14 +613,35 @@ function pintarConfig(entra = true): void {
 }
 
 async function traerCuentas(p: Promise<CuentaVista[]>): Promise<void> {
+  const mio = ++intento;
   try {
-    cuentas = await p;
+    ingreso = { ...ingreso, cuentas: await p, entrando: false, falla: '' };
   } catch (e) {
-    avisar(explicar(e));
+    // Si volvió a abrir el navegador, el intento anterior vence solo y ya no importa.
+    if (mio !== intento) return;
+    const f = e as Partial<Falla>;
+    ingreso = { ...ingreso, entrando: false, falla: f.codigo === 'cancelado' ? '' : explicar(e) };
   }
-  entrando = false;
-  if (modo === 'ajustes') pintarConfig(false);
+  if (modo === 'uso') return;
+  if (soloCuenta ? !faltaCuenta() : modo === 'ajustes' && faltaCuenta()) cerrarConfig();
+  else pintarPaso(false);
 }
+
+function tocarCuentas(d: DOMStringMap): boolean {
+  if ('entrarCuenta' in d) {
+    ingreso = { ...ingreso, entrando: true, falla: '' };
+    void traerCuentas(pedir('entrar_cuenta', { listo: t('cuenta_lista') }));
+    pintarPaso(false);
+  } else if (d['usarCuenta']) void traerCuentas(pedir('elegir_cuenta', { uuid: d['usarCuenta'] }));
+  else if (d['quitarCuenta']) void traerCuentas(pedir('quitar_cuenta', { uuid: d['quitarCuenta'] }));
+  else return false;
+  return true;
+}
+
+guiado.addEventListener('click', (e) => {
+  const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
+  if (d) tocarCuentas(d);
+});
 
 async function medirEspacio(): Promise<void> {
   try {
@@ -623,17 +654,11 @@ async function medirEspacio(): Promise<void> {
 
 configurador.addEventListener('click', (e) => {
   const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
-  if (!d) return;
+  if (!d || tocarCuentas(d)) return;
   if ('memoriaGeneral' in d) {
     cambiar({ memoria: config.memoria === null ? 4 : null });
     pintarConfig(false);
-  } else if ('entrarCuenta' in d) {
-    entrando = true;
-    void traerCuentas(pedir('entrar_cuenta', { listo: t('cuenta_lista') }));
-    pintarConfig(false);
-  } else if (d['usarCuenta']) void traerCuentas(pedir('elegir_cuenta', { uuid: d['usarCuenta'] }));
-  else if (d['quitarCuenta']) void traerCuentas(pedir('quitar_cuenta', { uuid: d['quitarCuenta'] }));
-  else if ('abrirDatos' in d) void pedir('abrir_datos', {}).catch((x: unknown) => avisar(explicar(x)));
+  } else if ('abrirDatos' in d) void pedir('abrir_datos', {}).catch((x: unknown) => avisar(explicar(x)));
   else if ('limpiarTemporal' in d) void pedir('limpiar_temporal', {}).then(medirEspacio, (x: unknown) => avisar(explicar(x)));
 });
 
@@ -666,6 +691,7 @@ function abrirConfig(m: 'inicio' | 'ajustes', p = 0): void {
 
 function cerrarConfig(): void {
   const eraInicio = modo === 'inicio';
+  if (eraInicio && faltaCuenta()) return;
   modo = 'uso';
   delete app.dataset['modo'];
   app.removeAttribute('data-mira');
@@ -674,10 +700,17 @@ function cerrarConfig(): void {
   configurador.setAttribute('inert', '');
   launcher.removeAttribute('inert');
   guardar();
+  soloCuenta = false;
+  if (faltaCuenta()) return pedirCuenta();
   tapa.golpear(0.5, 0.5);
   if (!eraInicio || perfiles.length) return;
   // Si no hay nada para traer, se arma el primer perfil desde cero.
   setTimeout(() => void pantallaTraer.buscar().then((v) => ir(v.length ? 'traer' : 'crear'), () => ir('crear')), quieto() ? 0 : 500);
+}
+
+function pedirCuenta(): void {
+  soloCuenta = true;
+  abrirConfig('inicio');
 }
 
 function poner(clave: keyof Config, crudo: string): void {
@@ -895,7 +928,7 @@ document.addEventListener('click', (e) => {
     paso = Number(d['paso']);
     pintarPaso();
   } else if ('seguir' in d) {
-    if (modo === 'ajustes' || paso === PASOS.length - 1) return cerrarConfig();
+    if (modo === 'ajustes' || paso === pasos().length - 1) return cerrarConfig();
     paso++;
     pintarPaso();
   } else if ('atras' in d) {
@@ -1023,6 +1056,7 @@ document.addEventListener('input', (e) => {
 addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault();
+    if (modo !== 'uso') return;
     if (paleta.hidden) abrirPaleta();
     else cerrarPaleta();
     return;
@@ -1097,4 +1131,5 @@ if (jugando?.abierta) {
   uno('[data-texto]').textContent = t('cancelar');
 }
 if (!llegada.config) abrirConfig('inicio');
+else if (faltaCuenta() && !jugando) pedirCuenta();
 void pedir('como_termino', {}).then((f) => f && termino(f));

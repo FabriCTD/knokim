@@ -446,3 +446,8 @@ button.hoja > i:last-child { flex: none; }
 .espacio > div { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 .espacio i { grid-column: span 2; height: 10px; border-radius: 3px; background: linear-gradient(90deg, var(--acento) calc(var(--p) * 100%), var(--alto) 0); }
 @media (max-width: 1050px) { [data-mira] .config-cuerpo { margin-right: 0; } [data-modo='ajustes'][data-mira] .launcher { transform: translateX(110%) scale(.42); } }
+.paso .entrar { margin-bottom: 14px; }
+.nota.mal { color: #ff9a8c; }
+.nota.original-si { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--alto); color: var(--texto); max-width: 44ch; }
+.pestanas button:disabled { opacity: .45; cursor: default; }
+.guiado .tecla:disabled { opacity: .4; cursor: default; }

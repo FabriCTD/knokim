@@ -9,5 +9,6 @@
 | 31/12/2026 | Un perfil sin fotos muestra un paisaje de bloques dibujado por código | No hay imágenes prestadas de Mojang ni generadas con IA |
 | 31/12/2026 | La interfaz solo puede leer del disco íconos, capturas, fondos y skins | Una falla en la interfaz no da acceso al resto de la compu |
 | 31/12/2026 | Borrar un perfil o un mod lo manda a la papelera | Adentro hay mundos |
-| 31/12/2026 | Sin cuenta se abre el modo demo oficial, y las versiones anteriores a la 1.3.1 piden cuenta | Esas no tienen demo: abrirlas sería regalar el juego |
+| 31/12/2026 | Sin una cuenta con Minecraft comprado no se entra ni se juega (decisión de Fabri; reemplaza al modo demo) | Knokim no es un launcher trucho, y Mojang exige verificar la compra antes de dejar jugar |
+| 31/12/2026 | La demo oficial queda solo en compilaciones de desarrollo (`--features demo`) | Hasta que Mojang apruebe la app no hay otra forma de probar que el juego abre |
 | 31/12/2026 | Memoria automática según mods, sin pasar la mitad de la PC | De más, Java da tirones |

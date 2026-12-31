@@ -216,12 +216,12 @@ impl Cuentas {
         poner_perfil(c, &r.error_for_status()?.json().await?)
     }
 
-    /// La sesión para abrir el juego. Sin cuentas, el modo demo.
+    /// La sesión para abrir el juego. Sin una cuenta que lo tenga comprado, no se juega.
     pub async fn sesion(&self) -> Res<Sesion> {
         let _turno = self.turno.lock().await;
         let mut g = self.leer()?;
         let activa = g.activa.clone();
-        let Some(c) = g.lista.iter_mut().find(|c| c.uuid == activa) else { return Ok(Sesion::demo()) };
+        let Some(c) = g.lista.iter_mut().find(|c| c.uuid == activa) else { return sin_cuenta() };
         if c.vence < ahora() + 3600 {
             match self.renovar(c).await {
                 Ok(()) => {}
@@ -269,6 +269,16 @@ impl Cuentas {
         }
         self.guardar(&g)
     }
+}
+
+#[cfg(not(feature = "demo"))]
+fn sin_cuenta() -> Res<Sesion> {
+    Err(Falla::nueva("hace_falta_cuenta"))
+}
+
+#[cfg(feature = "demo")]
+fn sin_cuenta() -> Res<Sesion> {
+    Ok(Sesion::demo())
 }
 
 fn poner_perfil(c: &mut Cuenta, v: &Value) -> Res<()> {
@@ -375,6 +385,14 @@ mod pruebas {
         Ok(())
     }
 
+    /// En la compilación de desarrollo se abre la demo; en la publicada, nada.
+    async fn sin_jugar(c: &Cuentas) -> bool {
+        match c.sesion().await {
+            Ok(s) => cfg!(feature = "demo") && s.demo,
+            Err(e) => !cfg!(feature = "demo") && e.codigo == "hace_falta_cuenta",
+        }
+    }
+
     #[tokio::test]
     async fn entra_guarda_cifrado_y_se_va() {
         let t = tempfile::tempdir().unwrap();
@@ -387,7 +405,7 @@ mod pruebas {
         ])
         .await;
         let c = cuentas(t.path(), &u);
-        assert!(c.sesion().await.unwrap().demo);
+        assert!(sin_jugar(&c).await);
         c.entrar(navegador, "listo").await.unwrap();
         let v = visto.lock().unwrap().clone();
         assert!(v[0].contains("code=bueno") && v[0].contains("code_verifier=") && v[1].contains("d=MS") && v[3].contains("XBL3.0 x=abc;XSTS"));
@@ -397,7 +415,7 @@ mod pruebas {
         assert!(!String::from_utf8_lossy(&crudo).contains("SECRETO"));
         assert!(!serde_json::to_string(&c.ver().unwrap()).unwrap().contains("SECRETO"));
         c.quitar("u1").unwrap();
-        assert!(c.sesion().await.unwrap().demo);
+        assert!(sin_jugar(&c).await);
     }
 
     #[tokio::test]
