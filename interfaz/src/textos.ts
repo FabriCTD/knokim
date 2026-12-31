@@ -1,0 +1,33 @@
+import en from '../textos/en.json';
+import es from '../textos/es.json';
+
+export type Clave = keyof typeof es;
+export type Idioma = 'es' | 'en';
+
+// Si falta una frase en inglés, no compila.
+const TODOS: Record<Idioma, Record<Clave, string>> = { es, en };
+let idioma: Idioma = 'es';
+
+export function usarIdioma(i: Idioma): void {
+  idioma = i;
+  document.documentElement.lang = i;
+}
+
+export const limpiar = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** Frase lista para mostrar. Los datos no se limpian: quien arma HTML los limpia antes. */
+export const t = (clave: Clave, datos: Record<string, string | number> = {}): string =>
+  TODOS[idioma][clave].replace(/\{(\w+)\}/g, (todo, k: string) => String(datos[k] ?? todo));
+
+export const existe = (clave: string): clave is Clave => clave in es;
+
+export function fecha(segundos: number): string {
+  const d = new Date(segundos * 1000);
+  const dias = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (dias === 0) return t('hoy');
+  if (dias === 1) return t('ayer');
+  const este = d.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat(idioma, { day: 'numeric', month: 'short', ...(este ? {} : { year: 'numeric' }) }).format(d);
+}
+
+export const cifra = (n: number): string => new Intl.NumberFormat(idioma, { notation: n >= 10_000 ? 'compact' : 'standard', maximumFractionDigits: 1 }).format(n);

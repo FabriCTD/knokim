@@ -9,6 +9,7 @@ pub mod mods;
 pub mod modrinth;
 pub mod mundos;
 pub mod perfiles;
+pub mod rendimiento;
 pub mod rutas;
 pub mod servidores;
 pub mod versiones;

@@ -1,0 +1,963 @@
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { open } from '@tauri-apps/plugin-dialog';
+import { type Bloque, type Config, INICIAL, colorDe, completar, encima, legible } from './config.ts';
+import { avisar, llano, todos, traducir, uno } from './dom.ts';
+import { type Avance, type Falla, type Novedad, type Panorama, type Servidor, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
+import { PantallaMods } from './pantalla-mods.ts';
+import { PantallaCrear, PantallaPerfil } from './pantalla-perfil.ts';
+import { Sonido } from './sonido.ts';
+import { Tapa } from './tapa.ts';
+import { type Clave, type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
+import { type Estado, HTML, ICONOS, PASOS, dibujo, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
+
+declare global {
+  interface Window {
+    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma };
+  }
+}
+
+interface Destino {
+  tipo: 'mundo' | 'servidor';
+  valor: string;
+  nombre: string;
+}
+type Pagina = 'inicio' | 'mods' | 'crear' | 'perfil';
+type Final = { estado: string; perfil: string; codigo?: number; falla?: Falla };
+
+const SUAVE = 'cubic-bezier(.16,1,.3,1)';
+const llegada = window.__KNOKIM__;
+let config = completar(llegada.config);
+let { perfiles, fondos, jugando } = llegada.panorama ?? { perfiles: [], fondos: [], jugando: null };
+
+const idiomaActual = (): Idioma => (config.idioma === 'sistema' ? llegada.idioma : config.idioma);
+usarIdioma(idiomaActual());
+
+const app = uno('#app');
+app.innerHTML = HTML;
+traducir();
+const launcher = uno('.launcher');
+const guiado = uno('.guiado');
+const jugar = uno('[data-jugar]');
+const estado = uno('[data-estado]');
+const pregunta = uno('.pregunta');
+const globo = uno('.globo');
+const paleta = uno('.paleta');
+const pagina = uno('.pagina');
+const sonido = new Sonido();
+const tapa = new Tapa(uno<HTMLCanvasElement>('canvas'), false);
+
+let perfil = 0;
+let destino: Destino | undefined;
+let fase: 'quieto' | 'cargando' | 'saliendo' | 'abierto' = 'quieto';
+let modo: 'uso' | 'inicio' | 'ajustes' = 'uso';
+let donde: Pagina = 'inicio';
+let paso = 0;
+let vuelta = 0;
+let espera = 0;
+let fotoVista = '';
+let servidores: Servidor[] = [];
+const estados = new Map<string, Estado>();
+const vistos = new Map<string, number>();
+const nuevos = new Map<string, Novedad[]>();
+
+const quieto = (): boolean => config.movimiento === 'quieto';
+const actual = (): Tarjeta | undefined => perfiles[perfil];
+const fotos = (): string[] => [...fondos.map((f) => `fondo/${f}`), ...perfiles.flatMap((p) => p.fotos.slice(0, 12).map((f) => `${p.id}/${f}`))].slice(0, 36);
+
+function lugar(e: Element): [number, number] {
+  const [r, m] = [e.getBoundingClientRect(), tapa.lienzo.getBoundingClientRect()];
+  return [(r.left + r.width / 2 - m.left) / m.width, (r.top + r.height / 2 - m.top) / m.height];
+}
+
+const cambiarFase = (f: typeof fase): void => {
+  fase = f;
+  launcher.dataset['fase'] = f;
+};
+
+let guardado = 0;
+function guardar(): void {
+  clearTimeout(guardado);
+  guardado = window.setTimeout(() => void pedir('guardar_config', { config }).catch((e: unknown) => avisar(explicar(e))), 250);
+}
+
+/* Color y fondo */
+
+function pintarColor(color: string): void {
+  for (const [n, v] of Object.entries({ '--acento': color, '--sobre': encima(color), '--claro': legible(color) })) app.style.setProperty(n, v);
+}
+
+function fondoActual(): string {
+  const hay = new Set(fotos());
+  const lista = config.fotos.filter((f) => hay.has(f));
+  if (config.fondo === 'perfil' || !lista.length) return tapaDe(actual(), 1920);
+  return urlFoto(lista[config.fondo === 'rotan' ? vuelta % lista.length : 0]!, 1920);
+}
+
+function pintarFondo(desde: [number, number] = [0.5, 0.5]): void {
+  const src = fondoActual();
+  if (config.colorDeFoto) void colorDe(src).then((c) => config.colorDeFoto && pintarColor(c), () => undefined);
+  if (src === fotoVista) return;
+  fotoVista = src;
+  // Una captura borrada o dañada no puede dejar la portada negra.
+  tapa.mostrar(src, ...desde).catch(() => tapa.mostrar(tapaDe(undefined, 1920), ...desde));
+}
+
+setInterval(() => {
+  if (config.fondo !== 'rotan' || config.fotos.length < 2 || fase !== 'quieto' || document.hidden || donde !== 'inicio') return;
+  vuelta++;
+  pintarFondo([Math.random(), Math.random()]);
+}, 12_000);
+
+/* Portada */
+
+function pintarTitulo(): void {
+  const nombre = actual()?.nombre ?? t('sin_perfiles');
+  const h = uno('[data-titulo]');
+  h.setAttribute('aria-label', nombre);
+  let n = 0;
+  h.innerHTML = nombre.split(' ').map((p) => `<span aria-hidden="true">${[...p].map((l) => `<i style="--n:${n++}">${limpiar(l)}</i>`).join('')}</span>`).join(' ');
+}
+
+function pintarDestino(): void {
+  const antes = jugar.offsetWidth;
+  uno('[data-texto]').textContent = !actual() ? t('crear_perfil') : destino ? t('jugar_en', { nombre: destino.nombre }) : t('jugar');
+  const ahora = jugar.offsetWidth;
+  if (!quieto() && antes && antes !== ahora) jugar.animate([{ width: `${antes}px` }, { width: `${ahora}px` }], { duration: 320, easing: SUAVE });
+  for (const b of todos('[data-mundo]', launcher)) b.setAttribute('aria-pressed', String(destino?.tipo === 'mundo' && actual()?.mundos[Number(b.dataset['mundo'])]?.carpeta === destino.valor));
+  for (const b of todos('[data-servidor]', launcher)) b.setAttribute('aria-pressed', String(destino?.tipo === 'servidor' && servidores[Number(b.dataset['servidor'])]?.direccion === destino.valor));
+  estado.textContent = '';
+}
+
+function destinoPropio(): void {
+  destino = undefined;
+  const p = actual();
+  if (!p) return;
+  const m = p.mundos[0];
+  const s = servidores[0];
+  if (config.jugar === 'mundo' && m) destino = { tipo: 'mundo', valor: m.carpeta, nombre: m.nombre };
+  if (config.jugar === 'servidor' && s && p.servidores.includes(s)) destino = { tipo: 'servidor', valor: s.direccion, nombre: s.nombre };
+}
+
+/** Primero los de este perfil, con el último usado arriba; después los de los demás. */
+function reunirServidores(): void {
+  const p = actual();
+  const ultimo = p && config.ultimos[p.id];
+  const propios = [...(p?.servidores ?? [])].sort((a, b) => Number(b.direccion === ultimo) - Number(a.direccion === ultimo));
+  const ya = new Set(propios.map((s) => s.direccion));
+  servidores = [...propios, ...perfiles.flatMap((x) => (x === p ? [] : x.servidores)).filter((s) => !ya.has(s.direccion) && ya.add(s.direccion))];
+}
+
+let repinta = 0;
+function consultar(): void {
+  for (const { direccion } of servidores.slice(0, 24)) {
+    if (Date.now() - (vistos.get(direccion) ?? 0) < 60_000) continue;
+    vistos.set(direccion, Date.now());
+    if (!estados.has(direccion)) estados.set(direccion, 'consultando');
+    pedir('consultar_servidor', { direccion })
+      .then((e) => estados.set(direccion, e), () => estados.set(direccion, 'apagado'))
+      .finally(() => {
+        // Las respuestas llegan en tandas: se pinta una vez por tanda.
+        clearTimeout(repinta);
+        repinta = window.setTimeout(pintarServidores, 60);
+      });
+  }
+}
+
+function pintarServidores(): void {
+  const filas = uno('[data-bloque=servidores] .filas');
+  const primera = filas.childElementCount === 0;
+  const [alto, foco] = [filas.scrollTop, document.activeElement instanceof HTMLElement ? document.activeElement.dataset['servidor'] : undefined];
+  filas.innerHTML = filasServidores(servidores, estados);
+  filas.classList.toggle('sin-entrada', !primera);
+  filas.scrollTop = alto;
+  if (foco) filas.querySelector<HTMLElement>(`[data-servidor="${foco}"]`)?.focus({ preventScroll: true });
+  uno('[data-bloque=servidores] small').textContent = servidores.length ? String(servidores.length) : '';
+  for (const b of todos('[data-servidor]', filas)) b.setAttribute('aria-pressed', String(destino?.tipo === 'servidor' && servidores[Number(b.dataset['servidor'])]?.direccion === destino.valor));
+}
+
+const modsDe = new Map<string, { archivo: string; nombre: string }[]>();
+
+function pintarMods(): void {
+  const caja = uno('[data-bloque=mods]');
+  const filas = uno('.filas', caja);
+  const p = actual();
+  uno('small', caja).textContent = p?.mods ? String(p.mods) : '';
+  if (!p?.mods) {
+    filas.innerHTML = `<p class="vacio">${t(p?.loader === 'vanilla' ? 'vanilla_sin_mods' : 'sin_mods')}</p>${p && p.loader !== 'vanilla' ? `<button class="plano gris" data-nav="buscar-mods">${t('buscar_mods')}</button>` : ''}`;
+    return;
+  }
+  const mods = modsDe.get(p.id) ?? [];
+  const lado = config.lista === 'compacta' ? 40 : 46;
+  const entran = Math.max(2, Math.floor((filas.clientWidth + 6) / lado) * Math.max(1, Math.floor((filas.clientHeight - 52) / lado)));
+  const hay = nuevos.get(p.id);
+  const conNovedad = new Set(hay?.map((n) => n.archivo));
+  const lista = [...mods].sort((a, b) => Number(conNovedad.has(b.archivo)) - Number(conNovedad.has(a.archivo))).slice(0, mods.length > entran ? entran - 1 : entran);
+  const cartel = hay === undefined ? `<button class="plano" data-nav="mods">${t('ver_mods')}</button>` : `<p>${hay.length ? t('para_actualizar', { n: hay.length }) : t('al_dia')}</p>${hay.length ? `<button class="plano" data-actualizar>${t('actualizar')}</button>` : `<button class="plano" data-nav="mods">${t('ver_mods')}</button>`}`;
+  filas.innerHTML = `<div class="novedad">${cartel}</div><div class="grilla">${lista
+    .map((m, i) => `<span style="--n:${i}" title="${limpiar(m.nombre)}" data-archivo="${limpiar(m.archivo)}"${conNovedad.has(m.archivo) ? ' data-nuevo' : ''}>${dibujo(imagen('mod', [p.id, m.archivo]), m.nombre)}</span>`)
+    .join('')}${mods.length > lista.length ? `<button data-nav="mods" aria-label="${t('ver_mods')}" style="--n:${lista.length}">+${mods.length - lista.length}</button>` : ''}</div>`;
+}
+
+async function mirarMods(): Promise<void> {
+  const p = actual();
+  if (!p?.mods) return;
+  try {
+    const lista = await pedir('listar_mods', { perfil: p.id });
+    modsDe.set(p.id, lista.map((m) => ({ archivo: m.archivo, nombre: m.ficha.nombre })));
+    if (actual() === p) pintarMods();
+    if (nuevos.has(p.id)) return;
+    nuevos.set(p.id, await pedir('novedades', { perfil: p.id }));
+    if (actual() === p) pintarMods();
+  } catch (e) {
+    // Sin internet no hay aviso de novedades, y no es un error de nadie.
+    console.info('sin novedades', e);
+  }
+}
+
+function pintarPerfil(): void {
+  const p = actual();
+  app.toggleAttribute('data-sin-perfiles', !p);
+  const caja = uno('.perfiles');
+  todos('[data-perfil]', caja).forEach((b, k) => b.setAttribute('aria-pressed', String(k === perfil)));
+  const guia = caja.querySelector<HTMLElement>('.guia');
+  const fila = caja.querySelector<HTMLElement>(`[data-perfil="${perfil}"]`);
+  if (guia && fila) {
+    guia.style.transform = `translateY(${fila.offsetTop}px)`;
+    fila.scrollIntoView({ block: 'nearest' });
+  }
+  pintarTitulo();
+  uno('[data-datos]').textContent = p
+    ? [version(p), p.mods ? (p.mods === 1 ? t('un_mod') : t('n_mods', { n: p.mods })) : '', p.jugado ? t('jugaste', { fecha: fecha(p.jugado) }) : t('sin_estrenar')].filter(Boolean).join(', ')
+    : t('sin_perfiles_t');
+  reunirServidores();
+  destinoPropio();
+  const mundos = uno('[data-bloque=mundos]');
+  uno('small', mundos).textContent = p?.mundos.length ? String(p.mundos.length) : '';
+  uno('.filas', mundos).innerHTML = filasMundos(p);
+  uno('.filas', mundos).scrollTop = 0;
+  uno('[data-bloque=servidores] .filas').replaceChildren();
+  pintarServidores();
+  pintarMods();
+  pintarDestino();
+  consultar();
+  void mirarMods();
+}
+
+function pintarPerfiles(): void {
+  uno('.perfiles').innerHTML = `${perfiles.length ? '<i class="guia"></i>' : ''}${perfiles.map(filaPerfil).join('')}`;
+}
+
+/** Vuelve a leer el disco sin perder dónde estaba parada la persona. */
+async function recargar(id = actual()?.id): Promise<void> {
+  const p = await pedir('ver', {});
+  ({ perfiles, fondos, jugando } = p);
+  perfil = Math.max(0, perfiles.findIndex((x) => x.id === id));
+  pintarPerfiles();
+  pintarPerfil();
+  pintarFondo();
+}
+
+function elegir(i: number): void {
+  if (!perfiles.length) return;
+  const n = (i + perfiles.length) % perfiles.length;
+  if (fase !== 'quieto') return;
+  if (n !== perfil) {
+    perfil = n;
+    cerrarPregunta();
+    pintarPerfil();
+    pintarFondo(lugar(uno(`[data-perfil="${n}"]`)));
+  }
+  if (donde === 'mods') ir('mods');
+  else if (donde !== 'inicio') ir('inicio');
+}
+
+function apuntar(d: Destino): void {
+  if (fase !== 'quieto') return;
+  cerrarPregunta();
+  if (destino?.tipo === d.tipo && destino.valor === d.valor) {
+    destino = undefined;
+  } else {
+    const p = actual();
+    if (d.tipo === 'servidor' && !p?.servidores.some((s) => s.direccion === d.valor)) return preguntar(d);
+    destino = d;
+  }
+  pintarDestino();
+}
+
+const servidorEn = (i: number): Destino | undefined => {
+  const s = servidores[i];
+  return s && { tipo: 'servidor', valor: s.direccion, nombre: s.nombre };
+};
+
+/** Un servidor de otro perfil no lo cambia solo: se pregunta. */
+function preguntar(d: Destino): void {
+  const sirven = perfiles.map((p, i) => ({ p, i })).filter(({ p }) => p.servidores.some((s) => s.direccion === d.valor));
+  pregunta.innerHTML = `<p>${limpiar(t('pregunta_perfil', { nombre: d.nombre }))}</p><div>${sirven.map(({ p, i }) => `<button data-entrar="${i}"><img src="${limpiar(tapaDe(p, 96))}" alt=""><b>${limpiar(p.nombre)}</b></button>`).join('')}<button class="plano" data-nada>${t('dejalo')}</button></div>`;
+  pregunta.dataset['valor'] = d.valor;
+  pregunta.dataset['nombre'] = d.nombre;
+  pregunta.hidden = false;
+}
+
+function abrirFormulario(): void {
+  if (fase !== 'quieto' || !actual()) return;
+  pregunta.innerHTML = formularioServidor();
+  pregunta.hidden = false;
+  uno<HTMLInputElement>('input', pregunta).focus();
+}
+
+pregunta.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const p = actual();
+  if (!p) return;
+  const campos = new FormData(e.target as HTMLFormElement);
+  pedir('agregar_servidor', { perfil: p.id, nombre: String(campos.get('nombre')), direccion: String(campos.get('direccion')) }).then(
+    async () => {
+      cerrarPregunta();
+      await recargar();
+    },
+    (x: unknown) => {
+      uno('.error', pregunta).textContent = explicar(x);
+      uno<HTMLInputElement>('input', pregunta).focus();
+    },
+  );
+});
+
+function cerrarPregunta(): void {
+  pregunta.hidden = true;
+}
+
+async function actualizarMods(): Promise<void> {
+  const p = actual();
+  const lista = p && nuevos.get(p.id);
+  if (!p || !lista?.length) return;
+  uno('[data-actualizar]').remove();
+  const texto = uno('.novedad p');
+  let faltan = lista.length;
+  const quedan: Novedad[] = [];
+  for (const n of lista) {
+    texto.textContent = t('actualizando', { n: faltan-- });
+    try {
+      await pedir('instalar_mod', { perfil: p.id, proyecto: n.proyecto, version: n.version });
+      const e = todos('[data-archivo]', launcher).find((x) => x.dataset['archivo'] === n.archivo);
+      e?.removeAttribute('data-nuevo');
+      e?.classList.add('gira');
+    } catch (e) {
+      quedan.push(n);
+      avisar(explicar(e));
+    }
+  }
+  nuevos.set(p.id, quedan);
+  await recargar();
+}
+
+/* Pantallas */
+
+const pantallaMods = new PantallaMods(pagina, (p) => nuevos.get(p), async () => {
+  const p = actual();
+  if (p) nuevos.delete(p.id);
+  await recargar();
+});
+const pantallaCrear = new PantallaCrear(pagina, async (id) => {
+  await recargar(id);
+  ir('inicio');
+});
+const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'));
+
+function ir(a: Pagina | 'buscar-mods'): void {
+  if (fase !== 'quieto') return;
+  cerrarGlobo();
+  cerrarPregunta();
+  const p = actual();
+  const va: Pagina = a === 'buscar-mods' ? 'mods' : a;
+  if (!p && (va === 'mods' || va === 'perfil')) return ir('crear');
+  donde = va;
+  pagina.hidden = va === 'inicio';
+  app.toggleAttribute('data-pagina', va !== 'inicio');
+  uno('.frente').toggleAttribute('inert', va !== 'inicio');
+  uno('.abajo').toggleAttribute('inert', va !== 'inicio');
+  for (const b of todos('aside [data-nav]')) {
+    if (b.dataset['nav'] === va) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  }
+  if (va === 'inicio') pagina.replaceChildren();
+  else if (va === 'mods') void pantallaMods.abrir(p!, a === 'buscar-mods' ? 'modrinth' : 'instalados');
+  else if (va === 'crear') void pantallaCrear.abrir();
+  else pantallaPerfil.abrir(p!);
+  // La entrada se repite aunque la pantalla ya estuviera abierta con otro contenido.
+  pagina.style.animation = 'none';
+  void pagina.offsetWidth;
+  pagina.style.animation = '';
+}
+
+/* Jugar */
+
+function arrancar(): void {
+  if (modo !== 'uso') return;
+  if (fase === 'cargando') {
+    estado.textContent = '';
+    void pedir('cancelar', {});
+    return;
+  }
+  const p = actual();
+  if (fase !== 'quieto') return;
+  if (!p) return ir('crear');
+  if (donde !== 'inicio') ir('inicio');
+  cerrarPregunta();
+  cerrarGlobo();
+  const [x, y] = lugar(jugar);
+  tapa.golpear(x, y);
+  setTimeout(() => tapa.golpear(x, y), 130);
+  if (config.movimiento === 'epico') {
+    launcher.animate([{ transform: 'none' }, { transform: 'translate(-3px,2px)' }, { transform: 'translate(2px,-1px)' }, { transform: 'none' }, { transform: 'translate(3px,1px)' }, { transform: 'none' }], { duration: 260 });
+  }
+  // El ancho queda fijo para que el texto de la carga no mueva el botón.
+  jugar.style.width = `${jugar.offsetWidth}px`;
+  estado.textContent = '';
+  cambiarFase('cargando');
+  uno('[data-texto]').textContent = t('cancelar');
+  tapa.cargarA(0);
+  if (destino?.tipo === 'servidor') {
+    config.ultimos = { ...config.ultimos, [p.id]: destino.valor };
+    guardar();
+  }
+  pedir('jugar', { perfil: p.id, tipo: destino?.tipo ?? 'menu', valor: destino?.valor ?? '' }).catch((e: unknown) => {
+    soltar();
+    estado.textContent = explicar(e);
+  });
+}
+
+function mostrarAvance(a: Avance): void {
+  if (fase !== 'cargando') return;
+  const v = a.etapa === 'abriendo' ? 1 : a.total ? Math.min(1, a.hechos / a.total) : 0;
+  jugar.style.setProperty('--avance', v.toFixed(4));
+  tapa.cargarA(v);
+  const clave = `etapa_${a.etapa}`;
+  const base = existe(clave) ? t(clave, { detalle: a.detalle }) : '';
+  const mb = (n: number): number => Math.round(n / 1048576);
+  const texto = a.esperando ? t('esperando') : mb(a.total) > 1 ? `${base}, ${t('mb', { h: mb(a.hechos), t: mb(a.total) })}` : base;
+  if (estado.textContent !== texto) estado.textContent = texto;
+  const iconos = todos('.grilla > *', launcher);
+  iconos.forEach((e, i) => e.classList.toggle('listo', i < v * iconos.length));
+}
+
+function soltar(): void {
+  jugar.style.width = '';
+  jugar.style.setProperty('--avance', '0');
+  todos('.listo', launcher).forEach((e) => e.classList.remove('listo'));
+  tapa.cargarA(undefined);
+  cambiarFase('quieto');
+  pintarDestino();
+}
+
+function salir(alInstante = false): void {
+  uno('[data-final]').textContent = t(({ duerme: 'abierto_duerme', cierra: 'abierto_cierra', queda: 'abierto_queda' } as const)[config.alJugar]);
+  cambiarFase('saliendo');
+  tapa.salir();
+  espera = window.setTimeout(
+    () => {
+      cambiarFase('abierto');
+      uno('.final').removeAttribute('inert');
+      uno('[data-volver]').focus({ preventScroll: true });
+    },
+    quieto() || alInstante ? 0 : 720,
+  );
+}
+
+function volver(): void {
+  if (fase !== 'saliendo' && fase !== 'abierto') return;
+  clearTimeout(espera);
+  uno('.final').setAttribute('inert', '');
+  soltar();
+  tapa.volver();
+  jugar.focus({ preventScroll: true });
+}
+
+async function termino(f: Final): Promise<void> {
+  volver();
+  if (fase === 'cargando') soltar();
+  await recargar(f.perfil);
+  if (f.estado === 'fallo' && f.falla && f.falla.codigo !== 'cancelado') estado.textContent = explicar(f.falla);
+  else if (f.codigo) estado.textContent = t('se_cerro_mal');
+}
+
+void listen<Avance>('avance', (e) => mostrarAvance(e.payload));
+void listen<Final>('juego', (e) => {
+  if (e.payload.estado === 'abierto') return salir();
+  void pedir('como_termino', {});
+  void termino(e.payload);
+});
+
+/* Configuración */
+
+function aplicar(): void {
+  pintarColor(config.color);
+  Object.assign(app.dataset, { tono: config.tono, tamano: config.tamano, menu: config.menu, lista: config.lista, mov: config.movimiento });
+  tapa.quieto = quieto();
+  tapa.relieve = config.movimiento === 'epico' ? 1 : 0;
+  Object.assign(sonido, { tecla: config.teclado, volumen: config.volumen, donde: config.sonido });
+  const abajo = uno('.abajo');
+  const cajas = todos('.bloque', abajo);
+  const antes = new Map(cajas.map((c) => [c, c.getBoundingClientRect().left]));
+  for (const b of config.orden) {
+    const c = uno(`[data-bloque=${b}]`);
+    c.hidden = config.ocultos.includes(b);
+    if (abajo.lastElementChild !== c) abajo.append(c);
+  }
+  app.toggleAttribute('data-vacia', config.ocultos.length === config.orden.length);
+  const escala = launcher.getBoundingClientRect().width / launcher.offsetWidth;
+  for (const c of cajas) {
+    const mueve = (antes.get(c)! - c.getBoundingClientRect().left) / escala;
+    if (mueve && !c.hidden && !quieto()) c.animate([{ transform: `translateX(${mueve}px)` }, { transform: 'none' }], { duration: 480, easing: SUAVE });
+  }
+  tapa.medir();
+  pintarFondo();
+}
+
+function cambiar(c: Partial<Config>): void {
+  config = { ...config, ...c };
+  aplicar();
+  guardar();
+}
+
+function pintarPaso(entra = true): void {
+  const p = PASOS[paso]!;
+  const caja = uno('.paso');
+  const alto = caja.scrollTop;
+  caja.innerHTML = `<h2>${t(p.titulo)}</h2><p>${t(p.texto)}</p>${p.html(config, fotos())}`;
+  caja.classList.toggle('entra', entra);
+  caja.scrollTop = entra ? 0 : alto;
+  uno('.pestanas').innerHTML = PASOS.map((x, i) => `<button role="tab" data-paso="${i}" aria-selected="${i === paso}">${t(x.nombre)}</button>`).join('');
+  const ultimo = paso === PASOS.length - 1;
+  uno('[data-atras]').textContent = t(modo === 'inicio' ? (paso ? 'atras' : 'saltear') : 'original');
+  uno('[data-seguir]').textContent = t(modo === 'ajustes' ? 'listo' : ultimo ? 'entrar' : 'seguir');
+}
+
+function abrirConfig(m: 'inicio' | 'ajustes', p = 0): void {
+  if (fase !== 'quieto') return;
+  ir('inicio');
+  modo = m;
+  paso = p;
+  app.dataset['modo'] = m;
+  guiado.removeAttribute('inert');
+  launcher.setAttribute('inert', '');
+  pintarPaso();
+}
+
+function cerrarConfig(): void {
+  const eraInicio = modo === 'inicio';
+  modo = 'uso';
+  delete app.dataset['modo'];
+  guiado.setAttribute('inert', '');
+  launcher.removeAttribute('inert');
+  guardar();
+  tapa.golpear(0.5, 0.5);
+  if (eraInicio && !perfiles.length) setTimeout(() => ir('crear'), quieto() ? 0 : 500);
+}
+
+function poner(clave: keyof Config, crudo: string): void {
+  const valor = crudo === 'true' ? true : crudo === 'false' ? false : crudo;
+  if (clave === 'fondo') vuelta = 0;
+  cambiar({ [clave]: valor });
+  if (clave === 'jugar') {
+    destinoPropio();
+    pintarDestino();
+  } else if (clave === 'lista') pintarMods();
+  else if (clave === 'teclado' || clave === 'sonido') sonido.bajar(true);
+  else if (clave === 'idioma') {
+    usarIdioma(idiomaActual());
+    traducir();
+    pintarPerfil();
+  } else if (clave === 'movimiento') {
+    pintarTitulo();
+    tapa.golpear(0.5, 0.4);
+  } else if (clave === 'menu' && valor === 'expande') {
+    // Muestra cómo se abre, porque en la vista previa no se puede pasar el mouse.
+    app.dataset['asoma'] = '';
+    setTimeout(() => delete app.dataset['asoma'], 1100);
+  }
+  if (modo !== 'uso') pintarPaso(false);
+}
+
+function elegirFoto(f: string): void {
+  const rotan = config.fondo === 'rotan';
+  const lista = !rotan ? [f] : config.fotos.includes(f) ? config.fotos.filter((x) => x !== f) : [...config.fotos, f];
+  const elegidas = lista.length ? lista : [f];
+  if (rotan) vuelta = Math.max(0, elegidas.indexOf(f));
+  cambiar({ fotos: elegidas, fondo: rotan ? 'rotan' : 'fija' });
+  refrescarFotos();
+}
+
+function refrescarFotos(): void {
+  if (modo !== 'uso') pintarPaso(false);
+  if (!globo.hidden) pintarGlobo();
+}
+
+function pintarGlobo(): void {
+  globo.innerHTML = `${elegirFotos(config, fotos())}<div class="globo-pie"><button class="plano" data-clave="fondo" data-valor="perfil" aria-pressed="${config.fondo === 'perfil'}">${t('de_cada_perfil')}</button><button class="plano" data-clave="fondo" data-valor="rotan" aria-pressed="${config.fondo === 'rotan'}">${t('que_roten')}</button></div>`;
+}
+
+function cerrarGlobo(): void {
+  globo.hidden = true;
+  uno('[data-fondo]').setAttribute('aria-expanded', 'false');
+}
+
+function ordenar(b: Bloque, a: number): void {
+  const orden = config.orden.filter((x) => x !== b);
+  orden.splice(a, 0, b);
+  cambiar({ orden });
+}
+
+async function sumarFotos(): Promise<void> {
+  const elegidas = await open({ multiple: true, filters: [{ name: t('tus_fotos'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }] });
+  if (!elegidas?.length) return;
+  try {
+    const nuevas = await pedir('sumar_fondos', { archivos: elegidas });
+    fondos = [...nuevas, ...fondos];
+    if (nuevas[0]) elegirFoto(`fondo/${nuevas[0]}`);
+  } catch (e) {
+    avisar(explicar(e));
+  }
+}
+
+/* Buscador rápido */
+
+interface Resultado {
+  nombre: string;
+  detalle: string;
+  dibujo: string;
+  hacer: () => void;
+}
+let hallados: Resultado[] = [];
+let marcado = 0;
+
+function reunir(): Resultado[] {
+  return [
+    ...perfiles.map((p, i) => ({ nombre: p.nombre, detalle: t('tipo_perfil', { v: version(p) }), dibujo: dibujo(tapaDe(p, 96), p.nombre), hacer: () => elegir(i) })),
+    ...servidores.map((s) => ({ nombre: s.nombre, detalle: t('tipo_servidor'), dibujo: dibujo('', s.nombre), hacer: () => { ir('inicio'); apuntar({ tipo: 'servidor', valor: s.direccion, nombre: s.nombre }); } })),
+    ...perfiles.flatMap((p, k) =>
+      p.mundos.map((m) => ({
+        nombre: m.nombre,
+        detalle: t('tipo_mundo', { p: p.nombre }),
+        dibujo: dibujo(m.con_foto ? imagen('mundo', [p.id, m.carpeta]) : '', m.nombre),
+        hacer: () => {
+          elegir(k);
+          ir('inicio');
+          destino = { tipo: 'mundo', valor: m.carpeta, nombre: m.nombre };
+          pintarDestino();
+        },
+      })),
+    ),
+    ...PASOS.map((p, i) => ({ nombre: t('configurar_x', { x: t(p.nombre).toLowerCase() }), detalle: t('configuracion'), dibujo: ICONOS.configurar, hacer: () => abrirConfig('ajustes', i) })),
+  ];
+}
+
+function filtrar(): void {
+  const busca = llano(uno<HTMLInputElement>('input', paleta).value).split(' ').filter(Boolean);
+  hallados = reunir().filter((r) => busca.every((b) => llano(`${r.nombre} ${r.detalle}`).includes(b))).slice(0, 8);
+  uno('.resultados').innerHTML = hallados.length
+    ? `<i class="halo"></i>${hallados.map((r, i) => `<button class="fila" data-hallado="${i}">${r.dibujo}<b>${limpiar(r.nombre)}</b><small>${limpiar(r.detalle)}</small></button>`).join('')}`
+    : `<p class="vacio">${t('nada_hallado')}</p>`;
+  marcar(0);
+}
+
+function marcar(i: number): void {
+  if (!hallados.length) return;
+  marcado = (i + hallados.length) % hallados.length;
+  const filas = todos('[data-hallado]', paleta);
+  filas.forEach((f, k) => f.classList.toggle('marcada', k === marcado));
+  llevarHalo(filas[marcado]!);
+}
+
+function abrirPaleta(): void {
+  if (fase !== 'quieto' || modo !== 'uso') return;
+  paleta.hidden = false;
+  const campo = uno<HTMLInputElement>('input', paleta);
+  campo.value = '';
+  filtrar();
+  campo.focus();
+}
+
+function cerrarPaleta(hacer?: () => void): void {
+  paleta.hidden = true;
+  hacer?.();
+}
+
+uno('input', paleta).addEventListener('input', filtrar);
+
+/* Entrada */
+
+/** La marca de la fila viaja de una a otra en vez de prenderse y apagarse. */
+function llevarHalo(fila: HTMLElement): void {
+  const halo = fila.parentElement?.querySelector<HTMLElement>(':scope > .halo');
+  if (!halo) return;
+  halo.style.transform = `translateY(${fila.offsetTop}px)`;
+  halo.style.height = `${fila.offsetHeight}px`;
+  halo.style.opacity = '1';
+}
+
+function navegar(a: string): void {
+  if (a === 'configurar') abrirConfig('ajustes', 1);
+  else if (a === 'inicio' || a === 'mods' || a === 'crear' || a === 'perfil' || a === 'buscar-mods') ir(a);
+  else avisar(t('todavia_no', { x: t((a === 'skins' ? 'skins' : 'tu_cuenta') satisfies Clave) }));
+}
+
+document.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest<HTMLElement>('button');
+  if (!globo.hidden && !(e.target as Element).closest('.globo, [data-fondo]')) cerrarGlobo();
+  if (e.target === paleta) cerrarPaleta();
+  if (!b) return;
+  // Con mouse no queda el foco en el botón: así Enter siempre es Jugar.
+  if (e.detail > 0) b.blur();
+  const d = b.dataset;
+  if (b === jugar) arrancar();
+  else if (d['ventana']) void getCurrentWindow()[d['ventana'] as 'minimize' | 'toggleMaximize' | 'close']();
+  else if ('volver' in d) volver();
+  else if (d['perfil']) elegir(Number(d['perfil']));
+  else if (d['mundo']) {
+    const m = actual()?.mundos[Number(d['mundo'])];
+    if (m) apuntar({ tipo: 'mundo', valor: m.carpeta, nombre: m.nombre });
+  } else if (d['servidor']) {
+    const s = servidorEn(Number(d['servidor']));
+    if (s) apuntar(s);
+  } else if (d['entrar']) {
+    const { valor = '', nombre = '' } = pregunta.dataset;
+    elegir(Number(d['entrar']));
+    destino = { tipo: 'servidor', valor, nombre };
+    pintarDestino();
+  } else if ('nada' in d) cerrarPregunta();
+  else if ('agregar' in d) abrirFormulario();
+  else if ('actualizar' in d) void actualizarMods();
+  else if ('buscar' in d) abrirPaleta();
+  else if (d['hallado']) cerrarPaleta(hallados[Number(d['hallado'])]!.hacer);
+  else if ('fondo' in d) {
+    const abre = globo.hidden;
+    if (abre) pintarGlobo();
+    globo.hidden = !abre;
+    b.setAttribute('aria-expanded', String(abre));
+  } else if (d['foto']) elegirFoto(d['foto']);
+  else if ('sumar' in d) void sumarFotos();
+  else if (d['clave']) {
+    poner(d['clave'] as keyof Config, d['valor']!);
+    refrescarFotos();
+  } else if (d['color']) {
+    cambiar({ color: d['color'], colorDeFoto: false });
+    pintarPaso(false);
+  } else if (d['subir']) {
+    const s = d['subir'] as Bloque;
+    ordenar(s, config.orden.indexOf(s) - 1);
+    pintarPaso(false);
+  } else if (d['ocultar']) {
+    const o = d['ocultar'] as Bloque;
+    cambiar({ ocultos: config.ocultos.includes(o) ? config.ocultos.filter((x) => x !== o) : [...config.ocultos, o] });
+    pintarMods();
+    pintarPaso(false);
+  } else if (d['paso']) {
+    paso = Number(d['paso']);
+    pintarPaso();
+  } else if ('seguir' in d) {
+    if (modo === 'ajustes' || paso === PASOS.length - 1) return cerrarConfig();
+    paso++;
+    pintarPaso();
+  } else if ('atras' in d) {
+    if (modo === 'ajustes') {
+      // El idioma y los últimos servidores no son diseño.
+      cambiar({ ...structuredClone(INICIAL), idioma: config.idioma, ultimos: config.ultimos });
+      pintarPerfil();
+      pintarPaso(false);
+    } else if (paso) {
+      paso--;
+      pintarPaso();
+    } else cerrarConfig();
+  } else if (d['nav']) navegar(d['nav']);
+});
+
+document.addEventListener('dblclick', (e) => {
+  const f = (e.target as Element).closest<HTMLElement>('.abajo .fila');
+  if (f && pregunta.hidden) {
+    // El segundo clic deselecciona: se vuelve a apuntar antes de arrancar.
+    if (!destino) f.click();
+    arrancar();
+  }
+});
+
+// Un ícono que falta se cambia por la inicial.
+document.addEventListener(
+  'error',
+  (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset['inicial'] === undefined) return;
+    const i = document.createElement('i');
+    i.className = 'sin';
+    i.ariaHidden = 'true';
+    i.textContent = img.dataset['inicial'];
+    img.replaceWith(i);
+  },
+  true,
+);
+
+document.addEventListener('contextmenu', (e) => {
+  if (!(e.target as Element).closest('input')) e.preventDefault();
+});
+
+document.addEventListener('pointerdown', (e) => {
+  const x = e.target as Element;
+  const b = x.closest('button');
+  if (b) sonido.bajar(b === jugar);
+  else if (x.closest('.sombra, .frente') && modo === 'uso') {
+    const m = tapa.lienzo.getBoundingClientRect();
+    tapa.golpear((e.clientX - m.left) / m.width, (e.clientY - m.top) / m.height);
+  }
+  const agarre = x.closest('.agarre');
+  if (agarre) arrastrar(e, agarre.parentElement!);
+});
+document.addEventListener('pointerup', (e) => {
+  const b = (e.target as Element).closest('button');
+  if (b) sonido.subir(b === jugar);
+});
+
+function arrastrar(e: PointerEvent, fila: HTMLElement): void {
+  e.preventDefault();
+  const lista = fila.parentElement!;
+  const y0 = e.clientY;
+  const filas = todos('[data-orden]', lista);
+  const de = filas.indexOf(fila);
+  const alto = filas[1]!.offsetTop - filas[0]!.offsetTop;
+  let a = de;
+  fila.classList.add('en-mano');
+  sonido.bajar();
+  const mover = (m: PointerEvent): void => {
+    const dy = Math.max(-de * alto - 8, Math.min((filas.length - 1 - de) * alto + 8, m.clientY - y0));
+    fila.style.transform = `translateY(${dy}px)`;
+    const nuevo = Math.max(0, Math.min(filas.length - 1, Math.round(de + dy / alto)));
+    if (nuevo === a) return;
+    a = nuevo;
+    filas.forEach((f, i) => {
+      if (f !== fila) f.style.transform = `translateY(${i > de && i <= a ? -alto : i < de && i >= a ? alto : 0}px)`;
+    });
+    ordenar(fila.dataset['orden'] as Bloque, a);
+  };
+  const soltarFila = (): void => {
+    removeEventListener('pointermove', mover);
+    removeEventListener('pointerup', soltarFila);
+    removeEventListener('pointercancel', soltarFila);
+    sonido.subir();
+    pintarPaso(false);
+  };
+  addEventListener('pointermove', mover);
+  addEventListener('pointerup', soltarFila);
+  addEventListener('pointercancel', soltarFila);
+}
+
+document.addEventListener('pointerover', (e) => {
+  const f = (e.target as Element).closest<HTMLElement>('.fila');
+  if (!f) return;
+  if (f.dataset['hallado']) marcar(Number(f.dataset['hallado']));
+  else llevarHalo(f);
+});
+todos('.abajo .filas').forEach((f) =>
+  f.addEventListener('pointerleave', () => {
+    const h = f.querySelector<HTMLElement>(':scope > .halo');
+    if (h) h.style.opacity = '0';
+  }),
+);
+const principal = uno('main');
+principal.addEventListener('pointermove', (e) => {
+  if (donde !== 'inicio') return;
+  const m = tapa.lienzo.getBoundingClientRect();
+  const [x, y] = [(e.clientX - m.left) / m.width, (e.clientY - m.top) / m.height];
+  tapa.mirar(x * 2 - 1, y * 2 - 1);
+  const libre = (e.target as Element).closest('.sombra, .frente') && !(e.target as Element).closest('button, .globo, .pregunta');
+  if (libre) tapa.tocar(x, y);
+  else tapa.tocar();
+});
+principal.addEventListener('pointerleave', () => tapa.tocar());
+
+document.addEventListener('input', (e) => {
+  const c = e.target as HTMLInputElement;
+  if (c.type === 'color') cambiar({ color: c.value, colorDeFoto: false });
+  else if (c.matches('[data-volumen]')) {
+    cambiar({ volumen: Number(c.value) });
+    sonido.bajar(true);
+  }
+});
+
+addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (paleta.hidden) abrirPaleta();
+    else cerrarPaleta();
+    return;
+  }
+  // F5 y Ctrl R recargarían la ventana como si fuera una web.
+  if (e.key === 'F5' || (e.ctrlKey && e.key.toLowerCase() === 'r')) return e.preventDefault();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!paleta.hidden) {
+    if (e.key === 'Escape') cerrarPaleta();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      marcar(marcado + (e.key === 'ArrowDown' ? 1 : -1));
+      sonido.bajar();
+    } else if (e.key === 'Enter' && hallados[marcado]) {
+      e.preventDefault();
+      cerrarPaleta(hallados[marcado]!.hacer);
+    }
+    return;
+  }
+  if (e.key === 'Escape') {
+    if (fase === 'cargando') arrancar();
+    else if (!globo.hidden) cerrarGlobo();
+    else if (!pregunta.hidden) cerrarPregunta();
+    else if (modo === 'ajustes') cerrarConfig();
+    else if (donde !== 'inicio') ir('inicio');
+    return;
+  }
+  if (modo !== 'uso' || donde !== 'inicio' || (e.target as Element).closest('input')) return;
+  const enBoton = (e.target as Element).closest('button');
+  if (/^[1-9]$/.test(e.key) && perfiles[Number(e.key) - 1]) {
+    sonido.bajar();
+    elegir(Number(e.key) - 1);
+  } else if (!enBoton && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    sonido.bajar();
+    elegir(perfil + (e.key === 'ArrowDown' ? 1 : -1));
+  } else if (e.key === 'Enter' && !enBoton) {
+    sonido.bajar(true);
+    arrancar();
+  }
+});
+
+const telon = uno('.soltar');
+void getCurrentWebview().onDragDropEvent(async ({ payload }) => {
+  if (payload.type === 'over') return;
+  const p = actual();
+  telon.hidden = payload.type !== 'enter' || !p || modo !== 'uso' || fase !== 'quieto';
+  if (payload.type !== 'drop' || !p || modo !== 'uso' || fase !== 'quieto') return;
+  try {
+    const n = await pedir('soltar', { perfil: p.id, archivos: payload.paths });
+    avisar(n ? t('se_agregaron', { n }) : t('nada_agregado'));
+    nuevos.delete(p.id);
+    await recargar(p.id);
+    if (donde === 'mods') await pantallaMods.recargar();
+  } catch (e) {
+    avisar(explicar(e));
+  }
+});
+
+new ResizeObserver(() => {
+  tapa.medir();
+  pintarMods();
+}).observe(tapa.lienzo);
+app.classList.add('golpea');
+pintarPerfiles();
+aplicar();
+pintarPerfil();
+if (jugando?.abierta) {
+  perfil = Math.max(0, perfiles.findIndex((p) => p.id === jugando?.perfil));
+  salir(true);
+} else if (jugando) {
+  cambiarFase('cargando');
+  uno('[data-texto]').textContent = t('cancelar');
+}
+if (!llegada.config) abrirConfig('inicio');
+void pedir('como_termino', {}).then((f) => f && termino(f));
