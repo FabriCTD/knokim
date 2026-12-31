@@ -52,6 +52,7 @@ pub struct Version {
     pub downloads: BTreeMap<String, Descarga>,
     pub java_version: Option<VersionJava>,
     pub logging: BTreeMap<String, Registro>,
+    pub release_time: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -228,6 +229,8 @@ pub fn unir(hija: Version, madre: Version) -> Version {
         downloads: if hija.downloads.contains_key("client") { hija.downloads } else { madre.downloads },
         java_version: hija.java_version.or(madre.java_version),
         logging: if hija.logging.is_empty() { madre.logging } else { hija.logging },
+        // La fecha que importa es la del juego, no la del loader.
+        release_time: madre.release_time.or(hija.release_time),
     }
 }
 

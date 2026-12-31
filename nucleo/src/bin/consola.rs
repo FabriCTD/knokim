@@ -76,6 +76,43 @@ async fn correr(a: &[String]) -> Res<()> {
                 g.proceso.kill().await?;
             }
         }
+        "revisar" => {
+            // Solo lee: sirve para probar con un .minecraft de verdad.
+            let base = std::path::Path::new(arg(1));
+            let t = Instant::now();
+            let mut mal = vec![];
+            let mut n = 0;
+            for e in std::fs::read_dir(base.join("mods"))?.flatten().filter(|e| knokim_nucleo::mods::es_mod(&e.file_name().to_string_lossy())) {
+                n += 1;
+                match knokim_nucleo::mods::leer_ficha(&e.path()) {
+                    Ok(f) if !f.id.is_empty() => {}
+                    r => mal.push(format!("{:?}: {:?}", e.file_name(), r.map(|f| f.loaders))),
+                }
+            }
+            println!("{n} mods en {} ms, sin ficha: {mal:#?}", t.elapsed().as_millis());
+            let m = knokim_nucleo::mundos::listar(base);
+            println!("{} mundos, servidores {}", m.len(), knokim_nucleo::servidores::listar(base)?.len());
+        }
+        "ping" => println!("{:?}", knokim_nucleo::servidores::consultar(arg(1)).await.map(|e| (e.gente, e.tope, e.version, e.ping_ms))),
+        "perfil" => {
+            let p = knokim_nucleo::perfiles::crear(&r, arg(1), arg(2), Loader::Fabric, "")?;
+            println!("{}", p.id);
+        }
+        "buscar" => {
+            let p = knokim_nucleo::perfiles::leer(&r, arg(1))?;
+            let h = knokim_nucleo::modrinth::buscar(&d, arg(2), &p, 0).await?;
+            println!("{} hallados: {:?}", h.total_hits, h.hits.iter().take(4).map(|x| &x.title).collect::<Vec<_>>());
+        }
+        "instalar" => {
+            println!("{:?}", knokim_nucleo::modrinth::instalar(&d, &r, arg(1), arg(2), None, &avance).await?);
+            println!("novedades: {}", knokim_nucleo::modrinth::novedades(&d, &r, arg(1)).await?.len());
+        }
+        "jugar" => {
+            let mut g = knokim_nucleo::perfiles::abrir(&d, &r, arg(1), &Sesion::demo(), 2048, Entrada::Menu, &avance).await?;
+            tokio::time::sleep(Duration::from_secs(25)).await;
+            println!("sigue abierto: {}", g.proceso.try_wait()?.is_none());
+            g.proceso.kill().await?;
+        }
         _ => println!("catalogo | loaders <mc> | abrir <mc> [loader] [--segundos n] [--dejar]"),
     }
     Ok(())

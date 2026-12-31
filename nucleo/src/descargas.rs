@@ -169,7 +169,7 @@ impl Descargador {
         parte.push(".parte");
         let parte = PathBuf::from(parte);
         let mut tengo = tokio::fs::metadata(&parte).await.map(|m| m.len()).unwrap_or(0);
-        if a.tam.is_some_and(|t| tengo >= t) {
+        if tengo > 0 && a.tam.is_some_and(|t| tengo >= t) {
             tokio::fs::remove_file(&parte).await?;
             tengo = 0;
         }

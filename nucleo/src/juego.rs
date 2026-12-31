@@ -54,6 +54,10 @@ pub struct Abierto {
 /// Arma los argumentos sin abrir nada, así se puede probar.
 pub fn argumentos(p: &Preparada, q: &Pedido<'_>) -> Res<Vec<String>> {
     let v = &p.version;
+    // El modo demo existe desde la 1.3.1. Antes de esa, abrir sin cuenta sería regalar el juego completo.
+    if q.sesion.demo && v.release_time.as_deref().is_none_or(|f| f < "2012-07-31") {
+        return Err(Falla::nueva("hace_falta_cuenta").con("version", &v.id));
+    }
     let ruta = |x: &Path| x.to_string_lossy().into_owned();
     let clases = p.camino_clases.iter().map(|x| ruta(x)).collect::<Vec<_>>().join(";");
     let base = p.camino_clases.last().and_then(|j| j.ancestors().nth(3)).ok_or_else(|| Falla::nueva("interno"))?;
