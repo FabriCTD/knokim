@@ -2,7 +2,7 @@ use crate::{
     Falla, Res,
     descargas::{Avance, Descargador},
     java,
-    juego::{self, Abierto, Entrada, Pedido, Sesion},
+    juego::{self, Abierto, Entrada, Pedido, Sesion, Ventana},
     loaders::{self, Loader},
     rutas::{Rutas, dentro, escribir},
     versiones,
@@ -158,7 +158,15 @@ pub async fn preparar(d: &Descargador, r: &Rutas, p: &mut Perfil, avance: &Avanc
     Ok((lista, j))
 }
 
-pub async fn abrir(d: &Descargador, r: &Rutas, id: &str, sesion: &Sesion, memoria_mb: u32, entrada: Entrada, avance: &Avance) -> Res<Abierto> {
+/// Lo que vale para todos los perfiles, salvo el que tenga lo suyo.
+#[derive(Debug, Clone, Default)]
+pub struct General {
+    pub memoria_mb: u32,
+    pub java_extra: Vec<String>,
+    pub ventana: Ventana,
+}
+
+pub async fn abrir(d: &Descargador, r: &Rutas, id: &str, sesion: &Sesion, general: &General, entrada: Entrada, avance: &Avance) -> Res<Abierto> {
     let mut p = leer(r, id)?;
     let (lista, j) = preparar(d, r, &mut p, avance).await?;
     avance.seguir()?;
@@ -166,7 +174,7 @@ pub async fn abrir(d: &Descargador, r: &Rutas, id: &str, sesion: &Sesion, memori
     let carpeta = carpeta_juego(r, id)?;
     let abierto = juego::abrir(
         &lista,
-        &Pedido { java: &j, carpeta: &carpeta, sesion, memoria_mb: p.memoria_mb.unwrap_or(memoria_mb), entrada, java_extra: &p.java_extra },
+        &Pedido { java: &j, carpeta: &carpeta, sesion, memoria_mb: p.memoria_mb.unwrap_or(general.memoria_mb), entrada, java_extra: if p.java_extra.is_empty() { &general.java_extra } else { &p.java_extra }, ventana: general.ventana },
     )?;
     p.jugado = Some(ahora());
     guardar(r, &p)?;

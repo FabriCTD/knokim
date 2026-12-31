@@ -14,17 +14,19 @@ base64 = "0.23.1"
 fastnbt = "2.7.1"
 flate2 = "1.2.0"
 futures-util = "0.3.34"
+getrandom = "0.4.4"
 hex = "0.4.3"
 hickory-resolver = "0.26.4"
-reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json", "stream", "http2", "query", "form"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "json", "stream", "http2", "query", "form", "multipart"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.158"
 sha1 = "0.11.0"
 sha2 = "0.11.3"
-tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "fs", "process", "time", "sync", "io-util"] }
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "fs", "process", "time", "sync", "io-util", "net", "rt"] }
 toml = "1.2.3"
 trash = "5.4.2"
-windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
+url = "2.5.9"
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"] }
 zip = "9.10.1"
 
 [dev-dependencies]

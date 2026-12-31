@@ -4,11 +4,15 @@ use crate::{
     loaders::Loader,
     mods::{self, Origen},
     perfiles::{self, Perfil},
+    rangos,
     rutas::Rutas,
 };
 use serde::{Deserialize, Serialize};
 use sha1::Sha1;
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashSet},
+    path::Path,
+};
 
 const API: &str = "https://api.modrinth.com/v2";
 
@@ -151,22 +155,39 @@ pub async fn instalar(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str, 
             elegidas.push(v);
         }
     }
+    poner(d, r, &carpeta, indice, &elegidas, avance).await
+}
+
+/// Versiones exactas, sin buscar dependencias: así un perfil compartido queda igual al original.
+pub async fn instalar_lista(d: &Descargador, r: &Rutas, perfil: &str, ids: &[String], avance: &Avance) -> Res<Vec<String>> {
+    let carpeta = perfiles::carpeta(r, perfil)?;
+    avance.etapa("mods", "");
+    let mut v: Vec<VersionMod> = vec![];
+    for parte in ids.chunks(100) {
+        let q = d.cliente.get(format!("{API}/versions")).query(&[("ids", serde_json::to_string(parte)?)]).send().await?.error_for_status()?;
+        v.extend(serde_json::from_slice::<Vec<VersionMod>>(&q.bytes().await?)?);
+    }
+    poner(d, r, &carpeta, mods::leer_indice(&carpeta), &v, avance).await
+}
+
+async fn poner(d: &Descargador, r: &Rutas, carpeta: &Path, mut indice: mods::Indice, elegidas: &[VersionMod], avance: &Avance) -> Res<Vec<String>> {
     let espera = r.temporal().join("mods");
     let mut archivos = vec![];
-    for v in &elegidas {
+    for v in elegidas {
         let f = principal(v)?;
-        mods::ruta(&carpeta, &f.filename)?;
+        mods::ruta(carpeta, &f.filename)?;
         archivos.push(Archivo { url: f.url.clone(), destino: espera.join(&v.id).join(&f.filename), sha512: f.hashes.get("sha512").cloned(), sha1: f.hashes.get("sha1").cloned(), tam: Some(f.size) });
     }
     d.todos(archivos.clone(), avance).await?;
     let mut puestos = vec![];
+    avance.seguir()?;
     std::fs::create_dir_all(carpeta.join("juego").join("mods"))?;
     for (v, a) in elegidas.iter().zip(&archivos) {
         let f = principal(v)?;
         let viejos: Vec<_> = indice.iter().filter(|(_, o)| o.proyecto == v.project_id).map(|(k, _)| k.clone()).collect();
-        std::fs::copy(&a.destino, mods::ruta(&carpeta, &f.filename)?)?;
+        std::fs::copy(&a.destino, mods::ruta(carpeta, &f.filename)?)?;
         for x in viejos.iter().filter(|x| **x != f.filename) {
-            for q in [mods::ruta(&carpeta, x)?, mods::ruta(&carpeta, &format!("{x}.disabled"))?] {
+            for q in [mods::ruta(carpeta, x)?, mods::ruta(carpeta, &format!("{x}.disabled"))?] {
                 if q.exists() {
                     std::fs::remove_file(q)?;
                 }
@@ -177,8 +198,49 @@ pub async fn instalar(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str, 
         puestos.push(f.filename.clone());
         let _ = std::fs::remove_dir_all(espera.join(&v.id));
     }
-    mods::guardar_indice(&carpeta, &indice)?;
+    mods::guardar_indice(carpeta, &indice)?;
+    apagar_repetidos(carpeta, &puestos)?;
     Ok(puestos)
+}
+
+/// Un mod que llegó arrastrado y después se instala de Modrinth quedaría dos veces, y el juego no abre.
+fn apagar_repetidos(carpeta: &Path, puestos: &[String]) -> Res<()> {
+    let todos = mods::listar(carpeta)?;
+    let nuevos: HashSet<_> = todos.iter().filter(|m| puestos.contains(&m.archivo) && !m.ficha.id.is_empty()).map(|m| m.ficha.id.clone()).collect();
+    for m in todos.iter().filter(|m| m.activo && !puestos.contains(&m.archivo) && nuevos.contains(&m.ficha.id)) {
+        mods::alternar(carpeta, &m.archivo, false)?;
+    }
+    Ok(())
+}
+
+/// Encuentra e instala un mod por el nombre interno que pide otro mod, y comprueba que sea ese antes de dejarlo.
+pub async fn instalar_por_id(d: &Descargador, r: &Rutas, perfil: &str, id: &str, rango: &str, avance: &Avance) -> Res<Vec<String>> {
+    let p = perfiles::leer(r, perfil)?;
+    let carpeta = perfiles::carpeta(r, perfil)?;
+    let no = || Falla::nueva("no_encontre_mod").con("mod", id);
+    let mut candidatos: Vec<String> = mods::listar(&carpeta)?.into_iter().filter(|m| m.ficha.id == id).filter_map(|m| m.origen).map(|o| o.proyecto).collect();
+    candidatos.extend([id.to_owned(), id.replace('_', "-")]);
+    candidatos.extend(buscar(d, &id.replace('_', " "), &p, 0).await?.hits.into_iter().take(4).map(|h| h.project_id));
+    let mut vistos = HashSet::new();
+    let sirve = |n: &str| n.split(['+', '-', '_']).chain([n]).any(|x| rangos::cumple(rango, x) == Some(true));
+    for c in candidatos.into_iter().filter(|c| vistos.insert(c.clone())) {
+        let v = match versiones(d, &c, &p).await {
+            Ok(v) => v,
+            Err(e) if e.codigo == "sin_internet" => return Err(e),
+            Err(_) => continue,
+        };
+        let libre = rango.is_empty() || rango == "*";
+        let Some(elegida) = (if libre { mejor(v) } else { v.into_iter().find(|x| sirve(&x.version_number)) }) else { continue };
+        let f = principal(&elegida)?;
+        let prueba = Archivo { url: f.url.clone(), destino: r.temporal().join("mods").join(&elegida.id).join(&f.filename), sha512: f.hashes.get("sha512").cloned(), sha1: None, tam: Some(f.size) };
+        d.uno(&prueba, avance).await?;
+        // Cualquiera puede publicar un mod con un nombre parecido.
+        let ficha = mods::leer_ficha(&prueba.destino)?;
+        if ficha.id == id || ficha.da.iter().any(|x| x == id) {
+            return instalar(d, r, perfil, &elegida.project_id, Some(&elegida.id), avance).await;
+        }
+    }
+    Err(no())
 }
 
 async fn por_resumen(d: &Descargador, camino: &str, cuerpo: serde_json::Value) -> Res<BTreeMap<String, VersionMod>> {

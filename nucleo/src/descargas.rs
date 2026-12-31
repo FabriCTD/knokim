@@ -52,12 +52,25 @@ impl Avance {
         self.total.store(0, Relaxed);
     }
 
+    /// Cambia el texto y deja la barra donde iba.
+    pub fn etapa_sin_borrar(&self, nombre: &'static str, detalle: &str) {
+        *self.etapa.lock().unwrap() = (nombre, detalle.into());
+    }
+
     pub fn cancelar(&self) {
         self.cancelado.store(true, Relaxed);
     }
 
     pub fn seguir(&self) -> Res<()> {
         if self.cancelado.load(Relaxed) { Err(Falla::nueva("cancelado")) } else { Ok(()) }
+    }
+
+    pub fn esperar_bytes(&self, n: u64) {
+        self.total.fetch_add(n, Relaxed);
+    }
+
+    pub fn sumar(&self, n: u64) {
+        self.hechos.fetch_add(n, Relaxed);
     }
 
     pub fn foto(&self) -> Foto {

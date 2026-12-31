@@ -15,6 +15,8 @@ pub struct Mundo {
     /// Segundos desde 1970.
     pub jugado: i64,
     pub con_foto: bool,
+    /// Se abrió alguna vez con un loader.
+    pub con_mods: bool,
 }
 
 type Tabla = HashMap<String, Value>;
@@ -51,6 +53,7 @@ fn leer(p: &Path) -> Res<Mundo> {
         extremo: numero(d.get("hardcore")) == 1,
         dia: numero(d.get("Time")) / 24_000 + 1,
         jugado: numero(d.get("LastPlayed")) / 1000,
+        con_mods: matches!(d.get("WasModded"), Some(Value::Byte(1))),
         con_foto: p.join("icon.png").exists(),
         carpeta,
     })

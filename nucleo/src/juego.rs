@@ -44,6 +44,15 @@ pub struct Pedido<'a> {
     pub memoria_mb: u32,
     pub entrada: Entrada,
     pub java_extra: &'a [String],
+    pub ventana: Ventana,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub enum Ventana {
+    #[default]
+    Normal,
+    Medida(u32, u32),
+    Completa,
 }
 
 pub struct Abierto {
@@ -132,6 +141,11 @@ pub fn argumentos(p: &Preparada, q: &Pedido<'_>) -> Res<Vec<String>> {
             }
         }
         _ => a.extend(juntar(&nuevos.game)),
+    }
+    match q.ventana {
+        Ventana::Normal => {}
+        Ventana::Medida(w, h) => a.extend(["--width".into(), w.to_string(), "--height".into(), h.to_string()]),
+        Ventana::Completa => a.push("--fullscreen".into()),
     }
     if !servidor.is_empty() && !a.iter().any(|x| x == "--quickPlayMultiplayer") {
         let (host, puerto) = servidor.rsplit_once(':').unwrap_or((servidor, "25565"));

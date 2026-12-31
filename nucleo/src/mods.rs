@@ -17,6 +17,9 @@ pub struct Ficha {
     /// Requisito de versión de Minecraft, tal como lo escribió el autor.
     pub mc: String,
     pub pide: Vec<Pide>,
+    /// Otros nombres con los que responde.
+    #[serde(skip)]
+    pub da: Vec<String>,
     #[serde(skip)]
     pub icono: Option<String>,
 }
@@ -70,7 +73,16 @@ pub fn es_mod(archivo: &str) -> bool {
 /// `perfil` es la carpeta del perfil, con `juego/mods` adentro.
 pub fn listar(perfil: &Path) -> Res<Vec<Mod>> {
     let indice = leer_indice(perfil);
-    let Ok(lista) = std::fs::read_dir(perfil.join("juego").join("mods")) else { return Ok(vec![]) };
+    let mut v = leer_carpeta(&perfil.join("juego").join("mods"));
+    for m in &mut v {
+        m.origen = indice.get(limpio(&m.archivo)).cloned();
+    }
+    Ok(v)
+}
+
+/// Lee cualquier carpeta de mods, también la de otro launcher.
+pub fn leer_carpeta(carpeta: &Path) -> Vec<Mod> {
+    let Ok(lista) = std::fs::read_dir(carpeta) else { return vec![] };
     let archivos: Vec<_> = lista.flatten().map(|e| e.path()).filter(|p| p.is_file() && es_mod(&nombre(p))).collect();
     // Abrir 500 archivos de a uno se nota: se reparte entre los núcleos.
     let hilos = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
@@ -78,7 +90,6 @@ pub fn listar(perfil: &Path) -> Res<Vec<Mod>> {
         let partes: Vec<_> = archivos
             .chunks(archivos.len().div_ceil(hilos).max(1))
             .map(|c| {
-                let indice = &indice;
                 s.spawn(move || {
                     c.iter()
                         .map(|p| {
@@ -90,7 +101,7 @@ pub fn listar(perfil: &Path) -> Res<Vec<Mod>> {
                             Mod {
                                 activo: !archivo.ends_with(APAGADO),
                                 tam: p.metadata().map(|m| m.len()).unwrap_or(0),
-                                origen: indice.get(limpio(&archivo)).cloned(),
+                                origen: None,
                                 ficha,
                                 archivo,
                             }
@@ -102,7 +113,7 @@ pub fn listar(perfil: &Path) -> Res<Vec<Mod>> {
         partes.into_iter().flat_map(|h| h.join().unwrap_or_default()).collect()
     });
     v.sort_by_cached_key(|m| m.ficha.nombre.to_lowercase());
-    Ok(v)
+    v
 }
 
 fn nombre(p: &Path) -> String {
@@ -224,6 +235,7 @@ fn fabric(v: &Value, f: &mut Ficha) {
     f.id = texto(&v["id"]);
     f.nombre = texto(&v["name"]);
     f.version = texto(&v["version"]);
+    f.da = v["provides"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
     f.icono = v["icon"].as_str().map(String::from).or_else(|| v["icon"].as_object()?.values().last()?.as_str().map(String::from));
     for (id, r) in v["depends"].as_object().into_iter().flatten() {
         if id == "minecraft" {

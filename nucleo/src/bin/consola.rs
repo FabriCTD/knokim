@@ -58,7 +58,7 @@ async fn correr(a: &[String]) -> Res<()> {
             println!("{id}: preparada en {:.1} s", t.elapsed().as_secs_f32());
             let carpeta = r.base.join("pruebas").join(&id);
             let t = Instant::now();
-            let mut g = juego::abrir(&p, &Pedido { java: &j, carpeta: &carpeta, sesion: &Sesion::demo(), memoria_mb: 2048, entrada: Entrada::Menu, java_extra: &[] })?;
+            let mut g = juego::abrir(&p, &Pedido { java: &j, carpeta: &carpeta, sesion: &Sesion::demo(), memoria_mb: 2048, entrada: Entrada::Menu, java_extra: &[], ventana: Default::default() })?;
             let pid = g.proceso.id().unwrap_or_default();
             let mut ventana = None;
             while t.elapsed() < Duration::from_secs(segundos) {
@@ -93,6 +93,40 @@ async fn correr(a: &[String]) -> Res<()> {
             let m = knokim_nucleo::mundos::listar(base);
             println!("{} mundos, servidores {}", m.len(), knokim_nucleo::servidores::listar(base)?.len());
         }
+        "importar" => {
+            use knokim_nucleo::{importar, rendimiento};
+            println!("{:?}", rendimiento::mirar_pc());
+            let t = Instant::now();
+            let v = importar::buscar("26.4.1");
+            for p in &v {
+let n = |t| p.piezas.iter().filter(|x| x.tipo == t).count();
+                use importar::Tipo::*;
+                println!("{} ({}) | {} {:?} {} | {} mundos, {} mods, {} servidores, {} recursos, {} shaders, {} MB", p.nombre, p.de, p.mc, p.loader, p.loader_version, n(Mundo), n(Mod), n(Servidor), n(Recurso), n(Shader), p.piezas.iter().map(|x| x.tam).sum::<u64>() >> 20);
+            }
+            println!("{} ms", t.elapsed().as_millis());
+        }
+        "fps" => println!("{:#?}", knokim_nucleo::rendimiento::proponer(&d, &r, arg(1)).await?),
+        "arreglar" => {
+            let c = knokim_nucleo::perfiles::carpeta(&r, arg(1))?;
+            let x = knokim_nucleo::diagnostico::revisar(&c, std::time::UNIX_EPOCH)?;
+            println!("{:?}", x.problemas);
+            if let Some(a) = x.problemas[0].arreglos.first() {
+                knokim_nucleo::arreglos::aplicar(&d, &r, arg(1), a, &avance).await?;
+                println!("arreglado: {:?}", std::fs::read_dir(c.join("juego/mods"))?.flatten().map(|e| e.file_name()).collect::<Vec<_>>());
+            }
+        }
+        "compartir" => {
+            use knokim_nucleo::{compartir, modrinth, paquetes, perfiles};
+            let x = compartir::receta(&r, arg(1))?;
+            let e = compartir::enlazar(&x)?;
+            println!("{e}");
+            let y = compartir::leer(&e)?;
+            let p = perfiles::crear(&r, "Copia de amigo", &y.mc, y.loader, &y.loader_version)?;
+            println!("{:?}", modrinth::instalar_lista(&d, &r, &p.id, &y.mods, &avance).await?);
+            let f = r.temporal().join("prueba.mrpack");
+            println!("faltan {:?}", paquetes::exportar(&d, &r, arg(1), &f).await?);
+            println!("{:?}", paquetes::abrir(&d, &r, &f, &avance).await?.perfil.id);
+        }
         "ping" => println!("{:?}", knokim_nucleo::servidores::consultar(arg(1)).await.map(|e| (e.gente, e.tope, e.version, e.ping_ms))),
         "perfil" => {
             let p = knokim_nucleo::perfiles::crear(&r, arg(1), arg(2), Loader::Fabric, "")?;
@@ -108,7 +142,7 @@ async fn correr(a: &[String]) -> Res<()> {
             println!("novedades: {}", knokim_nucleo::modrinth::novedades(&d, &r, arg(1)).await?.len());
         }
         "jugar" => {
-            let mut g = knokim_nucleo::perfiles::abrir(&d, &r, arg(1), &Sesion::demo(), 2048, Entrada::Menu, &avance).await?;
+            let mut g = knokim_nucleo::perfiles::abrir(&d, &r, arg(1), &Sesion::demo(), &knokim_nucleo::perfiles::General { memoria_mb: 2048, ..Default::default() }, Entrada::Menu, &avance).await?;
             tokio::time::sleep(Duration::from_secs(25)).await;
             println!("sigue abierto: {}", g.proceso.try_wait()?.is_none());
             g.proceso.kill().await?;
