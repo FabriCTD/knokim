@@ -50,3 +50,4 @@
 | 01/01/2027 | Diez escenas en 3D como fondos de fábrica. Los mundos se arman y se dibujan por código en `escenas/`, siguiendo la luz, y se guardan como fotos | Lo pidió Fabri. Dibujarlas en vivo gastaría placa de video en la portada, que tiene que abrir en menos de un segundo. No usan texturas de Mojang ni IA |
 | 01/01/2027 | Un perfil sin capturas muestra una de esas escenas, siempre la misma para cada perfil. Reemplaza al paisaje plano | La foto de un mundo mide 64 px y agrandada quedaba en bloques |
 | 01/01/2027 | El número de la app de Microsoft se pasa al compilar y no está en el código | No es secreto, pero cada proyecto tiene que registrar el suyo |
+| 01/01/2027 | La web pasa a knok.im. La dirección de GitHub redirige sola | Lo pidió Fabri, para ponerla en el formulario de Mojang. Si el dominio vence, se vuelve con dos líneas de `web/astro.config.ts` y sacando el dominio de GitHub Pages |

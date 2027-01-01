@@ -5,7 +5,7 @@ const nav = await chromium.launch({ channel: 'msedge' });
 await Promise.all(
   ([['', 1440, 900], ['en/', 390, 844], ['', 1280, 640]] as const).map(async ([ruta, width, height]) => {
     const p = await nav.newPage({ viewport: { width, height } });
-    await p.goto(`http://127.0.0.1:4322/knokim/${ruta}`);
+    await p.goto(`http://127.0.0.1:4322/${ruta}`);
     await p.evaluate(() => document.querySelectorAll('[data-bajar]').forEach((a) => a.setAttribute('download', '')));
     const baja = p.waitForEvent('download', { timeout: 5000 });
     await p.click('.portada [data-bajar]');

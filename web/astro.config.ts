@@ -1,9 +1,9 @@
 import { defineConfig, fontProviders } from 'astro/config';
 
-// Dirección gratis de GitHub Pages. Con dominio propio: `site` pasa a ser el dominio y `base`, '/'.
+// Si algún día knok.im vence, `site` vuelve a https://fabrictd.github.io y `base` a '/knokim'.
 export default defineConfig({
-  site: 'https://fabrictd.github.io',
-  base: '/knokim',
+  site: 'https://knok.im',
+  base: '/',
   trailingSlash: 'always',
   i18n: { defaultLocale: 'es', locales: ['es', 'en'] },
   devToolbar: { enabled: false },

@@ -1,6 +1,6 @@
 # Web de Knokim
 
-Página estática en español e inglés, para GitHub Pages: `https://fabrictd.github.io/knokim/`.
+Página estática en español e inglés, para GitHub Pages: `https://knok.im/`.
 
 | Comando | Qué hace |
 |---|---|

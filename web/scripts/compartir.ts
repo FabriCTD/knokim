@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core';
 const nav = await chromium.launch({ channel: 'msedge' });
 for (const i of ['es', 'en']) {
   const p = await nav.newPage({ viewport: { width: 1200, height: 630 } });
-  await p.goto(`http://127.0.0.1:4321/knokim/${i === 'en' ? 'en/' : ''}`);
+  await p.goto(`http://127.0.0.1:4321/${i === 'en' ? 'en/' : ''}`);
   await p.waitForSelector('iframe.listo');
   await p.addStyleTag({ content: '.accion, .aviso, .barra nav, .idioma { display: none !important }' });
   await p.waitForTimeout(1800);
