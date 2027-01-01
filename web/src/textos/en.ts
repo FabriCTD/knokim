@@ -1,0 +1,78 @@
+import type { Textos } from './index.ts';
+
+export const en: Textos = {
+  titulo_pagina: 'Knokim: a free Minecraft Java launcher for Windows',
+  descripcion: 'Brings your worlds over from the official launcher and Prism, installs Modrinth mods and frees its memory while you play. Free, ad-free and open source.',
+  saltar: 'Skip to content',
+  menu: 'Sections',
+  nav_mundos: 'Worlds',
+  nav_mods: 'Mods',
+  nav_memoria: 'Memory',
+  nav_preguntas: 'Questions',
+  otro_idioma: 'Español',
+
+  h1: 'A free, open source launcher for Minecraft Java',
+  bajada: 'For Windows. It brings over the worlds you already have, installs Modrinth mods and frees its memory while you play.',
+  bajar: 'Download for Windows',
+  ver_codigo: 'See the code',
+  probar: 'Try it here',
+  ver_como: 'See what it looks like',
+  sin_salir: 'Not available to download yet: Mojang still has to approve its sign-in.',
+  version: 'Version {v}, {mb} MB',
+  demo_nombre: 'Knokim running inside the page, with made-up worlds',
+  foto_inicio: 'Knokim home with the Valley with friends profile, the Play button and its worlds, servers and mods',
+
+  mundos_titulo: 'Pick which worlds to bring, one by one',
+  mundos_texto: 'Knokim finds what you have in the official launcher and in Prism. Switch on what you want and it gets copied with its mods, servers and settings.',
+  mundos_original: 'The original files stay where they are. If you don’t like it, delete Knokim and carry on as before.',
+  foto_traer: 'List of worlds from another launcher, each with its switch and size',
+
+  mods_titulo: 'Modrinth mods without opening a browser',
+  mods_texto: 'Search only shows mods that work with your profile’s version. Installing one also downloads the mods it needs.',
+  foto_mods: 'Mod search showing Fabric API, Sodium, Iris and others, ready to install',
+
+  memoria_titulo: 'Start the game and Knokim drops to 26 MB',
+  memoria_texto: 'Once the world is open, it closes its window and leaves the memory to Minecraft. When you quit the game, it comes back where it was.',
+  jugar: 'Play',
+  salir: 'Quit the game',
+  mb_abierto: 'with the launcher in use',
+  mb_jugando: 'while you play',
+  tabla_titulo: 'Knokim next to other launchers',
+  tabla_launcher: 'Launcher',
+  tabla_ventana: 'Opens its window in',
+  tabla_memoria: 'Memory once open',
+  oficial: 'Official launcher',
+  segundos: '{n} s',
+  megas: '{n} MB',
+  tabla_nota: 'Median of 10 launches on one PC with Windows 11, a Ryzen 7 5700G and 16 GB, on December 31, 2026. Prism uses less because it doesn’t draw itself with a web engine; Knokim does.',
+
+  color_titulo: 'Click a colour and everything changes',
+  color_texto: 'The background, corners, sounds and home layout change too. If you regret it, one button brings back the day-one design.',
+  color_n: 'Use {c}',
+  colores: ['yellow', 'orange', 'red', 'pink', 'blue', 'cyan', 'green', 'white'],
+
+  preguntas_titulo: 'Before you download',
+  preguntas: [
+    ['Do I need to own Minecraft?', 'Yes. You sign in with the Microsoft account you bought it with. Without an account, Knokim won’t start the game.'],
+    ['Does Knokim see my password?', 'No. You type it on Microsoft’s page. Knokim receives a permission to start the game, which is kept encrypted on your PC.'],
+    ['Which versions does it run?', 'The ones Mojang publishes, including old ones and snapshots. Each profile can use Fabric, Forge, NeoForge or Quilt.'],
+    ['Does it have CurseForge mods?', 'Not yet. For now it searches Modrinth.'],
+    ['Does it work on Mac or Linux?', 'No. Only on Windows 10 and 11.'],
+    ['Why does Windows warn me when I install it?', 'Because the installer isn’t signed: the certificate is paid every year and Knokim charges nothing. The code is published so anyone can check it.'],
+  ],
+
+  cierre: 'Knokim is free and has no ads',
+  legal: 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.',
+  licencia: 'GPL-3.0 licence',
+  privacidad: 'Privacy',
+  volver: 'Back to the home page',
+
+  priv_titulo: 'What data Knokim uses',
+  priv_descripcion: 'What Knokim keeps on your PC, who it connects to and what this page does.',
+  priv: [
+    ['The launcher', ['It collects no statistics and sends your data to nobody at Knokim. There is no Knokim server to receive it.', 'Your account, profiles and worlds stay on your PC, in the Knokim folder inside AppData. The permission for your account is stored encrypted by Windows. Removing the account in settings deletes it.']],
+    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
+    ['This page', ['It uses no cookies and counts no visits. It is hosted on GitHub and asks GitHub for the latest version. The mod icons in the demo come from Modrinth.']],
+  ],
+  priv_fecha: 'Updated on December 31, 2026.',
+};

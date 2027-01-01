@@ -1,0 +1,272 @@
+[
+ {
+  "project_id": "P7dR8mSH",
+  "slug": "fabric-api",
+  "title": "Fabric API",
+  "description": "Lightweight and modular API providing common hooks and intercompatibility measures utilized by mods using the Fabric toolchain.",
+  "author": "modmuss50",
+  "icon_url": "https://cdn.modrinth.com/data/P7dR8mSH/icon.png",
+  "downloads": 311124901
+ },
+ {
+  "project_id": "AANobbMI",
+  "slug": "sodium",
+  "title": "Sodium",
+  "description": "A high-performance rendering engine replacement for Minecraft, which greatly improves frame rates and reduces micro-stutter.",
+  "author": "jellysquid3",
+  "icon_url": "https://cdn.modrinth.com/data/AANobbMI/295862f4724dc3f78df3447ad6072b2dcd3ef0c9_96.webp",
+  "downloads": 272412627
+ },
+ {
+  "project_id": "YL57xq9U",
+  "slug": "iris",
+  "title": "Iris Shaders",
+  "description": "A modern shader pack loader for Minecraft intended to be compatible with existing OptiFine shader packs",
+  "author": "coderbot",
+  "icon_url": "https://cdn.modrinth.com/data/YL57xq9U/18d0e7f076d3d6ed5bedd472b853909aac5da202_96.webp",
+  "downloads": 207513482
+ },
+ {
+  "project_id": "NNAgCjsB",
+  "slug": "entityculling",
+  "title": "Entity Culling",
+  "description": "Using async path-tracing to hide Block-/Entities that are not visible",
+  "author": "tr7zw",
+  "icon_url": "https://cdn.modrinth.com/data/NNAgCjsB/7873452d6cede4daed12da3d7d8c193ab88b4fd6_96.webp",
+  "downloads": 205802355
+ },
+ {
+  "project_id": "9s6osm5g",
+  "slug": "cloth-config",
+  "title": "Cloth Config API",
+  "description": "Configuration Library for Minecraft Mods",
+  "author": "shedaniel",
+  "icon_url": "https://cdn.modrinth.com/data/9s6osm5g/ed8a2316cbb6f4fc5f510e8e13a59a85cbbbff4d_96.webp",
+  "downloads": 200377756
+ },
+ {
+  "project_id": "uXXizFIs",
+  "slug": "ferrite-core",
+  "title": "FerriteCore",
+  "description": "Memory usage optimizations",
+  "author": "malte0811",
+  "icon_url": "https://cdn.modrinth.com/data/uXXizFIs/222a126f26f8f9ae1eb339f3b767677f18bff31f_96.webp",
+  "downloads": 180160501
+ },
+ {
+  "project_id": "mOgUt4GM",
+  "slug": "modmenu",
+  "title": "Mod Menu",
+  "description": "Adds a mod menu to view the list of mods you have installed.",
+  "author": "Prospector",
+  "icon_url": "https://cdn.modrinth.com/data/mOgUt4GM/5a20ed1450a0e1e79a1fe04e61bb4e5878bf1d20.png",
+  "downloads": 174090606
+ },
+ {
+  "project_id": "gvQqBUqZ",
+  "slug": "lithium",
+  "title": "Lithium",
+  "description": "No-compromises game logic optimization mod, useful for both single-player games and multi-player servers.",
+  "author": "jellysquid3",
+  "icon_url": "https://cdn.modrinth.com/data/gvQqBUqZ/bcc8686c13af0143adf4285d741256af824f70b7_96.webp",
+  "downloads": 156836752
+ },
+ {
+  "project_id": "5ZwdcRci",
+  "slug": "immediatelyfast",
+  "title": "ImmediatelyFast",
+  "description": "Speed up immediate mode rendering in Minecraft",
+  "author": "RaphiMC",
+  "icon_url": "https://cdn.modrinth.com/data/5ZwdcRci/e57b6b451425692ac17ad322d5e14bea686a383a_96.webp",
+  "downloads": 149706445
+ },
+ {
+  "project_id": "1eAoo2KR",
+  "slug": "yacl",
+  "title": "YetAnotherConfigLib (YACL)",
+  "description": "A builder-based configuration library for Minecraft!",
+  "author": "isxander",
+  "icon_url": "https://cdn.modrinth.com/data/1eAoo2KR/08c0cd32515e260f4bb20bbc0696510041523f9a_96.webp",
+  "downloads": 144747767
+ },
+ {
+  "project_id": "Ha28R6CL",
+  "slug": "fabric-language-kotlin",
+  "title": "Fabric Language Kotlin",
+  "description": "This is a mod that enables usage of the Kotlin programming language for Fabric mods.",
+  "author": "modmuss50",
+  "icon_url": "https://cdn.modrinth.com/data/Ha28R6CL/72c3d74aeb665e45aea93a945a01474cbce3b7da_96.webp",
+  "downloads": 139933060
+ },
+ {
+  "project_id": "1bokaNcj",
+  "slug": "xaeros-minimap",
+  "title": "Xaero's Minimap",
+  "description": "Displays a map of the nearby world terrain, players, mobs, entities in the corner of your screen. Lets you create waypoints which help you find the locations you've marked.",
+  "author": "thexaero",
+  "icon_url": "https://cdn.modrinth.com/data/1bokaNcj/354080f65407e49f486fcf9c4580e82c45ae63b8_96.webp",
+  "downloads": 127374115
+ },
+ {
+  "project_id": "OhduvhIc",
+  "slug": "veinminer",
+  "title": "VeinMiner",
+  "description": "Mine the whole vein on mining a single ore/block. Make the tedious mining experience to something satisfying and fun! FTB Ultimine alternative",
+  "author": "Miraculixx",
+  "icon_url": "https://cdn.modrinth.com/data/OhduvhIc/5ea1f538e66ee4d4e5e571ad952cba0e06e0bd5c.png",
+  "downloads": 119782997
+ },
+ {
+  "project_id": "BVzZfTc1",
+  "slug": "entitytexturefeatures",
+  "title": "[ETF] Entity Texture Features",
+  "description": "Emissive, Random & Custom texture support for entities in resourcepacks just like Optifine but for Fabric",
+  "author": "Traben",
+  "icon_url": "https://cdn.modrinth.com/data/BVzZfTc1/af683d206d50b05258d865b0d6e4aa2f2cee12f2_96.webp",
+  "downloads": 119463531
+ },
+ {
+  "project_id": "PtjYWJkn",
+  "slug": "sodium-extra",
+  "title": "Sodium Extra",
+  "description": "A Sodium addon that adds features that shouldn't be in Sodium.",
+  "author": "FlashyReese",
+  "icon_url": "https://cdn.modrinth.com/data/PtjYWJkn/0df4fb22a11e1dcb5e83cb0aadd275b571aca7a9_96.webp",
+  "downloads": 115699208
+ },
+ {
+  "project_id": "lhGA9TYQ",
+  "slug": "architectury-api",
+  "title": "Architectury API",
+  "description": "An intermediary api aimed to ease developing multiplatform mods.",
+  "author": "shedaniel",
+  "icon_url": "https://cdn.modrinth.com/data/lhGA9TYQ/05fe3a61c28faaccaec3533b92e1b321edde7bf6_96.webp",
+  "downloads": 115615996
+ },
+ {
+  "project_id": "4I1XuqiY",
+  "slug": "entity-model-features",
+  "title": "[EMF] Entity Model Features",
+  "description": "EMF is an, OptiFine format, Custom Entity Model replacement mod available for Fabric and Forge.",
+  "author": "Traben",
+  "icon_url": "https://cdn.modrinth.com/data/4I1XuqiY/6e5bbd0d06b1741bfdab6c0cfab6de8fdaf0064c_96.webp",
+  "downloads": 113204071
+ },
+ {
+  "project_id": "NcUtCpym",
+  "slug": "xaeros-world-map",
+  "title": "Xaero's World Map",
+  "description": "Adds a full screen world map which shows you what you have explored in the world. Works great together with Xaero's Minimap.",
+  "author": "thexaero",
+  "icon_url": "https://cdn.modrinth.com/data/NcUtCpym/354080f65407e49f486fcf9c4580e82c45ae63b8_96.webp",
+  "downloads": 112048370
+ },
+ {
+  "project_id": "EsAfCjCV",
+  "slug": "appleskin",
+  "title": "AppleSkin",
+  "description": "Food/hunger-related HUD improvements",
+  "author": "squeek502",
+  "icon_url": "https://cdn.modrinth.com/data/EsAfCjCV/icon.png",
+  "downloads": 105826845
+ },
+ {
+  "project_id": "MPCX6s5C",
+  "slug": "not-enough-animations",
+  "title": "Not Enough Animations",
+  "description": "Bringing first-person animations to the third-person",
+  "author": "tr7zw",
+  "icon_url": "https://cdn.modrinth.com/data/MPCX6s5C/b97fd5f7a893165052408b747286d6eb38d57abb_96.webp",
+  "downloads": 100210500
+ },
+ {
+  "project_id": "Bh37bMuy",
+  "slug": "reeses-sodium-options",
+  "title": "Reese's Sodium Options",
+  "description": "Alternative Options Menu for Sodium",
+  "author": "FlashyReese",
+  "icon_url": "https://cdn.modrinth.com/data/Bh37bMuy/icon.png",
+  "downloads": 94544896
+ },
+ {
+  "project_id": "u6dRKJwZ",
+  "slug": "jei",
+  "title": "Just Enough Items (JEI)",
+  "description": "View Items and Recipes",
+  "author": "mezz",
+  "icon_url": "https://cdn.modrinth.com/data/u6dRKJwZ/4a3f18ac0d096c9f8e9176984c44be4e58f94c89_96.webp",
+  "downloads": 91262693
+ },
+ {
+  "project_id": "dxa0Bm8m",
+  "slug": "veinminer-client",
+  "title": "VeinMiner Hotkey",
+  "description": "Veinminer Addon - Use a hotkey to veinmine with a dynamic crosshair & block highlighting",
+  "author": "Miraculixx",
+  "icon_url": "https://cdn.modrinth.com/data/dxa0Bm8m/3cfaaf9dcd74090bf78a03650ee43bf864d21ea5_96.webp",
+  "downloads": 90291313
+ },
+ {
+  "project_id": "zV5r3pPn",
+  "slug": "3dskinlayers",
+  "title": "3D Skin Layers",
+  "description": "Render the player skin layer in 3d!",
+  "author": "tr7zw",
+  "icon_url": "https://cdn.modrinth.com/data/zV5r3pPn/ff7010d4ec0275609866c8b0f603b25e25949c08_96.webp",
+  "downloads": 90287666
+ },
+ {
+  "project_id": "nmDcB62a",
+  "slug": "modernfix",
+  "title": "ModernFix",
+  "description": "All-in-one mod that improves performance, reduces memory usage, and fixes many bugs. Compatible with all your favorite performance mods!",
+  "author": "embeddedt",
+  "icon_url": "https://cdn.modrinth.com/data/nmDcB62a/2af94de5e08ae54567ee86b968fc7ce076d9fee5_96.webp",
+  "downloads": 89242815
+ },
+ {
+  "project_id": "1IjD5062",
+  "slug": "continuity",
+  "title": "Continuity",
+  "description": "A Minecraft mod that allows for efficient connected textures",
+  "author": "Pepper_Bell",
+  "icon_url": "https://cdn.modrinth.com/data/1IjD5062/icon.png",
+  "downloads": 84846415
+ },
+ {
+  "project_id": "8BmcQJ2H",
+  "slug": "geckolib",
+  "title": "Geckolib",
+  "description": "A 3D animation library for entities, blocks, items, armor, and more!",
+  "author": "Gecko",
+  "icon_url": "https://cdn.modrinth.com/data/8BmcQJ2H/012d1aadbc754995de66e8c149a56aa10b63fe05_96.webp",
+  "downloads": 83783592
+ },
+ {
+  "project_id": "eXts2L7r",
+  "slug": "placeholder-api",
+  "title": "Text Placeholder API",
+  "description": "Placeholder and Text manipulation library for your Minecraft mods.",
+  "author": "Patbox",
+  "icon_url": "https://cdn.modrinth.com/data/eXts2L7r/e9c9990896e6422bffc5f73d2c41b8f077348f83.png",
+  "downloads": 83261794
+ },
+ {
+  "project_id": "9eGKb6K1",
+  "slug": "simple-voice-chat",
+  "title": "Simple Voice Chat",
+  "description": "A working voice chat in Minecraft!",
+  "author": "henkelmax",
+  "icon_url": "https://cdn.modrinth.com/data/9eGKb6K1/icon.png",
+  "downloads": 82756827
+ },
+ {
+  "project_id": "51shyZVL",
+  "slug": "moreculling",
+  "title": "More Culling",
+  "description": "A mod that changes how multiple types of culling are handled in order to improve performance",
+  "author": "FX",
+  "icon_url": "https://cdn.modrinth.com/data/51shyZVL/c51b07193b56e952269ef50101d12aecba2b4747_96.webp",
+  "downloads": 82090485
+ }
+]

@@ -1,0 +1,17 @@
+---
+import { textos, type Idioma } from '../textos/index.ts';
+import Marco from './Marco.astro';
+
+interface Props { idioma: Idioma }
+const { idioma } = Astro.props;
+const t = textos[idioma];
+---
+<Marco idioma={idioma} titulo={`${t.priv_titulo} - Knokim`} descripcion={t.priv_descripcion} otra={idioma === 'es' ? '/en/privacy/' : '/privacidad/'}>
+  <article class="papel hueso">
+    <div class="ancho">
+      <h1>{t.priv_titulo}</h1>
+      {t.priv.map(([titulo, parrafos]) => <><h2>{titulo}</h2>{parrafos.map((p) => <p>{p}</p>)}</>)}
+      <p>{t.priv_fecha}</p>
+    </div>
+  </article>
+</Marco>

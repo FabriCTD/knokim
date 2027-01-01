@@ -1,0 +1,64 @@
+---
+import { Font } from 'astro:assets';
+import '../estilos/web.css';
+import { textos, type Idioma } from '../textos/index.ts';
+import Logo from './Logo.astro';
+
+interface Props { idioma: Idioma; titulo: string; descripcion: string; otra: string; inicio?: boolean }
+const { idioma, titulo, descripcion, otra, inicio = false } = Astro.props;
+const t = textos[idioma];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const casa = idioma === 'es' ? `${base}/` : `${base}/en/`;
+const privacidad = idioma === 'es' ? `${base}/privacidad/` : `${base}/en/privacy/`;
+const absoluta = (r: string) => new URL(r, Astro.site).href;
+const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${base}${otra}`, Astro.url.pathname];
+---
+<!doctype html>
+<html lang={idioma}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{titulo}</title>
+    <meta name="description" content={descripcion} />
+    <meta name="theme-color" content="#1b1a16" />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <link rel="canonical" href={absoluta(Astro.url.pathname)} />
+    <link rel="alternate" hreflang="es" href={absoluta(es)} />
+    <link rel="alternate" hreflang="en" href={absoluta(en)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={titulo} />
+    <meta property="og:description" content={descripcion} />
+    <meta property="og:url" content={absoluta(Astro.url.pathname)} />
+    <meta property="og:image" content={absoluta(`${base}/compartir-${idioma}.jpg`)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <Font cssVariable="--fuente" preload />
+    <Font cssVariable="--respaldo" />
+  </head>
+  <body>
+    <a class="saltar" href="#contenido">{t.saltar}</a>
+    <header class="barra">
+      <div class="ancho">
+        <a class="marca" href={casa}><Logo />Knokim</a>
+        {inicio && (
+          <nav aria-label={t.menu}>
+            <a href="#mundos">{t.nav_mundos}</a>
+            <a href="#mods">{t.nav_mods}</a>
+            <a href="#memoria">{t.nav_memoria}</a>
+            <a href="#preguntas">{t.nav_preguntas}</a>
+          </nav>
+        )}
+        <a class="idioma" href={`${base}${otra}`} hreflang={idioma === 'es' ? 'en' : 'es'} lang={idioma === 'es' ? 'en' : 'es'}>{t.otro_idioma}</a>
+      </div>
+    </header>
+    <main id="contenido"><slot /></main>
+    <footer>
+      <div class="ancho">
+        <p>{t.legal}</p>
+        <div>
+          <a href="https://www.gnu.org/licenses/gpl-3.0.html">{t.licencia}</a>
+          <a href={privacidad}>{t.privacidad}</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

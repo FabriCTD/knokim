@@ -1,0 +1,136 @@
+/** La interfaz del launcher, tal cual, con un núcleo de mentira: acá no se descarga ni se abre nada. */
+import { paisaje } from '@knokim/paisaje.ts';
+import mods from './mods.json';
+import { datos } from './datos.ts';
+
+type Pedido = Record<string, unknown>;
+type Llamada = (x: { event: string; id: number; payload: unknown }) => void;
+
+const idioma = new URLSearchParams(location.search).get('i') === 'en' ? 'en' : 'es';
+const { perfiles, instalados, propuestas, cuenta } = datos(idioma);
+const llamadas = new Map<number, Llamada>();
+const oyentes = new Map<string, number[]>();
+let cuantas = 0;
+let partida = 0;
+
+const emitir = (event: string, payload: unknown): void => oyentes.get(event)?.forEach((id) => llamadas.get(id)?.({ event, id, payload }));
+const esperar = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+const de = (d: Pedido): (typeof perfiles)[number] => perfiles.find((p) => p.id === (d['perfil'] ?? d['id']))!;
+const suyos = (d: Pedido): typeof instalados => (de(d)?.mods ? instalados : []);
+
+async function jugar(perfil: string): Promise<void> {
+  const mia = ++partida;
+  const total = 96 * 1048576;
+  for (let i = 0; i <= 40; i++) {
+    if (mia !== partida) return;
+    emitir('avance', { etapa: i < 12 ? 'librerias' : i < 34 ? 'recursos' : 'abriendo', detalle: '', hechos: (total * i) / 40, total, esperando: false });
+    await esperar(70);
+  }
+  if (mia === partida) emitir('juego', { estado: 'abierto', perfil });
+}
+
+const ordenes: Record<string, (d: Pedido) => unknown> = {
+  'plugin:event|listen': (d) => {
+    oyentes.set(String(d['event']), [...(oyentes.get(String(d['event'])) ?? []), Number(d['handler'])]);
+    return Number(d['handler']);
+  },
+  ver: () => ({ perfiles, fondos: [], jugando: null }),
+  cuentas: () => [cuenta],
+  elegir_cuenta: () => [cuenta],
+  entrar_cuenta: () => [cuenta],
+  quitar_cuenta: () => [cuenta],
+  medir_espacio: () => ({ perfiles: 3.1e9, juego: 1.4e9, java: 3.6e8, temporal: 0, libre: 2.1e11 }),
+  mirar_otros: async () => (await esperar(250), propuestas),
+  traer: () => [],
+  catalogo: () => ({
+    latest: { release: '26.4.1', snapshot: '26.4.1' },
+    versions: ['26.4.1', '26.2', '1.21.11', '1.21.1', '1.20.1', '1.19.2', '1.18.2', '1.16.5', '1.12.2', '1.8.9'].map((id) => ({ id, type: 'release', releaseTime: '2026-01-01T00:00:00Z' })),
+  }),
+  opciones_loader: () => [{ version: '', estable: true }],
+  crear_perfil: (d) => {
+    const p = { ...perfiles[0]!, id: `nuevo-${perfiles.length}`, nombre: String(d['nombre']), mc: String(d['mc']), loader: String(d['loader']), jugado: null, segundos: 0, mundos: [], servidores: [], mods: 0 };
+    perfiles.unshift(p);
+    return p;
+  },
+  editar_perfil: (d) => void Object.assign(de(d), { nombre: d['nombre'], memoria_mb: d['memoriaMb'] }),
+  duplicar_perfil: (d) => {
+    const p = { ...structuredClone(de(d)), id: `copia-${perfiles.length}`, nombre: String(d['nombre']) };
+    perfiles.push(p);
+    return p;
+  },
+  borrar_perfil: (d) => void perfiles.splice(perfiles.indexOf(de(d)), 1),
+  listar_mods: suyos,
+  alternar_mod: (d) => {
+    const m = instalados.find((x) => x.archivo === d['archivo'])!;
+    m.activo = Boolean(d['activo']);
+    return m.archivo;
+  },
+  quitar_mod: (d) => void instalados.splice(instalados.findIndex((x) => x.archivo === d['archivo']), 1),
+  buscar_mods: (d) => {
+    const busca = String(d['texto']).toLowerCase();
+    const hits = mods.filter((m) => `${m.title} ${m.description}`.toLowerCase().includes(busca));
+    return { hits: d['desde'] ? [] : hits, total_hits: hits.length };
+  },
+  instalar_mod: async (d) => {
+    await esperar(700);
+    const m = mods.find((x) => x.project_id === d['proyecto'])!;
+    instalados.unshift({ ...instalados[0]!, archivo: `${m.slug}.jar`, ficha: { ...instalados[0]!.ficha, id: m.slug, nombre: m.title, pide: [] }, origen: { proyecto: m.project_id, version: '', numero: '', fijo: false } });
+    return [m.title];
+  },
+  novedades: () => [],
+  soltar: () => 0,
+  consultar_servidor: async () => (await esperar(500), { gente: 7, tope: 20, version: '1.21.1', ping_ms: 24, icono: '' }),
+  agregar_servidor: (d) => void de(d).servidores.push({ nombre: String(d['nombre'] || d['direccion']), direccion: String(d['direccion']), icono: '' }),
+  quitar_servidor: (d) => void (de(d).servidores = de(d).servidores.filter((s) => s.direccion !== d['direccion'])),
+  jugar: (d) => void jugar(String(d['perfil'])),
+  cancelar: () => {
+    partida++;
+    emitir('juego', { estado: 'fallo', perfil: perfiles[0]!.id, falla: { codigo: 'cancelado', datos: {}, causa: '' } });
+  },
+};
+
+const icono = (slug: string): string => mods.find((m) => m.slug === slug)?.icon_url ?? '';
+function imagen(tipo: string, [de = '', cual = '']: string[]): string {
+  if (tipo === 'mod') return icono(cual.replace('.jar', ''));
+  if (tipo === 'foto') return paisaje(de, 1280);
+  if (tipo === 'mundo') return paisaje(cual, 160);
+  const pieza = propuestas[Number(de)]?.piezas[Number(cual)];
+  return pieza?.tipo === 'mod' ? icono(mods.find((m) => m.title === pieza.nombre)?.slug ?? '') : paisaje(pieza?.nombre ?? '', 160);
+}
+
+Object.assign(window, {
+  __IMAGEN__: imagen,
+  __TAURI_INTERNALS__: {
+    metadata: { currentWindow: { label: 'principal' }, currentWebview: { label: 'principal', windowLabel: 'principal' } },
+    transformCallback: (f: Llamada) => (llamadas.set(++cuantas, f), cuantas),
+    unregisterCallback: (id: number) => llamadas.delete(id),
+    invoke: async (orden: string, d: Pedido = {}) => ordenes[orden]?.(d) ?? null,
+  },
+  __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
+  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme' }, panorama: { perfiles, fondos: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false },
+});
+
+// Hasta que alguien toca el launcher, no puede robarle el foco a la página ni hacerla bajar.
+const enfocar = HTMLElement.prototype.focus;
+let tocado = false;
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => (tocado = true), { capture: true, once: true });
+HTMLElement.prototype.focus = function (o) {
+  if (tocado) enfocar.call(this, { ...o, preventScroll: true });
+};
+
+await import('@knokim/principal.ts');
+Object.assign(window, { paisaje });
+const { encima, legible } = await import('@knokim/config.ts');
+const app = document.querySelector<HTMLElement>('#app')!;
+
+// La página y el launcher comparten el color: cambiarlo en uno cambia el otro.
+addEventListener('message', (e) => {
+  if (e.origin !== location.origin || typeof e.data?.color !== 'string' || !/^#[\da-f]{6}$/i.test(e.data.color)) return;
+  for (const [n, v] of Object.entries({ '--acento': e.data.color, '--sobre': encima(e.data.color), '--claro': legible(e.data.color) })) app.style.setProperty(n, v);
+});
+let ultimo = '';
+new MutationObserver(() => {
+  const color = app.style.getPropertyValue('--acento');
+  if (color && color !== ultimo) parent.postMessage({ color: (ultimo = color), sobre: encima(color), claro: legible(color) }, location.origin);
+}).observe(app, { attributes: true, attributeFilter: ['style'] });
+parent.postMessage({ listo: true }, location.origin);

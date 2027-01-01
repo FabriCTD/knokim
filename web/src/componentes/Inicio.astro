@@ -1,0 +1,119 @@
+---
+import { Image } from 'astro:assets';
+import { textos, poner, type Idioma } from '../textos/index.ts';
+import Bajar from './Bajar.astro';
+import Marco from './Marco.astro';
+
+interface Props { idioma: Idioma }
+const { idioma } = Astro.props;
+const t = textos[idioma];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const fotos = import.meta.glob<{ default: ImageMetadata }>('../imagenes/*.png', { eager: true });
+const foto = (n: string): ImageMetadata => fotos[`../imagenes/${n}.png`]!.default;
+const coma = (n: number, d = 0): string => n.toLocaleString(idioma, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Medido con comparacion/medicion/arranque.py. Ver comparacion/INFORME.md.
+const medidas: [string, number, number][] = [
+  ['Knokim', 0.05, 154],
+  ['Prism 12.0.0', 0.24, 24],
+  ['Modrinth App 0.25.1', 0.67, 427],
+  [`${t.oficial} 3.47.2`, 4.8, 377],
+];
+const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
+---
+<Marco idioma={idioma} titulo={t.titulo_pagina} descripcion={t.descripcion} otra={idioma === 'es' ? '/en/' : '/'} inicio>
+  <section class="portada">
+    <div class="ancho">
+      <div class="cabeza">
+        <h1>{t.h1}</h1>
+        <div>
+          <p>{t.bajada}</p>
+          <Bajar t={t} />
+        </div>
+      </div>
+      <div class="vivo" id="probar" data-demo={`${base}/demo/index.html?i=${idioma}`} data-nombre={t.demo_nombre}>
+        <Image src={foto(`inicio-${idioma}`)} alt={t.foto_inicio} widths={[390, 780, 1280, 1920]} sizes="(min-width: 1440px) 1280px, (min-width: 620px) 90vw, 160vw" loading="eager" fetchpriority="high" />
+      </div>
+    </div>
+  </section>
+
+  <section class="mundos hueso" id="mundos">
+    <div class="ancho">
+      <div>
+        <h2>{t.mundos_titulo}</h2>
+        <p>{t.mundos_texto}</p>
+        <p>{t.mundos_original}</p>
+      </div>
+      <Image class="captura solo-celu" src={foto(`lista-${idioma}`)} alt={t.foto_traer} widths={[390, 780, 1200]} sizes="90vw" />
+      <Image class="captura solo-ancho" src={foto(`traer-${idioma}`)} alt={t.foto_traer} widths={[390, 780, 1200, 1680]} sizes="(min-width: 900px) 60vw, (min-width: 620px) 90vw, 160vw" />
+    </div>
+  </section>
+
+  <section class="mods" id="mods">
+    <div class="ancho">
+      <div class="cabeza">
+        <h2>{t.mods_titulo}</h2>
+        <p>{t.mods_texto}</p>
+      </div>
+      <Image class="captura" src={foto(`mods-${idioma}`)} alt={t.foto_mods} widths={[390, 780, 1280, 1920]} sizes="(min-width: 1440px) 1280px, (min-width: 620px) 90vw, 160vw" />
+    </div>
+  </section>
+
+  <section class="memoria" id="memoria">
+    <div class="ancho">
+      <div class="juego">
+        <div>
+          <h2>{t.memoria_titulo}</h2>
+          <p>{t.memoria_texto}</p>
+          <button class="tecla oscura" data-jugar data-jugar-texto={t.jugar} data-salir-texto={t.salir} hidden>{t.jugar}</button>
+        </div>
+        <div class="peso" data-jugando data-abierto={t.mb_abierto} data-cerrado={t.mb_jugando}>
+          <i></i>
+          <p aria-live="polite"><b>26 MB</b><span>{t.mb_jugando}</span></p>
+        </div>
+      </div>
+      <div>
+        <table>
+          <caption>{t.tabla_titulo}</caption>
+          <thead><tr><th scope="col">{t.tabla_launcher}</th><th scope="col">{t.tabla_ventana}</th><th scope="col">{t.tabla_memoria}</th></tr></thead>
+          <tbody>
+            {medidas.map(([nombre, s, mb]) => (
+              <tr><th scope="row">{nombre}</th><td>{poner(t.segundos, { n: coma(s, 2) })}</td><td>{poner(t.megas, { n: coma(mb) })}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="nota">{t.tabla_nota}</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="color">
+    <div class="ancho cabeza">
+      <h2>{t.color_titulo}</h2>
+      <p>{t.color_texto}</p>
+    </div>
+    <div class="muestras">
+      {COLORES.map((c, i) => (
+        <button style={`--c:${c}`} data-color={c} aria-label={poner(t.color_n, { c: t.colores[i]! })} aria-pressed={i === 0 ? 'true' : 'false'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5.5 5.5L20 7" /></svg></button>
+      ))}
+    </div>
+  </section>
+
+  <section class="preguntas hueso" id="preguntas">
+    <div class="ancho">
+      <h2>{t.preguntas_titulo}</h2>
+      <dl>{t.preguntas.map(([p, r]) => <><dt>{p}</dt><dd>{r}</dd></>)}</dl>
+    </div>
+  </section>
+
+  <section class="cierre">
+    <img src={`${base}/paisaje.png`} alt="" width="80" height="45" loading="lazy" />
+    <div class="ancho">
+      <h2>{t.cierre}</h2>
+      <Bajar t={t} />
+    </div>
+  </section>
+</Marco>
+<script>
+  import '../cliente.ts';
+</script>

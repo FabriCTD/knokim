@@ -6,3 +6,4 @@ fotos/
 *.log
 .env*
 /entregas
+web/public/demo/

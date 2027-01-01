@@ -1,0 +1,27 @@
+{
+  "name": "knokim-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "demo": "vite build --config demo/vite.config.ts",
+    "capturas": "node scripts/capturas.ts",
+    "build": "astro check && astro build",
+    "preview": "astro preview",
+    "mirar": "node scripts/mirar.ts",
+    "compartir": "node scripts/compartir.ts"
+  },
+  "dependencies": {
+    "astro": "^7.5.8"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
+  }
+}

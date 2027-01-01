@@ -12,3 +12,7 @@
 | 31/12/2026 | Sin una cuenta con Minecraft comprado no se entra ni se juega (decisión de Fabri; reemplaza al modo demo) | Knokim no es un launcher trucho, y Mojang exige verificar la compra antes de dejar jugar |
 | 31/12/2026 | La demo oficial queda solo en compilaciones de desarrollo (`--features demo`) | Hasta que Mojang apruebe la app no hay otra forma de probar que el juego abre |
 | 31/12/2026 | Memoria automática según mods, sin pasar la mitad de la PC | De más, Java da tirones |
+| 31/12/2026 | La web va en `web/`, dentro de este repositorio, y se publica con GitHub Pages | La dirección gratis queda `/knokim` y la prueba en vivo usa siempre la interfaz de verdad |
+| 31/12/2026 | La web baja el `.exe` de los lanzamientos de GitHub | Costo cero y la versión se actualiza sola |
+| 31/12/2026 | La tabla comparativa muestra que Prism gasta menos memoria | Lo medido se publica aunque no convenga |
+| 31/12/2026 | Avisos de diseño descartados en la web: sello de Hallmark en el CSS, tecla de 62 px, preguntas con más de 80 palabras, portada que sigue bajo el pliegue | El sello es ruido en el código; la tecla es de la marca; las preguntas son para leer; el launcher tiene que verse grande |

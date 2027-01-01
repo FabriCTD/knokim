@@ -1,0 +1,14 @@
+---
+import { CODIGO, DESCARGA, PUBLICADO } from '../sitio.ts';
+import type { Textos } from '../textos/index.ts';
+
+interface Props { t: Textos }
+const { t } = Astro.props;
+---
+<div class="accion" data-descarga data-version={t.version}>
+  <a class="tecla" href={DESCARGA} data-bajar hidden={!PUBLICADO}>{t.bajar}</a>
+  <a class="tecla solo-pc" href="#probar" data-probar hidden={PUBLICADO}>{t.probar}</a>
+  <a class="tecla solo-celular" href="#mundos" data-probar hidden={PUBLICADO}>{t.ver_como}</a>
+  <a href={CODIGO} data-codigo hidden={!PUBLICADO}>{t.ver_codigo}</a>
+</div>
+<p class="aviso" data-aviso>{PUBLICADO ? '' : t.sin_salir}</p>
