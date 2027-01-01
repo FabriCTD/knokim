@@ -1,0 +1,18 @@
+---
+import Marco from '../componentes/Marco.astro';
+import { textos } from '../textos/index.ts';
+
+const { es, en } = textos;
+---
+<Marco idioma="es" titulo="404 - Knokim" descripcion={`${es.perdida} ${en.perdida}`} otra="/en/" oculta>
+  <article class="papel hueso">
+    <div class="ancho">
+      <h1>{es.perdida}</h1>
+      <p><a href="/">{es.volver}</a></p>
+      <div lang="en">
+        <h2>{en.perdida}</h2>
+        <p><a href="/en/">{en.volver}</a></p>
+      </div>
+    </div>
+  </article>
+</Marco>

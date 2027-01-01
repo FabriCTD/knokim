@@ -1,2 +1,25 @@
+import type { Idioma, Textos } from './textos/index.ts';
+
 export const REPO = 'FabriCTD/knokim';
 export const CODIGO = `https://github.com/${REPO}`;
+
+/** Cada página con su par en el otro idioma. Cambiar la fecha al cambiar lo que dice. */
+export const PAGINAS: { es: string; en: string; fecha: string }[] = [
+  { es: '/', en: '/en/', fecha: '2027-01-01' },
+  { es: '/privacidad/', en: '/en/privacy/', fecha: '2026-12-31' },
+];
+
+// Medido con comparacion/medicion/arranque.py. Ver comparacion/INFORME.md.
+export const medidas = (t: Textos): [nombre: string, segundos: number, megas: number][] => [
+  ['Knokim', 0.05, 154],
+  ['Prism 12.0.0', 0.24, 24],
+  ['Modrinth App 0.25.1', 0.67, 427],
+  [`${t.oficial} 3.47.2`, 4.8, 377],
+];
+
+export const numero = (idioma: Idioma, n: number, d = 0): string => n.toLocaleString(idioma, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+export const preguntas = (t: Textos, publicada: boolean): readonly (readonly [string, string])[] => {
+  const [primera, ...resto] = t.preguntas;
+  return publicada ? t.preguntas : [primera!, [t.cuando_p, t.cuando_r], ...resto];
+};

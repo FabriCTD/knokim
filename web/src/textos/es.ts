@@ -62,8 +62,14 @@ export const es = {
   colores: ['amarillo', 'naranja', 'rojo', 'rosa', 'azul', 'celeste', 'verde', 'blanco'],
 
   preguntas_titulo: 'Antes de bajarlo',
+  cuando_p: '¿Cuándo se puede bajar?',
+  cuando_r: 'Cuando Mojang apruebe el inicio de sesión, un permiso que le pide a todo launcher nuevo. Mientras tanto podés probarlo en esta página y ver el código en GitHub.',
+  enlaces: 'Enlaces',
+  perdida: 'Esta página no existe',
   preguntas: [
+    ['¿Qué es Knokim?', 'Un launcher de Minecraft Java para Windows, gratis y de código abierto. Junta tus perfiles, mundos, servidores y mods de Modrinth, y baja a 26 MB de memoria mientras jugás.'],
     ['¿Tengo que tener Minecraft comprado?', 'Sí. Entrás con la cuenta de Microsoft donde lo compraste. Sin cuenta, Knokim no abre el juego.'],
+    ['¿Qué pasa con mis mundos del launcher oficial?', 'Quedan donde están. Knokim copia los que elijas y trabaja sobre la copia, así que podés seguir usando el otro launcher.'],
     ['¿Knokim ve mi contraseña?', 'No. La escribís en la página de Microsoft. A Knokim le llega un permiso para abrir el juego, que queda cifrado en tu PC.'],
     ['¿Qué versiones abre?', 'Las que publica Mojang, también las viejas y las de prueba. Cada perfil puede llevar Fabric, Forge, NeoForge o Quilt.'],
     ['¿Tiene los mods de CurseForge?', 'Todavía no los busca. Podés abrir un modpack de CurseForge desde su archivo .zip. Knokim arma el perfil y te muestra qué mods bajar a mano.'],

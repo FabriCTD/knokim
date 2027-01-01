@@ -64,8 +64,14 @@ export const en: Textos = {
   colores: ['yellow', 'orange', 'red', 'pink', 'blue', 'cyan', 'green', 'white'],
 
   preguntas_titulo: 'Before you download',
+  cuando_p: 'When can I download it?',
+  cuando_r: 'Once Mojang approves its sign-in, a permission every new launcher has to ask for. Until then you can try it on this page and read the code on GitHub.',
+  enlaces: 'Links',
+  perdida: 'This page doesn’t exist',
   preguntas: [
+    ['What is Knokim?', 'A free, open source Minecraft Java launcher for Windows. It keeps your profiles, worlds, servers and Modrinth mods in one place, and drops to 26 MB of memory while you play.'],
     ['Do I need to own Minecraft?', 'Yes. You sign in with the Microsoft account you bought it with. Without an account, Knokim won’t start the game.'],
+    ['What happens to my worlds in the official launcher?', 'They stay where they are. Knokim copies the ones you pick and works on the copy, so you can keep using the other launcher.'],
     ['Does Knokim see my password?', 'No. You type it on Microsoft’s page. Knokim receives a permission to start the game, which is kept encrypted on your PC.'],
     ['Which versions does it run?', 'The ones Mojang publishes, including old ones and snapshots. Each profile can use Fabric, Forge, NeoForge or Quilt.'],
     ['Does it have CurseForge mods?', 'It can’t search them yet. You can open a CurseForge modpack from its .zip file. Knokim builds the profile and shows you which mods to download by hand.'],

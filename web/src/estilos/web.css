@@ -122,9 +122,9 @@ tbody td { font-size: 20px; }
 
 .preguntas { padding: var(--aire) 0; }
 .preguntas .ancho { display: grid; gap: 36px; }
-dt { font-weight: 600; font-size: 20px; line-height: 1.3; }
-dd { max-width: 38em; margin: 8px 0 32px; color: var(--tinta-tenue); }
-dd:last-child { margin-bottom: 0; }
+h3 { font: inherit; font-weight: 600; font-size: 20px; line-height: 1.3; }
+.preguntas p { max-width: 38em; margin: 8px 0 32px; color: var(--tinta-tenue); }
+.preguntas p:last-child { margin-bottom: 0; }
 
 .cierre { position: relative; display: grid; align-items: end; min-height: min(760px, 88svh); background: var(--alto); }
 .cierre > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 20% 50%; filter: brightness(.55); }

@@ -12,6 +12,7 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "mirar": "node scripts/mirar.ts",
+    "iconos": "node scripts/iconos.ts",
     "compartir": "node scripts/compartir.ts"
   },
   "dependencies": {

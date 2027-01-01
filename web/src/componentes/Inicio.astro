@@ -1,5 +1,8 @@
 ---
 import { Image } from 'astro:assets';
+import { lanzamiento } from '../lanzamiento.ts';
+import { datosDePortada } from '../datos.ts';
+import { medidas, numero, preguntas } from '../sitio.ts';
 import { textos, poner, type Idioma } from '../textos/index.ts';
 import Aviso from './Aviso.astro';
 import Bajar from './Bajar.astro';
@@ -11,18 +14,11 @@ const t = textos[idioma];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const fotos = import.meta.glob<{ default: ImageMetadata }>('../imagenes/*.png', { eager: true });
 const foto = (n: string): ImageMetadata => fotos[`../imagenes/${n}.png`]!.default;
-const coma = (n: number, d = 0): string => n.toLocaleString(idioma, { minimumFractionDigits: d, maximumFractionDigits: d });
-
-// Medido con comparacion/medicion/arranque.py. Ver comparacion/INFORME.md.
-const medidas: [string, number, number][] = [
-  ['Knokim', 0.05, 154],
-  ['Prism 12.0.0', 0.24, 24],
-  ['Modrinth App 0.25.1', 0.67, 427],
-  [`${t.oficial} 3.47.2`, 4.8, 377],
-];
+const datos = await datosDePortada(idioma, new URL(Astro.url.pathname, Astro.site).href, Astro.site!);
+const lista = preguntas(t, !!(await lanzamiento()));
 const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
 ---
-<Marco idioma={idioma} titulo={t.titulo_pagina} descripcion={t.descripcion} otra={idioma === 'es' ? '/en/' : '/'} inicio>
+<Marco idioma={idioma} titulo={t.titulo_pagina} descripcion={t.descripcion} otra={idioma === 'es' ? '/en/' : '/'} datos={datos} inicio>
   <section class="portada">
     <div class="ancho">
       <div class="cabeza">
@@ -78,8 +74,8 @@ const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6
           <caption>{t.tabla_titulo}</caption>
           <thead><tr><th scope="col">{t.tabla_launcher}</th><th scope="col">{t.tabla_ventana}</th><th scope="col">{t.tabla_memoria}</th></tr></thead>
           <tbody>
-            {medidas.map(([nombre, s, mb]) => (
-              <tr><th scope="row">{nombre}</th><td>{poner(t.segundos, { n: coma(s, 2) })}</td><td>{poner(t.megas, { n: coma(mb) })}</td></tr>
+            {medidas(t).map(([nombre, s, mb]) => (
+              <tr><th scope="row">{nombre}</th><td>{poner(t.segundos, { n: numero(idioma, s, 2) })}</td><td>{poner(t.megas, { n: numero(idioma, mb) })}</td></tr>
             ))}
           </tbody>
         </table>
@@ -103,7 +99,7 @@ const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6
   <section class="preguntas hueso" id="preguntas">
     <div class="ancho">
       <h2>{t.preguntas_titulo}</h2>
-      <dl>{t.preguntas.map(([p, r]) => <><dt>{p}</dt><dd>{r}</dd></>)}</dl>
+      <div>{lista.map(([p, r]) => <><h3>{p}</h3><p>{r}</p></>)}</div>
     </div>
   </section>
 

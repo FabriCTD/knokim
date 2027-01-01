@@ -1,0 +1,12 @@
+{
+  "name": "Knokim",
+  "short_name": "Knokim",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#1b1a16",
+  "theme_color": "#1b1a16",
+  "icons": [
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
