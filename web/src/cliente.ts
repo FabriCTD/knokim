@@ -1,4 +1,4 @@
-import { armarTapa } from '../../interfaz/src/tapa.ts';
+import { type Portada, armarTapa } from '../../interfaz/src/tapa.ts';
 import { escenas } from './escenas.ts';
 import { colorDelPersonaje, vida } from './vivo.ts';
 
@@ -21,51 +21,57 @@ const ruta = (f: Foto): string => `${portada.dataset['escenas']}${f.foto}.webp`;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 let va = 0;
 
-function armarPortada(): void {
-  const tapa = armarTapa(lienzo, quieto.matches);
-  quieto.addEventListener('change', () => (tapa.quieto = quieto.matches));
-  new ResizeObserver(() => tapa.medir()).observe(lienzo);
-  tapa.medir();
-  const credito = uno<HTMLAnchorElement>('.credito a', portada);
-  const seguir = (): void => tapa.preparar(ruta(fotos[(va + 1) % fotos.length]!));
-  const otra = async (x: number, y: number): Promise<void> => {
-    va = (va + 1) % fotos.length;
-    const f = fotos[va]!;
-    portada.dataset['espera'] = '';
-    const llego = await tapa.mostrar(ruta(f), x, y, true).then(() => true, () => false);
-    if (fotos[va] !== f) return;
-    delete portada.dataset['espera'];
-    if (!llego) return;
-    lienzo.classList.add('listo');
-    seguir();
-    credito.href = f.pagina;
-    credito.textContent = credito.dataset['plantilla']!.replace('{s}', f.shader).replace('{a}', f.autor);
-  };
-  void tapa.mostrar(ruta(fotos[0]!), 0.5, 0.4).then(() => {
-    lienzo.classList.add('listo');
-    seguir();
-  }, () => undefined);
-  const lugar = (e: MouseEvent): [number, number] => {
-    const r = lienzo.getBoundingClientRect();
-    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
-  };
-  portada.addEventListener('click', (e) => {
-    if ((e.target as Element).closest('a, button, .probar') || getSelection()?.toString() || e.clientY > innerHeight) return;
-    // El borde del launcher que asoma abajo invita a tocarlo: lleva hasta él.
-    if (vivo.getBoundingClientRect().top < e.clientY) return uno('#probar').scrollIntoView();
-    void otra(...lugar(e));
-  });
-  portada.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const [x, y] = lugar(e);
-    tapa.tocar(x, y);
-    tapa.mirar(x - 0.5, y - 0.5);
-  });
-  portada.addEventListener('pointerleave', () => tapa.tocar());
-  const boton = uno<HTMLButtonElement>('[data-otra-foto]', portada);
-  boton.hidden = false;
-  boton.addEventListener('click', () => void otra(0.5, 0.5));
+/** Arrancar el 3D traba un instante: espera a que el navegador esté desocupado. */
+const conCalma = (hacer: () => void): void => void ('requestIdleCallback' in window ? requestIdleCallback(hacer, { timeout: 2500 }) : setTimeout(hacer, 600));
+
+let tapa: Portada | undefined;
+function armarPortada(): Portada {
+  if (tapa) return tapa;
+  const nueva = (tapa = armarTapa(lienzo, quieto.matches));
+  quieto.addEventListener('change', () => (nueva.quieto = quieto.matches));
+  new ResizeObserver(() => nueva.medir()).observe(lienzo);
+  nueva.medir();
+  void nueva.empezar(ruta(fotos[0]!)).then(() => lienzo.classList.add('listo'), () => undefined);
+  return nueva;
 }
+
+const credito = uno<HTMLAnchorElement>('.credito a', portada);
+const seguir = (): void => armarPortada().preparar(ruta(fotos[(va + 1) % fotos.length]!));
+async function otra(x: number, y: number): Promise<void> {
+  const t = armarPortada();
+  va = (va + 1) % fotos.length;
+  const f = fotos[va]!;
+  portada.dataset['espera'] = '';
+  const llego = await t.mostrar(ruta(f), x, y, true).then(() => true, () => false);
+  if (fotos[va] !== f) return;
+  delete portada.dataset['espera'];
+  if (!llego) return;
+  lienzo.classList.add('listo');
+  credito.href = f.pagina;
+  credito.textContent = credito.dataset['plantilla']!.replace('{s}', f.shader).replace('{a}', f.autor);
+  conCalma(seguir);
+}
+
+const lugar = (e: MouseEvent): [number, number] => {
+  const r = lienzo.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+};
+portada.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('a, button, .probar') || getSelection()?.toString() || e.clientY > innerHeight) return;
+  // El borde del launcher que asoma abajo invita a tocarlo: lleva hasta él.
+  if (vivo.getBoundingClientRect().top < e.clientY) return uno('#probar').scrollIntoView();
+  void otra(...lugar(e));
+});
+portada.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || !tapa) return;
+  const [x, y] = lugar(e);
+  tapa.tocar(x, y);
+  tapa.mirar(x - 0.5, y - 0.5);
+});
+portada.addEventListener('pointerleave', () => tapa?.tocar());
+const boton = uno<HTMLButtonElement>('[data-otra-foto]', portada);
+boton.hidden = false;
+boton.addEventListener('click', () => void otra(0.5, 0.5));
 
 /* El launcher adentro de la página */
 
@@ -74,14 +80,21 @@ let demo: HTMLIFrameElement | undefined;
 // En pantallas chicas queda la captura: el launcher es de escritorio y ahí no se podría usar.
 const grande = matchMedia('(min-width: 900px)');
 let cerca = false;
+let permitida = false;
+function permitirDemo(): void {
+  permitida = true;
+  abrirDemo();
+}
 function abrirDemo(): void {
-  if (demo || !cerca || !grande.matches) return;
+  if (demo || !cerca || !permitida || !grande.matches) return;
   demo = document.createElement('iframe');
   demo.src = vivo.dataset['demo']!;
   demo.title = vivo.dataset['nombre']!;
   vivo.append(demo);
 }
 grande.addEventListener('change', abrirDemo);
+// Si una imagen se cuelga, `load` no llega: la demo no puede depender de eso.
+setTimeout(permitirDemo, 8000);
 new IntersectionObserver(([e], mira) => {
   if (!e?.isIntersecting) return;
   mira.disconnect();
@@ -118,7 +131,13 @@ for (const b of colores) b.addEventListener('click', () => {
 escenas();
 vida();
 
-// Apenas está la primera foto: esperar a toda la página dejaba el clic muerto en las PC lentas.
-const primera = uno<HTMLImageElement>('.foto img', portada);
-if (primera.complete) armarPortada();
-else for (const e of ['load', 'error']) primera.addEventListener(e, armarPortada, { once: true });
+// De a una cosa: la portada, la foto que sigue y recién después el launcher. Todo junto trababa la entrada.
+const alCargar = (): void => conCalma(() => {
+  armarPortada();
+  setTimeout(() => conCalma(() => {
+    seguir();
+    setTimeout(() => conCalma(permitirDemo), 250);
+  }), 250);
+});
+if (document.readyState === 'complete') alCargar();
+else addEventListener('load', alCargar, { once: true });

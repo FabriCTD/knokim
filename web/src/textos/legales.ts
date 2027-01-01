@@ -64,7 +64,7 @@ export const legales: Record<Idioma, Record<Cual, Legal>> = {
       titulo: 'Qué datos usa Knokim',
       descripcion: 'Qué guarda Knokim en tu PC, con quién se conecta y qué hace esta página.',
       partes: [
-        ['En pocas palabras', ['Knokim no junta estadísticas, no muestra anuncios y no vende datos. No hay un servidor de Knokim que reciba lo que hacés.']],
+        ['En pocas palabras', ['Knokim no junta estadísticas ni vende datos. No hay un servidor de Knokim que reciba lo que hacés.']],
         ['Qué queda en tu PC', [
           [
             ['Tu cuenta', 'Tu nombre de jugador y el permiso que da Microsoft para abrir el juego. El permiso se guarda cifrado con Windows. Tu contraseña nunca pasa por Knokim.'],
@@ -183,7 +183,7 @@ export const legales: Record<Idioma, Record<Cual, Legal>> = {
       titulo: 'What data Knokim uses',
       descripcion: 'What Knokim keeps on your PC, who it connects to and what this page does.',
       partes: [
-        ['In short', ['Knokim collects no statistics, shows no ads and sells no data. There is no Knokim server that receives what you do.']],
+        ['In short', ['Knokim collects no statistics and sells no data. There is no Knokim server that receives what you do.']],
         ['What stays on your PC', [
           [
             ['Your account', 'Your player name and the permission Microsoft gives to open the game. The permission is stored encrypted by Windows. Your password never goes through Knokim.'],

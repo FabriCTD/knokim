@@ -1,6 +1,6 @@
 export const es = {
   titulo_pagina: 'Knokim, launcher de Minecraft Java gratis para Windows',
-  descripcion: 'Trae tus mundos de Modrinth, CurseForge, Prism o el launcher oficial, instala mods de Modrinth y suelta la memoria mientras jugás. Gratis, sin anuncios y de código abierto.',
+  descripcion: 'Trae tus mundos de Modrinth, CurseForge, Prism o el launcher oficial, instala mods de Modrinth y suelta la memoria mientras jugás. Gratis y de código abierto.',
   saltar: 'Ir al contenido',
   menu: 'Secciones',
   nav_probar: 'Probarlo',
@@ -133,7 +133,7 @@ export const es = {
   ],
 
   cierre: 'Es gratis y va a seguir siéndolo',
-  cierre_texto: 'Sin anuncios, sin versión paga y con el código a la vista.',
+  cierre_texto: 'Sin versión paga y con el código a la vista.',
   creditos: 'Fotos de Minecraft de quienes hacen estos shaders. Ver créditos',
   legal: 'No es un producto oficial de Minecraft. No está aprobado por Mojang ni por Microsoft, ni asociado con ellos.',
   apoyo: 'Proyecto apoyado por',

@@ -30,6 +30,7 @@ function personaje(): void {
     await Promise.all([...figuras.values()].map((f) => f.poner(pintadas[puesta]!, false, gira)));
   };
   vestir = (c) => {
+    if (c === color) return;
     color = c;
     if (figuras.size || planas.size) void poner(false);
   };
@@ -84,7 +85,13 @@ function personaje(): void {
       f.mirar(entre((e.clientX - r.left - r.width / 2) / (innerWidth * 0.45), -1, 1), entre((e.clientY - r.top - r.height * 0.25) / (innerHeight * 0.6), -1, 1));
     }
   }, { passive: true });
-  void poner(false);
+  // Pintar las cuatro skins lleva su tiempo y están lejos de la portada.
+  let hecho = false;
+  mientrasSeVe(seccion, (si) => {
+    if (!si || hecho) return;
+    hecho = true;
+    void poner(false);
+  }, '900px');
 }
 
 /* Lo que hace, haciéndolo */

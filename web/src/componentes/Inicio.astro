@@ -22,6 +22,8 @@ const foto = (n: string): ImageMetadata => fotos[`../imagenes/${n}.png`]!.defaul
 const datos = await datosDePortada(idioma, new URL(Astro.url.pathname, Astro.site).href, Astro.site!);
 const lista = preguntas(t, !!(await lanzamiento()));
 const primera = FOTOS[0]!;
+// El navegador guarda la demo 10 minutos: sin esto, la vieja pide archivos que ya no están.
+const armado = Date.now().toString(36);
 const launchers: [nombre: string, logo?: string][] = [['Modrinth App', 'modrinth.svg'], ['CurseForge', 'curseforge.svg'], ['Prism', 'prism.svg'], [t.oficial], ['MultiMC', 'multimc.png'], ['GDLauncher', 'gdlauncher.svg'], ['ATLauncher', 'atlauncher.svg']];
 // Lo que viaja por los cables, en el mismo orden que `llegan`.
 const cosas = [
@@ -61,7 +63,7 @@ const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf
           <h2>{t.probar_titulo}</h2>
           <p class="solo-pc">{t.probar_texto}</p>
         </div>
-        <div class="vivo" data-demo={`${base}/demo/index.html?i=${idioma}`} data-nombre={t.demo_nombre}>
+        <div class="vivo" data-demo={`${base}/demo/index.html?i=${idioma}&v=${armado}`} data-nombre={t.demo_nombre}>
           <Image src={foto(`inicio-${idioma}`)} alt={t.foto_inicio} widths={[390, 780, 1280, 1920, 2560]} sizes="(min-width: 1440px) 1280px, (min-width: 620px) 90vw, 170vw" loading="eager" />
         </div>
       </div>

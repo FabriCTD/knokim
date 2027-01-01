@@ -2,7 +2,7 @@ import type { Textos } from './index.ts';
 
 export const en: Textos = {
   titulo_pagina: 'Knokim, a free Minecraft Java launcher for Windows',
-  descripcion: 'Brings your worlds over from Modrinth, CurseForge, Prism or the official launcher, installs Modrinth mods and frees its memory while you play. Free, ad-free and open source.',
+  descripcion: 'Brings your worlds over from Modrinth, CurseForge, Prism or the official launcher, installs Modrinth mods and frees its memory while you play. Free and open source.',
   saltar: 'Skip to content',
   menu: 'Sections',
   nav_probar: 'Try it',
@@ -135,7 +135,7 @@ export const en: Textos = {
   ],
 
   cierre: 'It’s free and it’ll stay free',
-  cierre_texto: 'No ads, no paid version, and the code is out in the open.',
+  cierre_texto: 'No paid version, and the code is out in the open.',
   creditos: 'Minecraft pictures by the people who make these shaders. See credits',
   legal: 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.',
   apoyo: 'Project supported by',

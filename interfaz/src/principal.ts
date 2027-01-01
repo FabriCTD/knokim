@@ -102,6 +102,7 @@ function guardar(): void {
 
 let personaje: Figura | undefined;
 let vestido = '';
+let aLaVista = true;
 
 /** Entra después del primer cuadro: no puede demorar el arranque. */
 async function ponerPersonaje(): Promise<void> {
@@ -120,8 +121,13 @@ async function ponerPersonaje(): Promise<void> {
       personaje.lienzo.ariaHidden = 'true';
       personaje.lienzo.addEventListener('click', () => personaje?.saludar());
       caja.append(personaje.lienzo);
+      // En la web el launcher puede estar fuera de la pantalla: ahí no gasta.
+      new IntersectionObserver(([x]) => {
+        aLaVista = !!x?.isIntersecting;
+        if (personaje) personaje.visible = aLaVista && donde === 'inicio';
+      }).observe(caja);
     }
-    personaje.visible = donde === 'inicio';
+    personaje.visible = aLaVista && donde === 'inicio';
     if (clave === vestido) return;
     const [suya, tela] = await Promise.all([s, capa].map((x) => (x ? pedir('textura', { url: x.url }).catch(() => '') : ''))) as [string, string];
     await personaje.poner(suya ? imagen('skin', [suya]) : tenir(await cargar('skins/knokim.png'), colorVivo), !!suya && s?.variant.toUpperCase() === 'SLIM', false);

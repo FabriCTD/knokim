@@ -84,6 +84,8 @@ export interface Portada {
   relieve: number;
   preparar(src: string): void;
   mostrar(src: string, x?: number, y?: number, golpe?: boolean): Promise<void>;
+  /** Sin ola: para la foto que la página ya estaba mostrando. */
+  empezar(src: string): Promise<void>;
   golpear(x: number, y: number): void;
   mirar(x: number, y: number): void;
   tocar(x?: number, y?: number): void;
@@ -209,6 +211,15 @@ class Tapa implements Portada {
       return;
     }
     this.entrar(imagen, [x, 1 - y], golpe);
+  }
+
+  async empezar(src: string): Promise<void> {
+    this.pedida = src;
+    const imagen = await this.cargar(src);
+    if (this.pedida !== src) return;
+    this.vieja = this.nueva = imagen;
+    this.cambio = 1;
+    this.dibujar();
   }
 
   private entrar(imagen: Imagen, desde: [number, number], golpe: boolean): void {
@@ -375,6 +386,10 @@ class TapaSimple implements Portada {
     p.catch(() => this.fotos.delete(src));
     for (const k of this.fotos.keys()) if (this.fotos.size > 4 && k !== src) this.fotos.delete(k);
     return p;
+  }
+
+  empezar(src: string): Promise<void> {
+    return this.mostrar(src);
   }
 
   async mostrar(src: string): Promise<void> {

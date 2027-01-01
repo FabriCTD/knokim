@@ -2,7 +2,7 @@
 const VERTICE = `#version 300 es
 in vec3 p;in vec2 u;in vec3 n;in float q;
 uniform mat4 uV;uniform mat4 uP[8];
-out vec2 vU;out float vL;flat out float vQ;
+centroid out vec2 vU;out float vL;flat out float vQ;
 void main(){
   int i=int(q)%10;
   gl_Position=uV*uP[i]*vec4(p,1.);
@@ -13,7 +13,7 @@ void main(){
 const FRAGMENTO = `#version 300 es
 precision highp float;
 uniform sampler2D uS,uC;
-in vec2 vU;in float vL;flat in float vQ;
+centroid in vec2 vU;in float vL;flat in float vQ;
 out vec4 color;
 void main(){
   if(vQ>6.5&&vQ<7.5){
@@ -36,7 +36,9 @@ const EJES: Punto[] = [[0, 24, 0], [0, 24, 0], [-5, 22, 0], [5, 22, 0], [-2, 12,
 function caja(a: number[], parte: number, [x, y, z]: Punto, [w, h, d]: Medida, [u, v]: [number, number], infla: number, hoja: [number, number]): void {
   const [x0, x1, y0, y1, z0, z1] = [x - infla, x + w + infla, y - infla, y + h + infla, z - infla, z + d + infla];
   const cara = (e: Punto[], n: Punto, [cu, cv, cw, ch]: [number, number, number, number]): void => {
-    const uv: [number, number][] = [[cu, cv], [cu + cw, cv], [cu + cw, cv + ch], [cu, cv + ch]];
+    // Apenas para adentro: justo en el borde tomaba el píxel de al lado y dejaba un contorno oscuro.
+    const m = 0.02;
+    const uv: [number, number][] = [[cu + m, cv + m], [cu + cw - m, cv + m], [cu + cw - m, cv + ch - m], [cu + m, cv + ch - m]];
     for (const i of [0, 3, 2, 0, 2, 1]) a.push(...e[i]!, uv[i]![0] / hoja[0], uv[i]![1] / hoja[1], ...n, parte);
   };
   cara([[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], [0, 0, 1], [u + d, v + d, w, h]);
@@ -371,11 +373,11 @@ export class Figura {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const aspecto = c.width / c.height;
     // En una caja angosta se aleja, así los brazos no se cortan.
-    const lejos = Math.max(66, 42 / aspecto);
+    const lejos = Math.max(77, 51 / aspecto);
     const f = 1 / Math.tan(0.3);
     const [cerca, fin] = [10, 300];
     const lente = [f / aspecto, 0, 0, 0, 0, f, 0, 0, 0, 0, (fin + cerca) / (cerca - fin), -1, 0, 0, (2 * fin * cerca) / (cerca - fin), 0];
-    const vista = por(por(por(por(lente, mover(0, 0, -lejos)), girarX(this.alto)), girarY(this.giro + this.vuelta)), mover(0, -16.5, 0));
+    const vista = por(por(por(por(lente, mover(0, 0, -lejos)), girarX(this.alto)), girarY(this.giro + this.vuelta)), mover(0, -17.2, 0));
     gl.uniformMatrix4fv(gl.getUniformLocation(this.programa, 'uV'), false, vista);
     gl.uniformMatrix4fv(gl.getUniformLocation(this.programa, 'uP'), false, this.posar(t).reduce((a, x, i) => (a.set(x, i * 16), a), new Float32Array(128)));
     gl.depthMask(false);

@@ -304,6 +304,9 @@ h3 { font: inherit; font-weight: 600; font-size: 19px; line-height: 1.3; }
 .cierre > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cierre::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(0deg, color-mix(in srgb, var(--sombra) 86%, transparent), color-mix(in srgb, var(--sombra) 50%, transparent) 50%, transparent 85%); }
 .cierre .ancho { position: relative; z-index: 2; padding: 200px 0 clamp(40px, 5vw, 72px); }
+/* El bloque de texto ocupa todo el ancho: sin esto tapa los toques al personaje. */
+.cierre .ancho { pointer-events: none; }
+.cierre .ancho > * { width: fit-content; pointer-events: auto; }
 .cierre h2 { max-width: 8em; font-size: clamp(42px, 6.4vw, 96px); }
 .cierre .nota { margin-top: 28px; color: var(--hueso); }
 .cierre .nota a { display: inline-flex; align-items: center; min-height: 44px; }
