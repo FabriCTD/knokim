@@ -3,10 +3,13 @@ import type { Idioma, Textos } from './textos/index.ts';
 export const REPO = 'FabriCTD/knokim';
 export const CODIGO = `https://github.com/${REPO}`;
 
+export const CORREO = 'contacto@lu1hpf.com';
+
 /** Cada página con su par en el otro idioma. Cambiar la fecha al cambiar lo que dice. */
 export const PAGINAS: { es: string; en: string; fecha: string }[] = [
   { es: '/', en: '/en/', fecha: '2027-01-01' },
-  { es: '/privacidad/', en: '/en/privacy/', fecha: '2026-12-31' },
+  { es: '/privacidad/', en: '/en/privacy/', fecha: '2027-01-01' },
+  { es: '/contacto/', en: '/en/contact/', fecha: '2027-01-01' },
 ];
 
 // Medido con comparacion/medicion/arranque.py. Ver comparacion/INFORME.md.

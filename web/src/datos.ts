@@ -1,5 +1,5 @@
 import { lanzamiento } from './lanzamiento.ts';
-import { CODIGO, preguntas } from './sitio.ts';
+import { CODIGO, CORREO, preguntas } from './sitio.ts';
 import { textos, type Idioma } from './textos/index.ts';
 
 /** Lo mismo que dice la portada, en el formato que leen los buscadores. Sin puntajes: todavía no opinó nadie. */
@@ -11,7 +11,7 @@ export async function datosDePortada(idioma: Idioma, url: string, sitio: URL): P
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': id('knokim'), name: 'Knokim', url: abs('/'), logo: abs('/icono-512.png'), sameAs: [CODIGO] },
+      { '@type': 'Organization', '@id': id('knokim'), name: 'Knokim', url: abs('/'), logo: abs('/icono-512.png'), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CORREO, url: abs(idioma === 'es' ? '/contacto/' : '/en/contact/'), availableLanguage: ['es', 'en'] }, sameAs: [CODIGO] },
       { '@type': 'WebSite', '@id': id('sitio'), name: 'Knokim', url: abs('/'), inLanguage: ['es', 'en'], publisher: { '@id': id('knokim') } },
       {
         '@type': 'SoftwareApplication',

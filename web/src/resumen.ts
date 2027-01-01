@@ -25,6 +25,7 @@ export async function resumen(idioma: Idioma, sitio: URL): Promise<Response> {
     [
       `- [${t.titulo_pagina}](${abs(es ? '/' : '/en/')})`,
       `- [${t.priv_titulo}](${abs(es ? '/privacidad/' : '/en/privacy/')})`,
+      `- [${t.cont_titulo}](${abs(es ? '/contacto/' : '/en/contact/')})`,
       `- [${t.ver_codigo}](${CODIGO})`,
       `- [${t.otro_idioma}](${abs(es ? '/llms.txt' : '/llms-es.txt')})`,
     ].join('\n'),

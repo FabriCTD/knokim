@@ -1,0 +1,38 @@
+---
+import { CODIGO, CORREO } from '../sitio.ts';
+import { textos, type Idioma } from '../textos/index.ts';
+import Marco from './Marco.astro';
+
+interface Props { idioma: Idioma }
+const { idioma } = Astro.props;
+const t = textos[idioma];
+---
+<Marco idioma={idioma} titulo={`${t.cont_titulo} - Knokim`} descripcion={t.cont_descripcion} otra={idioma === 'es' ? '/en/contact/' : '/contacto/'}>
+  <article class="papel hueso contacto">
+    <div class="ancho">
+      <h1>{t.cont_titulo}</h1>
+      <p>{t.cont_texto}</p>
+      <form action={`mailto:${CORREO}`} method="post" enctype="text/plain" data-correo={CORREO} data-firma={t.cont_firma} data-copiado={t.cont_copiado}>
+        <label>{t.cont_motivo}
+          <select name="motivo">{t.cont_motivos.map((m) => <option>{m}</option>)}</select>
+        </label>
+        <label>{t.cont_nombre}
+          <input name="nombre" autocomplete="name" maxlength="80" />
+        </label>
+        <label>{t.cont_mensaje}
+          <textarea name="mensaje" rows="7" required maxlength="1500"></textarea>
+        </label>
+        <div class="accion">
+          <button class="tecla">{t.cont_enviar}</button>
+          <button type="button" data-copiar hidden>{t.cont_copiar}</button>
+        </div>
+        <p role="status" data-estado data-abierto={t.cont_abierto}></p>
+      </form>
+      <p>{t.cont_directo} <a href={`mailto:${CORREO}`}>{CORREO}</a></p>
+      <p>{t.cont_fallas} <a href={`${CODIGO}/issues`}>{t.cont_github}</a></p>
+    </div>
+  </article>
+</Marco>
+<script>
+  import '../contacto.ts';
+</script>

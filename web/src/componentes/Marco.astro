@@ -10,6 +10,7 @@ const t = textos[idioma];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const casa = idioma === 'es' ? `${base}/` : `${base}/en/`;
 const privacidad = idioma === 'es' ? `${base}/privacidad/` : `${base}/en/privacy/`;
+const contacto = idioma === 'es' ? `${base}/contacto/` : `${base}/en/contact/`;
 const absoluta = (r: string) => new URL(r, Astro.site).href;
 const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${base}${otra}`, Astro.url.pathname];
 ---
@@ -77,6 +78,7 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
         <p>{t.legal}</p>
         <div>
           <a href="https://www.gnu.org/licenses/gpl-3.0.html">{t.licencia}</a>
+          <a href={contacto}>{t.cont_titulo}</a>
           <a href={privacidad}>{t.privacidad}</a>
         </div>
       </div>

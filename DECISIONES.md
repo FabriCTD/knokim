@@ -51,3 +51,5 @@
 | 01/01/2027 | Un perfil sin capturas muestra una de esas escenas, siempre la misma para cada perfil. Reemplaza al paisaje plano | La foto de un mundo mide 64 px y agrandada quedaba en bloques |
 | 01/01/2027 | El número de la app de Microsoft se pasa al compilar y no está en el código | No es secreto, pero cada proyecto tiene que registrar el suyo |
 | 01/01/2027 | La web pasa a knok.im. La dirección de GitHub redirige sola | Lo pidió Fabri, para ponerla en el formulario de Mojang. Si el dominio vence, se vuelve con dos líneas de `web/astro.config.ts` y sacando el dominio de GitHub Pages |
+| 01/01/2027 | El contacto de la web es contacto@lu1hpf.com, con un formulario que arma el mail en el programa de la persona | Lo pidió Fabri. La página no recibe ni guarda nada. Los correos de knok.im se sacaron porque no se usan |
+| 01/01/2027 | Los mods salen solo de Modrinth. De CurseForge se abre el `.zip` de un modpack y nada más | Lo decidió Fabri. La clave de CurseForge es personal, no se puede repartir con el programa, y el tope de uso no está publicado |
