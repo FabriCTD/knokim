@@ -19,8 +19,10 @@ for (const i of ['es', 'en']) {
   await abrir();
   await p.screenshot({ path: `${DE}/inicio-${i}.png` });
   await p.click('[data-nav=mods]', { position: { x: 20, y: 20 } });
-  await p.waitForTimeout(300);
-  await p.click('[data-lado=modrinth]').catch(() => undefined);
+  await p.mouse.move(1270, 690);
+  await p.waitForTimeout(900);
+  await p.click('[data-lado=modrinth]');
+  await p.waitForSelector('[data-lado=modrinth][aria-selected=true]');
   await p.mouse.move(1270, 690);
   await p.waitForTimeout(2200);
   await p.screenshot({ path: `${DE}/mods-${i}.png` });
