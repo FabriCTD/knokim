@@ -47,3 +47,6 @@
 | 01/01/2027 | La figura 3D de las skins es propia, en WebGL 2 y sin librerías | three.js pesa más que toda la interfaz junta |
 | 01/01/2027 | Steve, Alex y los demás se leen del Minecraft que ya bajó cada persona | Son de Mojang y Knokim no los puede repartir |
 | 01/01/2027 | Las skins borradas van a la papelera de Windows | Puede ser la única copia |
+| 01/01/2027 | Diez escenas en 3D como fondos de fábrica. Los mundos se arman y se dibujan por código en `escenas/`, siguiendo la luz, y se guardan como fotos | Lo pidió Fabri. Dibujarlas en vivo gastaría placa de video en la portada, que tiene que abrir en menos de un segundo. No usan texturas de Mojang ni IA |
+| 01/01/2027 | Un perfil sin capturas muestra una de esas escenas, siempre la misma para cada perfil. Reemplaza al paisaje plano | La foto de un mundo mide 64 px y agrandada quedaba en bloques |
+| 01/01/2027 | El número de la app de Microsoft se pasa al compilar y no está en el código | No es secreto, pero cada proyecto tiene que registrar el suyo |

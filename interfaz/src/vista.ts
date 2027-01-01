@@ -1,7 +1,7 @@
 import { type Bloque, type Config, type Llave, encima } from './config.ts';
+import { escenaDe, esEscena, urlEscena } from './escenas.ts';
 import { DISENOS, dibujarIcono } from './icono.ts';
 import { type CuentaVista, type EstadoServidor, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
-import { paisaje } from './paisaje.ts';
 import { htmlSelector } from './selector-color.ts';
 import { type Clave, fecha, limpiar, t } from './textos.ts';
 
@@ -75,15 +75,14 @@ export const version = (p: Pick<Tarjeta, 'loader' | 'mc'>): string => `${NOMBRE_
 export function urlFoto(clave: string, ancho = 0): string {
   const i = clave.indexOf('/');
   const [de, archivo] = [clave.slice(0, i), clave.slice(i + 1)];
+  if (de === 'escena' && esEscena(archivo)) return urlEscena(archivo, ancho);
   return de === 'fondo' ? imagen('fondo', [archivo], ancho) : imagen('foto', [de, archivo], ancho);
 }
 
 export function tapaDe(p: Tarjeta | undefined, ancho: number): string {
-  if (!p) return paisaje('knokim', ancho > 200 ? 1280 : 160);
+  if (!p) return urlEscena('valle', ancho);
   if (p.fotos[0]) return urlFoto(`${p.id}/${p.fotos[0]}`, ancho);
-  const m = p.mundos.find((x) => x.con_foto);
-  if (m) return imagen('mundo', [p.id, m.carpeta]);
-  return paisaje(p.id, ancho > 200 ? 1280 : 160);
+  return urlEscena(escenaDe(p.id), ancho);
 }
 
 /** `src` sale siempre de este programa; el nombre puede venir de cualquier lado. */
@@ -155,8 +154,13 @@ const deConfig = (c: Config, clave: keyof Config, titulo: Clave, lista: [string,
 export const selectorAbierto = { si: false };
 const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
 
+function nombreFoto(f: string, n: number): string {
+  const cual = f.slice(f.indexOf('/') + 1);
+  return f.startsWith('escena/') && esEscena(cual) ? t(`escena_${cual}`) : t('foto_n', { n });
+}
+
 export const elegirFotos = (c: Config, fotos: string[]): string =>
-  `<div class="fotos">${fotos.map((f, i) => `<button data-foto="${limpiar(f)}" aria-pressed="${c.fondo !== 'perfil' && c.fotos.includes(f)}" aria-label="${t('foto_n', { n: i + 1 })}"><img src="${limpiar(urlFoto(f, 240))}" alt="" loading="lazy"></button>`).join('')}<button class="sumar" data-sumar>${ICONOS.mas}<small>${t('tus_fotos')}</small></button></div>`;
+  `<div class="fotos">${fotos.map((f, i) => `<button data-foto="${limpiar(f)}" aria-pressed="${c.fondo !== 'perfil' && c.fotos.includes(f)}" aria-label="${limpiar(nombreFoto(f, i + 1))}" title="${limpiar(nombreFoto(f, i + 1))}"><img src="${limpiar(urlFoto(f, 240))}" alt="" loading="lazy"></button>`).join('')}<button class="sumar" data-sumar>${ICONOS.mas}<small>${t('tus_fotos')}</small></button></div>`;
 
 export const llaves = (c: Config, titulo: Clave, lista: Llave[]): string =>
   `<fieldset><legend>${t(titulo)}</legend><div class="llaves">${lista.map((k) => `<button type="button" role="switch" data-llave="${k}" aria-checked="${!c.apagados.includes(k)}"><b>${t(`llave_${k}`)}</b><i></i></button>`).join('')}</div></fieldset>`;

@@ -618,4 +618,4 @@ dialog h2[tabindex="-1"]:focus-visible { outline: none; }
 .capa i { box-shadow: inset 0 0 0 2px var(--mas-alto); }
 [data-mov='quieto'] .skin:hover canvas { transform: none; }
 .percha .vacio { padding: 4px 0; }
-.globo .fotos { max-height: min(276px, 34vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--mas-alto) transparent; }
+.globo .fotos { padding: 5px; margin: -5px -5px 0; max-height: min(276px, 34vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--mas-alto) transparent; }

@@ -1,5 +1,5 @@
 /** La interfaz del launcher, tal cual, con un núcleo de mentira: acá no se descarga ni se abre nada. */
-import { paisaje } from '@knokim/paisaje.ts';
+import { paisaje } from './paisaje.ts';
 import contenido from './contenido.json';
 import mods from './mods.json';
 import { datos } from './datos.ts';
@@ -159,10 +159,10 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
 };
 
 const icono = (slug: string): string => mods.find((m) => m.slug === slug)?.icon_url ?? '';
-function imagen(tipo: string, [de = '', cual = '']: string[]): string {
+function imagen(tipo: string, [de = '', cual = '']: string[], ancho = 0): string {
   if (tipo === 'recurso') return todo.find((m) => `${m.slug}.zip` === cual)?.icon_url ?? '';
   if (tipo === 'mod') return icono(cual.replace('.jar', ''));
-  if (tipo === 'foto') return paisaje(cual === 'paisaje' ? de : `${de}-${cual}`, 1280);
+  if (tipo === 'foto') return `escenas/${cual}${ancho > 0 && ancho <= 320 ? '-chica' : ''}.webp`;
   if (tipo === 'mundo') return paisaje(cual, 160);
   const pieza = propuestas[Number(de)]?.piezas[Number(cual)];
   return pieza?.tipo === 'mod' ? icono(mods.find((m) => m.title === pieza.nombre)?.slug ?? '') : paisaje(pieza?.nombre ?? '', 160);
@@ -189,7 +189,6 @@ HTMLElement.prototype.focus = function (o) {
 };
 
 await import('@knokim/principal.ts');
-Object.assign(window, { paisaje });
 const { encima, legible } = await import('@knokim/config.ts');
 const app = document.querySelector<HTMLElement>('#app')!;
 

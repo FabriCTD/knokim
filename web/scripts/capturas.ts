@@ -1,5 +1,5 @@
 /** Saca las capturas de la página del launcher de verdad, en los dos idiomas. */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { servir } from './servir.ts';
 
@@ -34,10 +34,6 @@ for (const i of ['es', 'en']) {
   await p.waitForTimeout(1600);
   await p.screenshot({ path: `${DE}/traer-${i}.png` });
   await p.screenshot({ path: `${DE}/lista-${i}.png`, clip: { x: 430, y: 120, width: 836, height: 560 } });
-  if (i === 'es') {
-    const url = await p.evaluate(() => (window as unknown as { paisaje: (s: string, a: number) => string }).paisaje('taller-1', 160));
-    writeFileSync('public/paisaje.png', Buffer.from(url.split(',')[1]!, 'base64'));
-  }
   await p.close();
 }
 await nav.close();

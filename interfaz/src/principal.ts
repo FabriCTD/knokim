@@ -4,6 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 import { type Bloque, type Config, type Llave, INICIAL, colorDe, completar, encima, legible } from './config.ts';
 import { avisar, llano, todos, traducir, uno } from './dom.ts';
+import { ESCENAS } from './escenas.ts';
 import { type Avance, type Falla, type Final, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { type Gustos, instalarConPlan } from './dialogo.ts';
 import { type Diseno, dibujarIcono, enPng } from './icono.ts';
@@ -73,7 +74,7 @@ const nuevos = new Map<string, Novedad[]>();
 const quieto = (): boolean => config.movimiento === 'quieto';
 const usa = (k: Llave): boolean => !config.apagados.includes(k);
 const actual = (): Tarjeta | undefined => perfiles[perfil];
-const fotos = (): string[] => [...fondos.map((f) => `fondo/${f}`), ...perfiles.flatMap((p) => p.fotos.slice(0, 12).map((f) => `${p.id}/${f}`))].slice(0, 36);
+const fotos = (): string[] => [...fondos.map((f) => `fondo/${f}`), ...ESCENAS.map((e) => `escena/${e}`), ...perfiles.flatMap((p) => p.fotos.slice(0, 12).map((f) => `${p.id}/${f}`)).slice(0, 36)];
 
 function lugar(e: Element): [number, number] {
   const [r, m] = [e.getBoundingClientRect(), tapa.lienzo.getBoundingClientRect()];

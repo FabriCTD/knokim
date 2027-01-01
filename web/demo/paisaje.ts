@@ -1,4 +1,4 @@
-/** Fondo para un perfil que todavía no tiene fotos: un horizonte de bloques, distinto para cada nombre. */
+/** Dibujo inventado para los íconos de mundos y servidores de la demo, distinto para cada nombre. */
 // Cielo arriba, cielo abajo, sol y terreno: tono, saturación y luz.
 type Color = [number, number, number];
 const HORAS: [Color, Color, Color, Color][] = [
