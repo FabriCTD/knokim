@@ -18,8 +18,8 @@ export function datos(idioma: 'es' | 'en') {
   ];
   const instalados = mods.slice(0, 12).map((m) => ({
     archivo: `${m.slug}.jar`, activo: true, tam: 9e5,
-    ficha: { id: m.slug, nombre: m.title, version: '1.21.1', loaders: ['fabric'], mc: '1.21.1', pide: [] as { id: string; version: string }[] },
-    origen: { proyecto: m.project_id, version: '', numero: '', fijo: false },
+    ficha: { id: m.slug, nombre: m.title, version: '1.21.1', loaders: ['fabric'], mc: '1.21.1', pide: [] as { id: string; version: string }[], da: [] as string[], trae: [] as { id: string; version: string }[], choca: [] as { id: string; version: string }[] },
+    origen: { proyecto: m.project_id, version: m.project_id, numero: '', fijo: false },
   }));
   const pieza = (tipo: string, nombre: string, detalle: string, tam: number, hace = 0) => ({ tipo, ruta: nombre, nombre, detalle, tam, jugado: hace ? ahora - hace * DIA : 0 });
   const propuestas = [

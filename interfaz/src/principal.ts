@@ -5,6 +5,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { type Bloque, type Config, type Llave, INICIAL, colorDe, completar, encima, legible } from './config.ts';
 import { avisar, llano, todos, traducir, uno } from './dom.ts';
 import { type Avance, type Falla, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
+import { instalarConPlan } from './dialogo.ts';
 import { PantallaMods } from './pantalla-mods.ts';
 import { PantallaCrear, PantallaPerfil } from './pantalla-perfil.ts';
 import { PantallaTraer } from './pantalla-traer.ts';
@@ -337,24 +338,20 @@ async function actualizarMods(): Promise<void> {
   const p = actual();
   const lista = p && nuevos.get(p.id);
   if (!p || !lista?.length) return;
-  uno('[data-actualizar]').remove();
-  const texto = uno('.novedad p');
-  let faltan = lista.length;
-  const quedan: Novedad[] = [];
-  for (const n of lista) {
-    texto.textContent = t('actualizando', { n: faltan-- });
-    try {
-      await pedir('instalar_mod', { perfil: p.id, proyecto: n.proyecto, version: n.version });
-      const e = todos('[data-archivo]', launcher).find((x) => x.dataset['archivo'] === n.archivo);
-      e?.removeAttribute('data-nuevo');
-      e?.classList.add('gira');
-    } catch (e) {
-      quedan.push(n);
-      avisar(explicar(e));
-    }
+  const b = uno<HTMLButtonElement>('[data-actualizar]', launcher);
+  b.disabled = true;
+  b.textContent = t('mirando');
+  try {
+    // Todos juntos: uno nuevo puede necesitar que otro también suba.
+    const n = await instalarConPlan(p.id, lista.map((x) => ({ proyecto: x.proyecto, version: x.version })), { solas: config.dependencias === 'solas', opcionales: false });
+    if (n === null) return pintarMods();
+    avisar(t('puestos', { n }));
+    nuevos.delete(p.id);
+    await recargar();
+  } catch (e) {
+    avisar(explicar(e));
+    pintarMods();
   }
-  nuevos.set(p.id, quedan);
-  await recargar();
 }
 
 /* Pantallas */
@@ -363,7 +360,7 @@ const pantallaMods = new PantallaMods(pagina, (p) => nuevos.get(p), async () => 
   const p = actual();
   if (p) nuevos.delete(p.id);
   await recargar();
-});
+}, () => ({ solas: config.dependencias === 'solas', opcionales: usa('opcionales') }));
 const pantallaCrear = new PantallaCrear(pagina, async (id) => {
   await recargar(id);
   ir('inicio');
@@ -1114,11 +1111,14 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  // Un diálogo abierto se cierra solo.
+  if (document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
     if (fase === 'cargando') arrancar();
     else if (!globo.hidden) cerrarGlobo();
     else if (!pregunta.hidden) cerrarPregunta();
     else if (modo === 'ajustes') cerrarConfig();
+    else if (donde === 'mods' && pantallaMods.volver()) return;
     else if (donde !== 'inicio') ir('inicio');
     return;
   }

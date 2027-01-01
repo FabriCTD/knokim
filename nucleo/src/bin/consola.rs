@@ -5,6 +5,7 @@ use knokim_nucleo::{
     java,
     juego::{self, Entrada, Pedido, Sesion},
     loaders::{self, Loader},
+    plan,
     rutas::Rutas,
     versiones,
 };
@@ -34,6 +35,25 @@ async fn correr(a: &[String]) -> Res<()> {
                 let o = loaders::opciones(&d, l, arg(1)).await?;
                 println!("{l:?}: {} opciones, primera {:?}", o.len(), o.first().map(|x| &x.version));
             }
+        }
+        "mods" => {
+            for _ in 0..2 {
+                let t = Instant::now();
+                let n = knokim_nucleo::mods::listar(&knokim_nucleo::perfiles::carpeta(&r, arg(1))?)?.len();
+                println!("{n} mods en {} ms", t.elapsed().as_millis());
+            }
+        }
+        "plan" => {
+            let pedidos: Vec<_> = a[2..].iter().map(|x| x.split_once('@').map_or((x.as_str(), None), |(p, v)| (p, Some(v.to_owned())))).map(|(p, v)| plan::Pedido { proyecto: p.into(), version: v }).collect();
+            let t = Instant::now();
+            let p = plan::planear(&d, &r, arg(1), &pedidos, &[], &avance).await?;
+            for x in &p.pasos {
+                println!("{:?} {} {} -> {} ({})", x.motivo, x.nombre, x.antes.as_deref().unwrap_or("nuevo"), x.numero, x.por.as_deref().unwrap_or("-"));
+            }
+            for x in &p.choques {
+                println!("CHOQUE {:?}: {} con {}, pide {}, tiene {}, apagar {:?}", x.que, x.a, x.b, x.pide, x.tiene, x.archivo);
+            }
+            println!("opcionales: {:?}  {:.1} s", p.opcionales.iter().map(|x| &x.nombre).collect::<Vec<_>>(), t.elapsed().as_secs_f32());
         }
         "abrir" => {
             let mc = arg(1);

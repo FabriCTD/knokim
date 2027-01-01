@@ -1,3 +1,5 @@
+import { type Gustos, elegir, iconoModrinth, instalarConPlan, queLeFalta, quienLoUsa } from './dialogo.ts';
+import { FichaMod } from './ficha-mod.ts';
 import { avisar, llano, todos, uno } from './dom.ts';
 import { Lista } from './lista.ts';
 import { type Hallazgo, type Mod, type Novedad, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
@@ -16,12 +18,15 @@ export class PantallaMods {
   private texto = '';
   private reloj = 0;
   private lista: Lista<Mod> | Lista<Hallazgo> | undefined;
+  private ficha: FichaMod | undefined;
+  private falta: (m: Mod) => string | undefined = () => undefined;
   private readonly instalando = new Set<string>();
 
   constructor(
     private readonly caja: HTMLElement,
     private readonly novedades: (perfil: string) => Novedad[] | undefined,
     private readonly cambio: () => Promise<void>,
+    private readonly gustos: () => Gustos,
   ) {
     caja.addEventListener('input', (e) => {
       const campo = e.target as HTMLInputElement;
@@ -34,9 +39,11 @@ export class PantallaMods {
       const b = (e.target as Element).closest<HTMLElement>('button');
       if (!b || !this.perfil) return;
       const d = b.dataset;
-      if (d['lado']) this.ir(d['lado'] as Lado);
+      if (d['ficha'] !== undefined) this.verFicha(d['ficha'], d['archivo']);
+      else if (d['lado']) this.ir(d['lado'] as Lado);
       else if (d['activar']) void this.alternar(d['activar'], b);
       else if (d['quitar']) void this.quitar(d['quitar']);
+      else if (d['arreglar']) void this.instalar(d['arreglar'], d['version'] ?? null);
       else if (d['instalar']) void this.instalar(d['instalar'], null);
       else if (d['subirMod']) void this.instalar(d['subirMod'], d['version'] ?? null);
     });
@@ -50,6 +57,30 @@ export class PantallaMods {
     await this.recargar();
   }
 
+  private verFicha(proyecto: string, archivo?: string): void {
+    const atras = [...this.caja.children] as HTMLElement[];
+    const volverA = document.activeElement as HTMLElement | null;
+    this.ficha = new FichaMod(this.caja, this.perfil!.id, {
+      instalado: (pr) => this.mods.find((m) => m.origen?.proyecto === pr),
+      instalar: (pr, v) => this.instalar(pr, v),
+      cerrar: () => {
+        this.ficha?.cerrar();
+        this.ficha = undefined;
+        for (const e of atras) e.inert = false;
+        volverA?.focus({ preventScroll: true });
+      },
+    });
+    for (const e of atras) e.inert = true;
+    void this.ficha.abrir(proyecto, this.mods.find((m) => m.archivo === archivo));
+  }
+
+  /** Devuelve si había una ficha para cerrar. */
+  volver(): boolean {
+    const habia = !!this.ficha;
+    this.ficha?.volver();
+    return habia;
+  }
+
   async recargar(): Promise<void> {
     const p = this.perfil;
     if (!p) return;
@@ -57,6 +88,7 @@ export class PantallaMods {
       const mods = await pedir('listar_mods', { perfil: p.id });
       if (this.perfil !== p) return;
       this.mods = mods;
+      this.falta = queLeFalta(mods);
       this.contar();
       if (this.lado === 'instalados') this.filtrar(false);
       else this.lista && (this.lista as Lista<Hallazgo>).poner(this.hallazgos, false);
@@ -73,6 +105,7 @@ export class PantallaMods {
   private ir(lado: Lado): void {
     const p = this.perfil!;
     this.lado = lado;
+    this.ficha = undefined;
     this.texto = '';
     const vanilla = p.loader === 'vanilla';
     this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('mods')}</h1><p>${limpiar(p.nombre)}, ${version(p)}</p></div>
@@ -126,12 +159,11 @@ export class PantallaMods {
   }
 
   private filaMod(m: Mod): string {
-    const { nombre, version: v, pide } = m.ficha;
-    const ids = new Set(this.mods.filter((x) => x.activo).map((x) => x.ficha.id));
-    // Fabric API se reparte en módulos con nombre propio.
-    const falta = m.activo ? pide.find((d) => !ids.has(d.id) && !(d.id.startsWith('fabric') && ids.has('fabric-api'))) : undefined;
+    const { nombre, version: v } = m.ficha;
+    const falta = this.falta(m);
     const nueva = this.novedades(this.perfil!.id)?.find((n) => n.archivo === m.archivo);
-    return `<div class="hoja${m.activo ? '' : ' apagada'}">${dibujo(imagen('mod', [this.perfil!.id, m.archivo]), nombre)}<span><b>${limpiar(nombre)}</b><small>${falta ? `<em>${limpiar(t('faltan_x', { x: falta.id }))}</em>` : limpiar(v)}</small></span>
+    return `<div class="hoja${m.activo ? '' : ' apagada'}"><button class="a-ficha" data-ficha="${limpiar(m.origen?.proyecto ?? '')}" data-archivo="${limpiar(m.archivo)}">${dibujo(imagen('mod', [this.perfil!.id, m.archivo]), nombre)}<span><b>${limpiar(nombre)}</b><small>${falta ? `<em>${limpiar(t('faltan_x', { x: falta }))}</em>` : limpiar(v)}${m.origen?.fijo ? ` <em>${t('fijo')}</em>` : ''}</small></span></button>
+      ${falta && m.origen ? `<button class="plano resalta" data-arreglar="${limpiar(m.origen.proyecto)}" data-version="${limpiar(m.origen.version)}">${t('instalar_falta')}</button>` : ''}
       ${nueva ? `<button class="plano resalta" data-subir-mod="${limpiar(nueva.proyecto)}" data-version="${limpiar(nueva.version)}"${this.instalando.has(nueva.proyecto) ? ' disabled' : ''}>${t(this.instalando.has(nueva.proyecto) ? 'instalando' : 'actualizar')}</button>` : ''}
       <button class="solo" data-quitar="${limpiar(m.archivo)}" aria-label="${limpiar(t('quitar_x', { x: nombre }))}">${ICONOS.borrar}</button>
       <button role="switch" aria-checked="${m.activo}" data-activar="${limpiar(m.archivo)}" aria-label="${limpiar(t('activar_x', { x: nombre }))}"><i></i></button></div>`;
@@ -140,17 +172,23 @@ export class PantallaMods {
   private filaHallazgo(h: Hallazgo): string {
     const puesto = this.mods.some((m) => m.origen?.proyecto === h.project_id);
     const va = this.instalando.has(h.project_id);
-    const icono = h.icon_url?.startsWith('https://cdn.modrinth.com/') ? h.icon_url : '';
-    return `<div class="hoja alta">${dibujo(icono, h.title)}<span><b>${limpiar(h.title)} <small>${limpiar(t('de_autor', { autor: h.author }))}</small></b><small>${limpiar(h.description)}</small></span><small class="cuenta">${t('descargas', { n: cifra(h.downloads) })}</small>
+    return `<div class="hoja alta"><button class="a-ficha" data-ficha="${limpiar(h.project_id)}">${dibujo(iconoModrinth(h.icon_url), h.title)}<span><b>${limpiar(h.title)} <small>${limpiar(t('de_autor', { autor: h.author }))}</small></b><small>${limpiar(h.description)}</small></span></button><small class="cuenta">${t('descargas', { n: cifra(h.downloads) })}</small>
       <button class="plano resalta" data-instalar="${limpiar(h.project_id)}"${puesto || va ? ' disabled' : ''}>${t(puesto ? 'instalado' : va ? 'instalando' : 'instalar')}</button></div>`;
   }
 
   private async alternar(archivo: string, b: HTMLElement): Promise<void> {
     const m = this.mods.find((x) => x.archivo === archivo);
     if (!m) return;
+    const usan = m.activo ? quienLoUsa(this.mods, m) : [];
+    if (usan.length) {
+      const r = await this.preguntarUso(m, usan, 'apagar');
+      if (!r) return;
+      if (r === 'todos') return this.apagarTodos([...usan, m]);
+    }
     try {
       m.archivo = await pedir('alternar_mod', { perfil: this.perfil!.id, archivo, activo: !m.activo });
       m.activo = !m.activo;
+      this.falta = queLeFalta(this.mods);
       // Se toca solo esta fila para que la llave alcance a moverse.
       b.setAttribute('aria-checked', String(m.activo));
       b.dataset['activar'] = m.archivo;
@@ -162,11 +200,29 @@ export class PantallaMods {
     }
   }
 
+  private preguntarUso(m: Mod, usan: Mod[], que: 'apagar' | 'quitar'): Promise<string> {
+    const nombres = usan.slice(0, 6).map((x) => x.ficha.nombre).join(', ') + (usan.length > 6 ? ` +${usan.length - 6}` : '');
+    return elegir(t('lo_usan_titulo', { x: m.ficha.nombre }), t('lo_usan', { x: nombres }), que === 'apagar' ? [['todos', t('apagar_todos', { n: usan.length + 1 })], ['solo', t('apagar_solo')]] : [['solo', t('quitar_igual')]]);
+  }
+
+  private async apagarTodos(lista: Mod[]): Promise<void> {
+    try {
+      for (const m of lista) await pedir('alternar_mod', { perfil: this.perfil!.id, archivo: m.archivo, activo: false });
+      avisar(t('se_apagaron', { n: lista.length }));
+    } catch (e) {
+      avisar(explicar(e));
+    }
+    await this.recargar();
+  }
+
   private async quitar(archivo: string): Promise<void> {
     const m = this.mods.find((x) => x.archivo === archivo);
+    const usan = m?.activo ? quienLoUsa(this.mods, m) : [];
+    if (m && usan.length && !(await this.preguntarUso(m, usan, 'quitar'))) return;
     try {
       await pedir('quitar_mod', { perfil: this.perfil!.id, archivo });
       this.mods = this.mods.filter((x) => x.archivo !== archivo);
+      this.falta = queLeFalta(this.mods);
       this.contar();
       this.filtrar(false);
       avisar(t('se_quito', { x: m?.ficha.nombre ?? archivo }));
@@ -184,14 +240,15 @@ export class PantallaMods {
       b.textContent = t('instalando');
     }
     try {
-      const puestos = await pedir('instalar_mod', { perfil: this.perfil!.id, proyecto, version: v });
-      avisar(t('puestos', { n: puestos.length }));
+      const n = await instalarConPlan(this.perfil!.id, [{ proyecto, version: v }], this.gustos());
+      if (n) avisar(t('puestos', { n }));
     } catch (e) {
       avisar(explicar(e));
     } finally {
       this.instalando.delete(proyecto);
       await this.cambio();
       await this.recargar();
+      this.ficha?.repintar();
     }
   }
 }

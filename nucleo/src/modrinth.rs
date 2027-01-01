@@ -42,6 +42,14 @@ pub struct VersionMod {
     pub version_number: String,
     pub version_type: String,
     #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub changelog: Option<String>,
+    #[serde(default)]
+    pub date_published: String,
+    #[serde(default)]
+    pub downloads: u64,
+    #[serde(default)]
     pub dependencies: Vec<Dependencia>,
     pub files: Vec<ArchivoMod>,
 }
@@ -73,7 +81,7 @@ fn nombre(l: Loader) -> &'static str {
 }
 
 /// Quilt abre los mods de Fabric.
-fn compatibles(l: Loader) -> Vec<&'static str> {
+pub(crate) fn compatibles(l: Loader) -> Vec<&'static str> {
     if l == Loader::Quilt { vec!["quilt", "fabric"] } else { vec![nombre(l)] }
 }
 
@@ -103,17 +111,17 @@ pub async fn versiones(d: &Descargador, proyecto: &str, p: &Perfil) -> Res<Vec<V
     Ok(serde_json::from_slice(&r.bytes().await?)?)
 }
 
-fn sano(id: &str) -> Res<()> {
+pub(crate) fn sano(id: &str) -> Res<()> {
     let ok = !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.!@$()`+,\"".contains(&b));
     if ok { Ok(()) } else { Err(Falla::nueva("datos_rotos")) }
 }
 
-fn mejor(v: Vec<VersionMod>) -> Option<VersionMod> {
+pub(crate) fn mejor(v: Vec<VersionMod>) -> Option<VersionMod> {
     let i = v.iter().position(|x| x.version_type == "release").unwrap_or(0);
     v.into_iter().nth(i)
 }
 
-fn principal(v: &VersionMod) -> Res<&ArchivoMod> {
+pub(crate) fn principal(v: &VersionMod) -> Res<&ArchivoMod> {
     v.files.iter().find(|f| f.primary).or(v.files.first()).ok_or_else(|| Falla::nueva("datos_rotos"))
 }
 
@@ -185,8 +193,8 @@ async fn poner(d: &Descargador, r: &Rutas, carpeta: &Path, mut indice: mods::Ind
     for (v, a) in elegidas.iter().zip(&archivos) {
         let f = principal(v)?;
         let viejos: Vec<_> = indice.iter().filter(|(_, o)| o.proyecto == v.project_id).map(|(k, _)| k.clone()).collect();
-        std::fs::copy(&a.destino, mods::ruta(carpeta, &f.filename)?)?;
-        for x in viejos.iter().filter(|x| **x != f.filename) {
+        // Se borra antes de copiar: los puntos de restauración comparten el archivo, y escribir encima los cambiaría.
+        for x in viejos.iter().chain([&f.filename]) {
             for q in [mods::ruta(carpeta, x)?, mods::ruta(carpeta, &format!("{x}.disabled"))?] {
                 if q.exists() {
                     std::fs::remove_file(q)?;
@@ -194,6 +202,7 @@ async fn poner(d: &Descargador, r: &Rutas, carpeta: &Path, mut indice: mods::Ind
             }
             indice.remove(x);
         }
+        std::fs::copy(&a.destino, mods::ruta(carpeta, &f.filename)?)?;
         indice.insert(f.filename.clone(), Origen { proyecto: v.project_id.clone(), version: v.id.clone(), numero: v.version_number.clone(), fijo: false });
         puestos.push(f.filename.clone());
         let _ = std::fs::remove_dir_all(espera.join(&v.id));
@@ -248,9 +257,9 @@ async fn por_resumen(d: &Descargador, camino: &str, cuerpo: serde_json::Value) -
     Ok(serde_json::from_slice(&r.bytes().await?)?)
 }
 
-fn resumenes(perfil: &std::path::Path) -> Res<BTreeMap<String, String>> {
+fn resumenes(perfil: &Path, sirve: impl Fn(&str) -> bool) -> Res<BTreeMap<String, String>> {
     let mut v = BTreeMap::new();
-    for m in mods::listar(perfil)? {
+    for m in mods::listar(perfil)?.into_iter().filter(|m| sirve(mods::limpio(&m.archivo))) {
         v.insert(resumen::<Sha1>(&mods::ruta(perfil, &m.archivo)?)?, mods::limpio(&m.archivo).to_owned());
     }
     Ok(v)
@@ -259,9 +268,8 @@ fn resumenes(perfil: &std::path::Path) -> Res<BTreeMap<String, String>> {
 /// Reconoce los mods que llegaron sueltos, por el contenido y no por el nombre.
 pub async fn reconocer(d: &Descargador, r: &Rutas, perfil: &str) -> Res<usize> {
     let carpeta = perfiles::carpeta(r, perfil)?;
-    let mut v = resumenes(&carpeta)?;
     let mut indice = mods::leer_indice(&carpeta);
-    v.retain(|_, a| !indice.contains_key(a));
+    let v = resumenes(&carpeta, |a| !indice.contains_key(a))?;
     if v.is_empty() {
         return Ok(0);
     }
@@ -290,8 +298,7 @@ pub async fn novedades(d: &Descargador, r: &Rutas, perfil: &str) -> Res<Vec<Nove
     let p = perfiles::leer(r, perfil)?;
     let carpeta = perfiles::carpeta(r, perfil)?;
     let indice = mods::leer_indice(&carpeta);
-    let mut v = resumenes(&carpeta)?;
-    v.retain(|_, a| indice.get(a).is_some_and(|o| !o.fijo));
+    let v = resumenes(&carpeta, |a| indice.get(a).is_some_and(|o| !o.fijo))?;
     if v.is_empty() {
         return Ok(vec![]);
     }
@@ -304,4 +311,108 @@ pub async fn novedades(d: &Descargador, r: &Rutas, perfil: &str) -> Res<Vec<Nove
         }
     }
     Ok(sale)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Proyecto {
+    pub id: String,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    #[serde(default)]
+    pub body: String,
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+    #[serde(default)]
+    pub followers: u64,
+    #[serde(default)]
+    pub updated: String,
+    pub license: Option<Licencia>,
+    pub source_url: Option<String>,
+    pub issues_url: Option<String>,
+    pub wiki_url: Option<String>,
+    pub discord_url: Option<String>,
+    #[serde(default)]
+    pub client_side: String,
+    #[serde(default)]
+    pub server_side: String,
+    #[serde(default)]
+    pub gallery: Vec<Foto>,
+    #[serde(default)]
+    pub loaders: Vec<String>,
+    #[serde(default)]
+    pub game_versions: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Licencia {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Foto {
+    pub url: String,
+    pub title: Option<String>,
+    #[serde(default)]
+    pub featured: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Necesita {
+    pub proyecto: String,
+    pub nombre: String,
+    pub texto: String,
+    pub icono: Option<String>,
+    pub tipo: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Completo {
+    pub proyecto: Proyecto,
+    pub autores: Vec<String>,
+    /// Solo las que sirven para este perfil.
+    pub versiones: Vec<VersionMod>,
+    pub dependencias: Vec<Necesita>,
+}
+
+pub async fn proyectos(d: &Descargador, ids: &[String]) -> Res<Vec<Proyecto>> {
+    let mut v = vec![];
+    for parte in ids.chunks(100) {
+        let q = d.cliente.get(format!("{API}/projects")).query(&[("ids", serde_json::to_string(parte)?)]).send().await?.error_for_status()?;
+        v.extend(serde_json::from_slice::<Vec<Proyecto>>(&q.bytes().await?)?);
+    }
+    Ok(v)
+}
+
+pub(crate) async fn version(d: &Descargador, id: &str) -> Res<VersionMod> {
+    sano(id)?;
+    d.json(&format!("{API}/version/{id}")).await
+}
+
+/// Todo lo que se muestra en la ficha de un mod.
+pub async fn completo(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str) -> Res<Completo> {
+    #[derive(Deserialize)]
+    struct Usuario {
+        username: String,
+    }
+    #[derive(Deserialize)]
+    struct Miembro {
+        user: Usuario,
+        #[serde(default)]
+        ordering: i64,
+    }
+    sano(proyecto)?;
+    let p = perfiles::leer(r, perfil)?;
+    let (base, gente) = (format!("{API}/project/{proyecto}"), format!("{API}/project/{proyecto}/members"));
+    let (ficha, miembros, versiones) = tokio::join!(d.json::<Proyecto>(&base), d.json::<Vec<Miembro>>(&gente), versiones(d, proyecto, &p));
+    let (ficha, versiones) = (ficha?, versiones?);
+    let mut miembros = miembros.unwrap_or_default();
+    miembros.sort_by_key(|m| m.ordering);
+    let deps = mejor(versiones.clone()).map(|v| v.dependencies).unwrap_or_default();
+    let ids: Vec<String> = deps.iter().filter_map(|x| x.project_id.clone()).collect();
+    let hallados = proyectos(d, &ids).await?;
+    let dependencias = deps.iter().filter_map(|x| hallados.iter().find(|h| Some(&h.id) == x.project_id.as_ref()).map(|h| Necesita { proyecto: h.id.clone(), nombre: h.title.clone(), texto: h.description.clone(), icono: h.icon_url.clone(), tipo: x.dependency_type.clone() })).collect();
+    Ok(Completo { proyecto: ficha, autores: miembros.into_iter().take(4).map(|m| m.user.username).collect(), versiones, dependencias })
 }

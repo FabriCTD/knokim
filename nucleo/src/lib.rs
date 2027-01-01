@@ -15,6 +15,7 @@ pub mod modrinth;
 pub mod mundos;
 pub mod paquetes;
 pub mod perfiles;
+pub mod plan;
 pub mod puntos;
 pub mod rangos;
 pub mod rendimiento;

@@ -6,6 +6,7 @@ import { type Clave, fecha, limpiar, t } from './textos.ts';
 
 const trazo = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICONOS = {
+  atras: trazo('<path d="m14 6-6 6 6 6"/>'),
   inicio: trazo('<path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/>'),
   buscar: trazo('<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.3 15.3l5.2 5.2"/>'),
   mods: trazo('<path d="m12 3.5 8 4.3v8.4l-8 4.3-8-4.3V7.8zM4 7.8l8 4.3 8-4.3M12 12.1v8.4"/>'),

@@ -3,8 +3,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
-    io::Read,
+    io::{Cursor, Read, Seek},
     path::{Path, PathBuf},
+    sync::{LazyLock, Mutex},
+    time::SystemTime,
 };
 
 /// Lo que declara un mod dentro de su propio archivo.
@@ -18,8 +20,14 @@ pub struct Ficha {
     pub mc: String,
     pub pide: Vec<Pide>,
     /// Otros nombres con los que responde.
-    #[serde(skip)]
     pub da: Vec<String>,
+    /// Mods que vienen metidos adentro del archivo.
+    pub trae: Vec<Pide>,
+    /// Mods y versiones con los que el juego no abre.
+    pub choca: Vec<Pide>,
+    /// Versión del loader que necesita.
+    #[serde(skip)]
+    pub pide_loader: String,
     #[serde(skip)]
     pub icono: Option<String>,
 }
@@ -94,7 +102,7 @@ pub fn leer_carpeta(carpeta: &Path) -> Vec<Mod> {
                     c.iter()
                         .map(|p| {
                             let archivo = nombre(p);
-                            let mut ficha = leer_ficha(p).unwrap_or_default();
+                            let mut ficha = ficha_guardada(p);
                             if ficha.nombre.is_empty() {
                                 ficha.nombre = limpio(&archivo).trim_end_matches(".jar").to_owned();
                             }
@@ -140,6 +148,13 @@ pub fn alternar(perfil: &Path, archivo: &str, activo: bool) -> Res<String> {
     Ok(nuevo)
 }
 
+/// Un mod fijo no se actualiza ni lo cambia el plan de otro.
+pub fn fijar(perfil: &Path, archivo: &str, fijo: bool) -> Res<()> {
+    let mut i = leer_indice(perfil);
+    i.get_mut(limpio(archivo)).ok_or_else(|| Falla::nueva("no_esta_en_modrinth").con("mod", archivo))?.fijo = fijo;
+    guardar_indice(perfil, &i)
+}
+
 pub fn quitar(perfil: &Path, archivo: &str) -> Res<()> {
     trash::delete(ruta(perfil, archivo)?).map_err(|e| Falla::nueva("no_se_borro").por(e))?;
     let mut i = leer_indice(perfil);
@@ -149,11 +164,27 @@ pub fn quitar(perfil: &Path, archivo: &str) -> Res<()> {
 
 type Zip = zip::ZipArchive<std::io::BufReader<std::fs::File>>;
 
+type Leidas = std::collections::HashMap<PathBuf, (u64, Option<SystemTime>, Ficha)>;
+/// Abrir cientos de archivos por cada pantalla se nota. Un .jar no cambia sin cambiar de tamaño o de fecha.
+static LEIDAS: LazyLock<Mutex<Leidas>> = LazyLock::new(Mutex::default);
+
+fn ficha_guardada(p: &Path) -> Ficha {
+    let (tam, fecha) = p.metadata().map_or((0, None), |m| (m.len(), m.modified().ok()));
+    if let Some((t, f, x)) = LEIDAS.lock().unwrap().get(p) {
+        if *t == tam && *f == fecha {
+            return x.clone();
+        }
+    }
+    let x = leer_ficha(p).unwrap_or_default();
+    LEIDAS.lock().unwrap().insert(p.to_owned(), (tam, fecha, x.clone()));
+    x
+}
+
 fn abrir(p: &Path) -> Res<Zip> {
     Ok(zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(p)?))?)
 }
 
-fn sacar(z: &mut Zip, n: &str, tope: u64) -> Option<Vec<u8>> {
+fn sacar<L: Read + Seek>(z: &mut zip::ZipArchive<L>, n: &str, tope: u64) -> Option<Vec<u8>> {
     let f = z.by_name(n).ok()?;
     // Un comprimido malicioso puede declarar gigas en pocos bytes.
     if f.size() > tope {
@@ -165,16 +196,24 @@ fn sacar(z: &mut Zip, n: &str, tope: u64) -> Option<Vec<u8>> {
 }
 
 pub fn leer_ficha(p: &Path) -> Res<Ficha> {
-    let mut z = abrir(p)?;
-    const MB: u64 = 1 << 20;
+    Ok(leer(&mut abrir(p)?, 0))
+}
+
+const MB: u64 = 1 << 20;
+
+fn leer<L: Read + Seek>(z: &mut zip::ZipArchive<L>, nivel: u8) -> Ficha {
     let mut f = Ficha::default();
-    if let Some(v) = sacar(&mut z, "fabric.mod.json", MB).and_then(|b| json(&b)) {
+    let mut adentro: Vec<String> = vec![];
+    let rutas = |v: &Value, clave: &str| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|x| x.as_str().or(x[clave].as_str()).map(String::from)).collect() };
+    if let Some(v) = sacar(z, "fabric.mod.json", MB).and_then(|b| json(&b)) {
         fabric(&v, &mut f);
+        adentro.extend(rutas(&v["jars"], "file"));
         f.loaders.push(Loader::Fabric);
     }
-    if let Some(v) = sacar(&mut z, "quilt.mod.json", MB).and_then(|b| json(&b)) {
+    if let Some(v) = sacar(z, "quilt.mod.json", MB).and_then(|b| json(&b)) {
         if f.id.is_empty() {
             let q = &v["quilt_loader"];
+            adentro.extend(rutas(&q["jars"], "file"));
             f.id = texto(&q["id"]);
             f.version = texto(&q["version"]);
             f.nombre = texto(&q["metadata"]["name"]);
@@ -183,7 +222,7 @@ pub fn leer_ficha(p: &Path) -> Res<Ficha> {
         f.loaders.push(Loader::Quilt);
     }
     for (n, l) in [("META-INF/neoforge.mods.toml", Loader::Neoforge), ("META-INF/mods.toml", Loader::Forge)] {
-        let Some(t) = sacar(&mut z, n, MB).and_then(|b| String::from_utf8_lossy(&b).parse::<toml::Table>().ok()) else { continue };
+        let Some(t) = sacar(z, n, MB).and_then(|b| String::from_utf8_lossy(&b).parse::<toml::Table>().ok()) else { continue };
         if f.id.is_empty() {
             forge(&t, &mut f);
         }
@@ -191,7 +230,7 @@ pub fn leer_ficha(p: &Path) -> Res<Ficha> {
         f.loaders.push(l);
     }
     if f.id.is_empty() {
-        if let Some(v) = sacar(&mut z, "mcmod.info", MB).and_then(|b| json(&b)) {
+        if let Some(v) = sacar(z, "mcmod.info", MB).and_then(|b| json(&b)) {
             let m = v["modList"].get(0).or(v.get(0)).cloned().unwrap_or_default();
             f.id = texto(&m["modid"]);
             f.nombre = texto(&m["name"]);
@@ -202,11 +241,22 @@ pub fn leer_ficha(p: &Path) -> Res<Ficha> {
         }
     }
     if f.version.contains("${") {
-        f.version = sacar(&mut z, "META-INF/MANIFEST.MF", MB)
+        f.version = sacar(z, "META-INF/MANIFEST.MF", MB)
             .and_then(|b| String::from_utf8_lossy(&b).lines().find_map(|l| l.strip_prefix("Implementation-Version:").map(|v| v.trim().to_owned())))
             .unwrap_or_default();
     }
-    Ok(f)
+    if let Some(v) = sacar(z, "META-INF/jarjar/metadata.json", MB).and_then(|b| json(&b)) {
+        adentro.extend(rutas(&v["jars"], "path"));
+    }
+    if nivel < 2 {
+        for n in adentro {
+            let Some(mut y) = sacar(z, &n, 8 * MB).and_then(|b| zip::ZipArchive::new(Cursor::new(b)).ok()) else { continue };
+            let x = leer(&mut y, nivel + 1);
+            f.trae.extend([x.id].into_iter().chain(x.da).filter(|i| !i.is_empty()).map(|id| Pide { id, version: x.version.clone() }));
+            f.trae.extend(x.trae);
+        }
+    }
+    f
 }
 
 pub fn icono(p: &Path) -> Option<Vec<u8>> {
@@ -240,10 +290,13 @@ fn fabric(v: &Value, f: &mut Ficha) {
     for (id, r) in v["depends"].as_object().into_iter().flatten() {
         if id == "minecraft" {
             f.mc = texto(r);
+        } else if ["fabricloader", "fabric-loader"].contains(&id.as_str()) {
+            f.pide_loader = texto(r);
         } else if !BASICOS.contains(&id.as_str()) {
             f.pide.push(Pide { id: id.clone(), version: texto(r) });
         }
     }
+    f.choca = v["breaks"].as_object().into_iter().flatten().map(|(id, r)| Pide { id: id.clone(), version: texto(r) }).collect();
 }
 
 fn forge(t: &toml::Table, f: &mut Ficha) {
@@ -260,6 +313,11 @@ fn forge(t: &toml::Table, f: &mut Ficha) {
         let obligatorio = d.get("mandatory").and_then(|x| x.as_bool()).unwrap_or(true) && matches!(s(d.get("type")).to_lowercase().as_str(), "" | "required");
         if id == "minecraft" {
             f.mc = s(d.get("versionRange"));
+        } else if obligatorio && ["forge", "neoforge"].contains(&id.as_str()) {
+            f.pide_loader = s(d.get("versionRange"));
+        } else if s(d.get("type")).eq_ignore_ascii_case("incompatible") {
+            let r = s(d.get("versionRange"));
+            f.choca.push(Pide { id, version: if r.is_empty() { "*".into() } else { r } });
         } else if obligatorio && !BASICOS.contains(&id.as_str()) && s(d.get("side")).to_lowercase() != "server" {
             f.pide.push(Pide { id, version: s(d.get("versionRange")) });
         }

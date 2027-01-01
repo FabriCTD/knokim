@@ -21,3 +21,8 @@
 | 31/12/2026 | Antes de actualizar se copian la configuración, las cuentas y las fichas de perfiles (quedan las últimas 3) | Los mundos y mods no se copian: la actualización no los toca |
 | 31/12/2026 | No se actualiza con una partida abierta ni copiando mundos | Habría que cerrar Knokim en el medio |
 | 31/12/2026 | Publicar va en dos pasos, con un borrador en el medio | Da tiempo a subir el instalador a VirusTotal antes de que la web lo enlace |
+| 31/12/2026 | Antes de instalar un mod se bajan los archivos y se lee qué versión exacta pide cada uno | Modrinth dice qué hace falta, pero no qué versión: sin esto el juego falla al abrir |
+| 31/12/2026 | Se pregunta solo si hace falta otro mod, cambia uno que ya estaba o hay un choque | Instalar algo simple no tiene que molestar |
+| 31/12/2026 | Un mod en "No actualizar" no lo cambia nadie, ni el plan de otro | Lo pidió la persona |
+| 31/12/2026 | Apagar o quitar un mod avisa si otros lo necesitan | Es la causa más común de que el juego no abra |
+| 31/12/2026 | En la descripción de un mod solo se ven imágenes de Modrinth, y los enlaces se abren en el navegador | El texto lo escribe cualquiera; una imagen de otro sitio le avisa a ese sitio quién la mira |

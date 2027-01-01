@@ -59,8 +59,79 @@ export interface Mod {
   archivo: string;
   activo: boolean;
   tam: number;
-  ficha: { id: string; nombre: string; version: string; loaders: Loader[]; mc: string; pide: { id: string; version: string }[] };
+  ficha: { id: string; nombre: string; version: string; loaders: Loader[]; mc: string; pide: IdVersion[]; da: string[]; trae: IdVersion[]; choca: IdVersion[] };
   origen: { proyecto: string; version: string; numero: string; fijo: boolean } | null;
+}
+
+export interface IdVersion {
+  id: string;
+  version: string;
+}
+
+export interface PedidoMod {
+  proyecto: string;
+  version: string | null;
+}
+
+export interface Paso {
+  proyecto: string;
+  version: string;
+  nombre: string;
+  icono: string | null;
+  numero: string;
+  antes: string | null;
+  tam: number;
+  motivo: 'pedido' | 'hace_falta' | 'cambia';
+  por: string | null;
+  dormido: boolean;
+}
+
+export interface Choque {
+  que: 'falta' | 'pide_otra' | 'no_se_llevan' | 'loader';
+  a: string;
+  b: string;
+  pide: string;
+  tiene: string;
+  archivo: string | null;
+  nombre_archivo: string;
+  fijo: boolean;
+}
+
+export interface Plan {
+  pasos: Paso[];
+  opcionales: { proyecto: string; nombre: string; texto: string; icono: string | null }[];
+  choques: Choque[];
+}
+
+export interface VersionMod {
+  id: string;
+  version_number: string;
+  version_type: 'release' | 'beta' | 'alpha';
+  changelog: string | null;
+  date_published: string;
+  files: { primary: boolean; size: number }[];
+}
+
+export interface Completo {
+  proyecto: {
+    id: string;
+    slug: string;
+    title: string;
+    description: string;
+    body: string;
+    icon_url: string | null;
+    downloads: number;
+    updated: string;
+    license: { id: string; name: string } | null;
+    source_url: string | null;
+    issues_url: string | null;
+    wiki_url: string | null;
+    discord_url: string | null;
+    gallery: { url: string; title: string | null; featured: boolean }[];
+  };
+  autores: string[];
+  versiones: VersionMod[];
+  dependencias: { proyecto: string; nombre: string; texto: string; icono: string | null; tipo: string }[];
 }
 
 export interface Novedad {
@@ -166,7 +237,11 @@ interface Ordenes {
   alternar_mod: [{ perfil: string; archivo: string; activo: boolean }, string];
   quitar_mod: [{ perfil: string; archivo: string }, null];
   buscar_mods: [{ perfil: string; texto: string; desde: number }, { hits: Hallazgo[]; total_hits: number }];
-  instalar_mod: [{ perfil: string; proyecto: string; version: string | null }, string[]];
+  ver_mod: [{ perfil: string; proyecto: string }, Completo];
+  planear_mods: [{ perfil: string; pedidos: PedidoMod[]; apagar: string[] }, Plan];
+  aplicar_plan: [{ perfil: string; versiones: string[]; apagar: string[]; dormidos: string[] }, string[]];
+  fijar_mod: [{ perfil: string; archivo: string; fijo: boolean }, null];
+  abrir_enlace: [{ url: string }, null];
   novedades: [{ perfil: string }, Novedad[]];
   soltar: [{ perfil: string; archivos: string[] }, number];
   consultar_servidor: [{ direccion: string }, EstadoServidor];

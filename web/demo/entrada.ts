@@ -71,10 +71,29 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
     const hits = mods.filter((m) => `${m.title} ${m.description}`.toLowerCase().includes(busca));
     return { hits: d['desde'] ? [] : hits, total_hits: hits.length };
   },
-  instalar_mod: async (d) => {
-    await esperar(700);
+  planear_mods: async (d) => {
+    await esperar(300);
+    const pasos = (d['pedidos'] as { proyecto: string }[]).map(({ proyecto }) => {
+      const m = mods.find((x) => x.project_id === proyecto)!;
+      return { proyecto, version: proyecto, nombre: m.title, icono: m.icon_url, numero: '1.0', antes: null, tam: 1.2e6, motivo: 'pedido', por: null, dormido: false };
+    });
+    return { pasos, opcionales: [], choques: [] };
+  },
+  ver_mod: async (d) => {
+    await esperar(250);
     const m = mods.find((x) => x.project_id === d['proyecto'])!;
-    instalados.unshift({ ...instalados[0]!, archivo: `${m.slug}.jar`, ficha: { ...instalados[0]!.ficha, id: m.slug, nombre: m.title, pide: [] }, origen: { proyecto: m.project_id, version: '', numero: '', fijo: false } });
+    return {
+      proyecto: { id: m.project_id, slug: m.slug, title: m.title, description: m.description, body: m.description, icon_url: m.icon_url, downloads: m.downloads, updated: '', license: null, source_url: null, issues_url: null, wiki_url: null, discord_url: null, gallery: [] },
+      autores: [m.author],
+      versiones: [{ id: m.project_id, version_number: '1.0', version_type: 'release', changelog: null, date_published: '2026-12-01T00:00:00Z', files: [{ primary: true, size: 1.2e6 }] }],
+      dependencias: [],
+    };
+  },
+  abrir_enlace: (d) => void open(String(d['url']), '_blank', 'noopener'),
+  aplicar_plan: async (d) => {
+    await esperar(700);
+    const m = mods.find((x) => x.project_id === (d['versiones'] as string[])[0])!;
+    instalados.unshift({ ...instalados[0]!, archivo: `${m.slug}.jar`, ficha: { ...instalados[0]!.ficha, id: m.slug, nombre: m.title, pide: [] }, origen: { proyecto: m.project_id, version: m.project_id, numero: '', fijo: false } });
     return [m.title];
   },
   novedades: () => [],

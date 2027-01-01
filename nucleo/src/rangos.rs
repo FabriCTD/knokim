@@ -15,8 +15,50 @@ pub fn comparar(a: &str, b: &str) -> Ordering {
         (true, true) => Ordering::Equal,
         (true, false) => Ordering::Greater,
         (false, true) => Ordering::Less,
-        _ => pa.cmp(pb),
+        _ => previas(pa, pb),
     }
+}
+
+/// `beta.10` va después de `beta.9`.
+fn previas(a: &str, b: &str) -> Ordering {
+    let (mut a, mut b) = (a.split('.'), b.split('.'));
+    loop {
+        let o = match (a.next(), b.next()) {
+            (None, None) => return Ordering::Equal,
+            (None, _) => Ordering::Less,
+            (_, None) => Ordering::Greater,
+            (Some(x), Some(y)) => match (x.parse::<u64>(), y.parse::<u64>()) {
+                (Ok(x), Ok(y)) => x.cmp(&y),
+                _ => x.cmp(y),
+            },
+        };
+        if o.is_ne() {
+            return o;
+        }
+    }
+}
+
+/// En Forge lo que va después del guion suele ser parte de la versión: `1.21.1-21.0.9` es mayor que `1.21.1`.
+fn comparar_maven(a: &str, b: &str) -> Ordering {
+    let partes = |v: &str| -> Vec<(i8, u64, String)> {
+        v.trim().split('+').next().unwrap_or_default().split(['.', '-']).filter(|x| !x.is_empty()).map(|x| match x.parse() {
+            Ok(n) => (1, n, String::new()),
+            Err(_) => {
+                let x = x.to_lowercase();
+                let previa = ["alpha", "beta", "rc", "pre", "snapshot", "milestone"].iter().any(|p| x.starts_with(p));
+                (if previa { -1 } else { 0 }, 0, x)
+            }
+        }).collect()
+    };
+    let (a, b) = (partes(a), partes(b));
+    for i in 0..a.len().max(b.len()) {
+        let nada = |otra: Option<&(i8, u64, String)>| if otra.is_some_and(|o| o.0 == 1) { (1, 0, String::new()) } else { (0, 0, String::new()) };
+        let o = a.get(i).cloned().unwrap_or_else(|| nada(b.get(i))).cmp(&b.get(i).cloned().unwrap_or_else(|| nada(a.get(i))));
+        if o.is_ne() {
+            return o;
+        }
+    }
+    Ordering::Equal
 }
 
 fn partir(v: &str) -> (Vec<u64>, &str) {
@@ -56,11 +98,11 @@ fn maven(r: &str, v: &str) -> Option<bool> {
         let (abre, cierra) = (resto[i..].starts_with('['), resto[f..].starts_with(']'));
         let dentro = &resto[i + 1..f];
         let ok = match dentro.split_once(',') {
-            None => comparar(v, dentro).is_eq(),
+            None => comparar_maven(v, dentro).is_eq(),
             Some((min, max)) => {
                 let (min, max) = (min.trim(), max.trim());
-                let desde = min.is_empty() || comparar(v, min).is_gt() || (abre && comparar(v, min).is_eq());
-                let hasta = max.is_empty() || comparar(v, max).is_lt() || (cierra && comparar(v, max).is_eq());
+                let desde = min.is_empty() || comparar_maven(v, min).is_gt() || (abre && comparar_maven(v, min).is_eq());
+                let hasta = max.is_empty() || comparar_maven(v, max).is_lt() || (cierra && comparar_maven(v, max).is_eq());
                 desde && hasta
             }
         };
@@ -128,6 +170,11 @@ mod pruebas {
         ] {
             assert_eq!(cumple(r, v), e, "{r} con {v}");
         }
+        assert_eq!(cumple("[1.21.1,)", "1.21.1-21.0.68"), Some(true));
+        assert_eq!(cumple("[21.1.10,)", "21.1.9"), Some(false));
+        assert_eq!(cumple("[2.0,)", "2.0-beta"), Some(false));
+        assert_eq!(cumple("[1.0,2.0)", "1.0.0"), Some(true));
+        assert!(comparar("1.0-beta.10", "1.0-beta.9").is_gt());
         assert!(comparar("0.8.12-alpha.2+mc1.21.1", "0.8.12").is_lt());
     }
 }

@@ -6,7 +6,8 @@ use knokim_nucleo::{
     importar::{self, Eleccion, Propuesta},
     loaders::{self, Loader},
     mods::{self, Mod},
-    modrinth::{self, Hallazgos, Novedad},
+    modrinth::{self, Completo, Hallazgos, Novedad},
+    plan::{self, Pedido, Plan},
     mundos::{self, Mundo},
     perfiles::{self, Perfil},
     rendimiento,
@@ -155,9 +156,33 @@ pub async fn buscar_mods(k: K<'_>, perfil: String, texto: String, desde: u32) ->
 }
 
 #[tauri::command]
-pub async fn instalar_mod(k: K<'_>, perfil: String, proyecto: String, version: Option<String>) -> Res<Vec<String>> {
+pub async fn ver_mod(k: K<'_>, perfil: String, proyecto: String) -> Res<Completo> {
+    modrinth::completo(&k.descargador, &k.rutas, &perfil, &proyecto).await
+}
+
+#[tauri::command]
+pub async fn planear_mods(k: K<'_>, perfil: String, pedidos: Vec<Pedido>, apagar: Vec<String>) -> Res<Plan> {
+    plan::planear(&k.descargador, &k.rutas, &perfil, &pedidos, &apagar, &Avance::default()).await
+}
+
+#[tauri::command]
+pub async fn aplicar_plan(k: K<'_>, perfil: String, versiones: Vec<String>, apagar: Vec<String>, dormidos: Vec<String>) -> Res<Vec<String>> {
     k.libre(&perfil)?;
-    modrinth::instalar(&k.descargador, &k.rutas, &perfil, &proyecto, version.as_deref(), &Avance::default()).await
+    plan::aplicar(&k.descargador, &k.rutas, &perfil, &versiones, &apagar, &dormidos, &Avance::default()).await
+}
+
+#[tauri::command]
+pub fn fijar_mod(k: K<'_>, perfil: String, archivo: String, fijo: bool) -> Res<()> {
+    mods::fijar(&perfiles::carpeta(&k.rutas, &perfil)?, &archivo, fijo)
+}
+
+/// Los enlaces salen de textos que escribe cualquiera: solo páginas web, nunca archivos ni programas.
+#[tauri::command]
+pub fn abrir_enlace(app: AppHandle, url: String) -> Res<()> {
+    if !url.starts_with("https://") || url.contains(|c: char| c.is_whitespace() || c.is_control() || c == '"') {
+        return Err(Falla::nueva("enlace_invalido"));
+    }
+    app.opener().open_url(url, None::<&str>).map_err(|e| Falla::nueva("enlace_invalido").por(e))
 }
 
 #[tauri::command]
