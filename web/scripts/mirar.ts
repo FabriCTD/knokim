@@ -2,7 +2,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
-const s = 'http://127.0.0.1:4321/knokim';
+const s = 'http://localhost:4321/knokim';
 const nav = await chromium.launch({ channel: 'msedge' });
 mkdirSync('.capturas', { recursive: true });
 const medidas = (process.argv[2] ?? '1440x900,1024x768,768x1024,390x844').split(',');

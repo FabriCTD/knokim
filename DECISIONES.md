@@ -42,3 +42,8 @@
 | 01/01/2027 | La memoria automática mira los mods activos, cuánto pesan, las texturas puestas, la distancia y la memoria libre. Si una partida quedó justa, la próxima suma 1 GB | Lo pidió Fabri. Los pesos de cada cosa son una estimación, comprobada contra sus tres perfiles reales. Reemplaza a la que solo contaba mods |
 | 01/01/2027 | Cada persona elige el diseño y el color del ícono. El de la tecla con la K queda por defecto | Lo pidió Fabri, como en Discord |
 | 01/01/2027 | El ícono también se cambia en los accesos directos, pero solo en los que abren este mismo programa | Si no, el Escritorio seguiría con el viejo |
+| 01/01/2027 | Se saca el diseño de ícono "De cerca". Quedan siete | A Fabri no le gustó |
+| 01/01/2027 | En la web solo se puede tocar la portada del launcher. Las demás secciones avisan que están en el programa | Lo pidió Fabri |
+| 01/01/2027 | La figura 3D de las skins es propia, en WebGL 2 y sin librerías | three.js pesa más que toda la interfaz junta |
+| 01/01/2027 | Steve, Alex y los demás se leen del Minecraft que ya bajó cada persona | Son de Mojang y Knokim no los puede repartir |
+| 01/01/2027 | Las skins borradas van a la papelera de Windows | Puede ser la única copia |

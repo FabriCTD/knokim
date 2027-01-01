@@ -1,8 +1,8 @@
 /** Los dibujos del ícono de Knokim. El mismo dibujo va en la ventana, la barra de tareas y el acceso directo. */
 import { encima, legible } from './config.ts';
 
-export type Diseno = 'tecla' | 'oscura' | 'plana' | 'redonda' | 'contorno' | 'sola' | 'pixel' | 'cortada';
-export const DISENOS: Diseno[] = ['tecla', 'oscura', 'plana', 'redonda', 'contorno', 'sola', 'pixel', 'cortada'];
+export type Diseno = 'tecla' | 'oscura' | 'plana' | 'redonda' | 'contorno' | 'sola' | 'pixel';
+export const DISENOS: Diseno[] = ['tecla', 'oscura', 'plana', 'redonda', 'contorno', 'sola', 'pixel'];
 
 // La K va corrida 1 a la derecha del centro: el palo pesa más y centrada por los bordes se ve torcida.
 const K = 'M8.2 5v18h5v-7l6 7h6.5l-8-9.2L25.2 5h-6.3l-5.7 6.8V5z';
@@ -22,7 +22,6 @@ const DIBUJOS: Record<Diseno, (color: string, letra: string) => string> = {
   contorno: (c) => `<g class="pata"><rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="${NEGRO}" stroke="${legible(c)}" stroke-width="3"/>${k(legible(c), 0.88)}</g>`,
   sola: (c) => `<g class="pata">${k(legible(c), 1.72)}</g>`,
   pixel: (c, l) => `<g class="pata" shape-rendering="crispEdges">${celdas(['.xxxxxx.', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', '.xxxxxx.'], c)}${celdas(['', '..x..x', '..x.x.', '..xx..', '..xx..', '..x.x.', '..x..x'], l)}</g>`,
-  cortada: (c, l) => `<g class="pata"><clipPath id="corte"><rect width="32" height="32" rx="7.5"/></clipPath><g clip-path="url(#corte)"><rect width="32" height="32" fill="${c}"/>${`<path fill="${l}" transform="translate(-9.5 -8.2) scale(1.75)" d="${K}"/>`}</g></g>`,
 };
 
 export const dibujarIcono = (d: Diseno, color: string, clase = ''): string =>

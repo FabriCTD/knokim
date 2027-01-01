@@ -252,8 +252,21 @@ impl Cuentas {
         self.refrescar(&s.uuid, &r.error_for_status()?.json().await?)
     }
 
+    /// La skin se pudo cambiar en minecraft.net o desde otro launcher.
+    pub async fn actualizar(&self) -> Res<()> {
+        let s = self.sesion().await?;
+        if s.demo {
+            return Ok(());
+        }
+        let r = self.cliente.get(format!("{}/minecraft/profile", self.s.minecraft)).bearer_auth(&s.token).send().await?;
+        self.refrescar(&s.uuid, &r.error_for_status()?.json().await?)
+    }
+
     pub async fn poner_capa(&self, id: Option<&str>) -> Res<()> {
         let s = self.sesion().await?;
+        if s.demo {
+            return Err(Falla::nueva("hace_falta_cuenta_skin"));
+        }
         let u = format!("{}/minecraft/profile/capes/active", self.s.minecraft);
         let q = match id {
             Some(id) => self.cliente.put(u).json(&json!({ "capeId": id })),
@@ -416,6 +429,27 @@ mod pruebas {
         assert!(!serde_json::to_string(&c.ver().unwrap()).unwrap().contains("SECRETO"));
         c.quitar("u1").unwrap();
         assert!(sin_jugar(&c).await);
+    }
+
+    #[tokio::test]
+    async fn cambia_la_skin_y_la_capa() {
+        let t = tempfile::tempdir().unwrap();
+        let perfil = |skin: &str, capa: &str| (200, format!(r#"{{"id":"u1","name":"Fulano","skins":[{{"url":"{skin}","state":"ACTIVE","variant":"SLIM"}}],"capes":[{{"id":"c1","state":"{capa}"}}]}}"#));
+        let (u, visto) = falso(vec![perfil("vieja", "INACTIVE"), perfil("nueva", "INACTIVE"), perfil("nueva", "ACTIVE"), perfil("nueva", "INACTIVE")]).await;
+        let c = cuentas(t.path(), &u);
+        c.guardar(&Guardadas { activa: "u1".into(), lista: vec![Cuenta { uuid: "u1".into(), token: "MC".into(), vence: ahora() + 90_000, ..Default::default() }] }).unwrap();
+        c.actualizar().await.unwrap();
+        assert_eq!(c.ver().unwrap()[0].skins[0]["url"], "vieja");
+        c.poner_skin(b"imagen".to_vec(), true).await.unwrap();
+        assert_eq!(c.ver().unwrap()[0].skins[0]["url"], "nueva");
+        c.poner_capa(Some("c1")).await.unwrap();
+        assert_eq!(c.ver().unwrap()[0].capas[0]["state"], "ACTIVE");
+        c.poner_capa(None).await.unwrap();
+        let v = visto.lock().unwrap().clone();
+        assert!(v.iter().all(|p| p.contains("Bearer MC")));
+        assert!(v[1].starts_with("POST /minecraft/profile/skins ") && v[1].contains("slim") && v[1].contains("imagen"));
+        assert!(v[2].starts_with("PUT /minecraft/profile/capes/active ") && v[2].contains(r#""capeId":"c1""#));
+        assert!(v[3].starts_with("DELETE /minecraft/profile/capes/active "));
     }
 
     #[tokio::test]

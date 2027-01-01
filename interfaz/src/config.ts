@@ -1,4 +1,4 @@
-import type { Diseno } from './icono.ts';
+import { DISENOS, type Diseno } from './icono.ts';
 import type { Tecla } from './sonido.ts';
 import type { Idioma } from './textos.ts';
 
@@ -81,6 +81,8 @@ export function completar(guardada: Partial<Config> | null): Config {
   const c = { ...structuredClone(INICIAL), ...guardada };
   // Un bloque nuevo no puede faltar porque la configuración sea anterior.
   c.orden = [...new Set([...c.orden, ...INICIAL.orden])].filter((b) => INICIAL.orden.includes(b));
+  // Un diseño que ya no está vuelve al de siempre.
+  if (!DISENOS.includes(c.icono)) c.icono = INICIAL.icono;
   return c;
 }
 

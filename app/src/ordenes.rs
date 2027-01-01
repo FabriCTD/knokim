@@ -18,6 +18,7 @@ use knokim_nucleo::{
     puntos::{self, Punto},
     rendimiento,
     servidores::{self, Estado, Servidor},
+    skins::{self, Skin},
     versiones,
 };
 use serde::Serialize;
@@ -477,6 +478,63 @@ pub fn elegir_cuenta(k: K<'_>, uuid: String) -> Res<Vec<Vista>> {
 #[tauri::command]
 pub fn quitar_cuenta(k: K<'_>, uuid: String) -> Res<Vec<Vista>> {
     k.cuentas.quitar(&uuid)?;
+    k.cuentas.ver()
+}
+
+#[derive(Serialize)]
+pub struct Skins {
+    mias: Vec<Skin>,
+    clasicas: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn ver_skins(k: K<'_>) -> Res<Skins> {
+    let r = k.rutas.clone();
+    aparte(move || Ok(Skins { mias: skins::listar(&r), clasicas: skins::clasicas(&r) })).await
+}
+
+#[tauri::command]
+pub async fn sumar_skins(k: K<'_>, archivos: Vec<PathBuf>) -> Res<Vec<Skin>> {
+    let r = k.rutas.clone();
+    aparte(move || archivos.iter().map(|a| skins::sumar_archivo(&r, a)).collect()).await
+}
+
+#[tauri::command]
+pub async fn skin_de_jugador(k: K<'_>, nombre: String) -> Res<Skin> {
+    skins::de_jugador(&k.descargador, &k.rutas, &nombre).await
+}
+
+#[tauri::command]
+pub fn cambiar_skin(k: K<'_>, archivo: String, nombre: String, fina: bool) -> Res<()> {
+    skins::cambiar(&k.rutas, &archivo, &nombre, fina)
+}
+
+#[tauri::command]
+pub async fn quitar_skin(k: K<'_>, archivo: String) -> Res<()> {
+    let r = k.rutas.clone();
+    aparte(move || skins::quitar(&r, &archivo)).await
+}
+
+#[tauri::command]
+pub async fn textura(k: K<'_>, url: String) -> Res<String> {
+    skins::textura(&k.descargador, &k.rutas, &url).await
+}
+
+#[tauri::command]
+pub async fn mirar_cuenta(k: K<'_>) -> Res<Vec<Vista>> {
+    k.cuentas.actualizar().await?;
+    k.cuentas.ver()
+}
+
+#[tauri::command]
+pub async fn poner_skin(k: K<'_>, archivo: String, fina: bool) -> Res<Vec<Vista>> {
+    k.cuentas.poner_skin(skins::leer(&k.rutas, &archivo)?, fina).await?;
+    k.cuentas.ver()
+}
+
+#[tauri::command]
+pub async fn poner_capa(k: K<'_>, id: Option<String>) -> Res<Vec<Vista>> {
+    k.cuentas.poner_capa(id.as_deref()).await?;
     k.cuentas.ver()
 }
 

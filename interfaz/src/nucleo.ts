@@ -217,6 +217,13 @@ export interface Propuesta {
   piezas: Pieza[];
 }
 
+export interface Skin {
+  archivo: string;
+  nombre: string;
+  fina: boolean;
+  agregada: number;
+}
+
 export interface CuentaVista {
   uuid: string;
   nombre: string;
@@ -338,6 +345,15 @@ interface Ordenes {
   agregar_servidor: [{ perfil: string; nombre: string; direccion: string }, null];
   quitar_servidor: [{ perfil: string; direccion: string }, null];
   sumar_fondos: [{ archivos: string[] }, string[]];
+  ver_skins: [Record<string, never>, { mias: Skin[]; clasicas: string[] }];
+  sumar_skins: [{ archivos: string[] }, Skin[]];
+  skin_de_jugador: [{ nombre: string }, Skin];
+  cambiar_skin: [{ archivo: string; nombre: string; fina: boolean }, null];
+  quitar_skin: [{ archivo: string }, null];
+  textura: [{ url: string }, string];
+  mirar_cuenta: [Record<string, never>, CuentaVista[]];
+  poner_skin: [{ archivo: string; fina: boolean }, CuentaVista[]];
+  poner_capa: [{ id: string | null }, CuentaVista[]];
   abrir_carpeta: [{ perfil: string }, null];
   jugar: [{ perfil: string; tipo: string; valor: string }, null];
   cancelar: [Record<string, never>, null];

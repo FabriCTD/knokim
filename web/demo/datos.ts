@@ -1,3 +1,4 @@
+import { paisaje } from '@knokim/paisaje.ts';
 import mods from './mods.json';
 
 const DIA = 86400;
@@ -9,12 +10,14 @@ export function datos(idioma: 'es' | 'en') {
   const mundo = (nombre: string, dia: number, hace: number, version = '1.21.1') => ({ carpeta: nombre, nombre, version, modo: 0, extremo: false, dia, jugado: ahora - hace * DIA, con_foto: true });
   const perfil = (id: string, nombre: string, mc: string, loader: string, hace: number, horas: number) => ({
     id, nombre, mc, loader, loader_version: '', memoria_mb: null as number | null, java_extra: [] as string[], creado: ahora - 90 * DIA, jugado: ahora - hace * DIA, segundos: horas * 3600,
-    mundos: [] as ReturnType<typeof mundo>[], servidores: [] as { nombre: string; direccion: string; icono: string }[], fotos: ['paisaje'], mods: 0,
+    mundos: [] as ReturnType<typeof mundo>[], servidores: [] as { nombre: string; direccion: string; icono: string }[], fotos: ['paisaje', 'norte', 'costa', 'cueva'], mods: 0,
   });
+  const servidor = (nombre: string, direccion: string) => ({ nombre, direccion, icono: paisaje(direccion, 160).split(',')[1]! });
   const perfiles = [
-    { ...perfil('valle-1', n('Valle con amigos', 'Valley with friends'), '1.21.1', 'fabric', 0.1, 41), mods: 12, mundos: [mundo(n('La casa del lago', 'The lake house'), 128, 0.1), mundo(n('Isla sin árboles', 'Treeless island'), 31, 2), mundo(n('Granja de hierro', 'Iron farm'), 12, 6)], servidores: [{ nombre: n('Server del barrio', 'Neighbourhood server'), direccion: 'mc.example.com', icono: '' }] },
-    { ...perfil('nieve-2', n('Survival de siempre', 'The usual survival'), '26.4.1', 'vanilla', 3, 86), mundos: [mundo(n('Montaña nevada', 'Snowy peak'), 402, 3, '26.4.1')] },
-    { ...perfil('taller-1', n('Máquinas', 'Machines'), '1.20.1', 'forge', 9, 23), mundos: [mundo(n('Taller', 'Workshop'), 77, 9, '1.20.1')] },
+    { ...perfil('valle-1', n('Valle con amigos', 'Valley with friends'), '1.21.1', 'fabric', 0.1, 41), mods: 12, mundos: [mundo(n('La casa del lago', 'The lake house'), 128, 0.1), mundo(n('Isla sin árboles', 'Treeless island'), 31, 2), mundo(n('Granja de hierro', 'Iron farm'), 12, 6)], servidores: [servidor(n('Server del barrio', 'Neighbourhood server'), 'mc.example.com'), servidor(n('Skyblock de los pibes', 'Skyblock with the guys'), 'sky.example.com')] },
+    { ...perfil('nieve-2', n('Survival de siempre', 'The usual survival'), '26.4.1', 'vanilla', 3, 86), mundos: [mundo(n('Montaña nevada', 'Snowy peak'), 402, 3, '26.4.1'), mundo(n('Pueblo viejo', 'Old village'), 211, 24, '26.4.1'), mundo(n('Pruebas', 'Testing'), 2, 51, '26.4.1')], servidores: [servidor(n('Survival sin reglas', 'No rules survival'), 'play.example.com')] },
+    { ...perfil('taller-1', n('Máquinas', 'Machines'), '1.20.1', 'forge', 9, 23), mods: 12, mundos: [mundo(n('Taller', 'Workshop'), 77, 9, '1.20.1'), mundo(n('Fábrica de vidrio', 'Glass factory'), 40, 19, '1.20.1')] },
+    { ...perfil('caza-3', n('Terror de noche', 'Night horror'), '1.21.1', 'neoforge', 14, 8), mods: 12, mundos: [mundo(n('La mina', 'The mine'), 9, 14)] },
   ];
   const instalados = mods.slice(0, 12).map((m) => ({
     archivo: `${m.slug}.jar`, activo: true, tam: 9e5,

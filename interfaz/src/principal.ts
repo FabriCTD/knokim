@@ -12,6 +12,7 @@ import { type Cual, PantallaContenido } from './pantalla-contenido.ts';
 import { PantallaMods } from './pantalla-mods.ts';
 import { PantallaPaquetes } from './pantalla-paquetes.ts';
 import { PantallaCrear, PantallaPerfil } from './pantalla-perfil.ts';
+import { PantallaSkins } from './pantalla-skins.ts';
 import { PantallaTraer } from './pantalla-traer.ts';
 import { prepararSelector } from './selector-color.ts';
 import { type EstadoVersion, SECCIONES, htmlConfig } from './config-vista.ts';
@@ -22,7 +23,7 @@ import { type Estado, HTML, ICONOS, type Ingreso, PASOS, selectorAbierto, dibujo
 
 declare global {
   interface Window {
-    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number; cuentas: CuentaVista[]; demo: boolean };
+    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number; cuentas: CuentaVista[]; demo: boolean; soloPortada?: boolean };
   }
 }
 
@@ -31,7 +32,7 @@ interface Destino {
   valor: string;
   nombre: string;
 }
-type Pagina = 'inicio' | 'mods' | 'crear' | 'perfil' | 'traer';
+type Pagina = 'inicio' | 'mods' | 'skins' | 'crear' | 'perfil' | 'traer';
 
 const SUAVE = 'cubic-bezier(.16,1,.3,1)';
 const llegada = window.__KNOKIM__;
@@ -393,6 +394,8 @@ const pantallaTraer = new PantallaTraer(
   () => ir('crear'),
 );
 
+const pantallaSkins = new PantallaSkins(pagina, () => ingreso.cuentas.find((c) => c.activa), (cuentas) => (ingreso = { ...ingreso, cuentas }), quieto);
+
 function verClase(c: typeof clase): void {
   const p = actual();
   clase = c;
@@ -414,6 +417,7 @@ function ir(a: Pagina | 'buscar-mods'): void {
   cerrarPregunta();
   const p = actual();
   const va: Pagina = a === 'buscar-mods' ? 'mods' : a;
+  if (llegada.soloPortada && va !== 'inicio') return avisar(t('solo_portada'));
   if (!p && (va === 'mods' || va === 'perfil')) return ir('crear');
   donde = va;
   clase = 'mod';
@@ -427,6 +431,7 @@ function ir(a: Pagina | 'buscar-mods'): void {
   }
   if (va === 'inicio') pagina.replaceChildren();
   else if (va === 'mods') void pantallaMods.abrir(p!, a === 'buscar-mods' ? 'modrinth' : 'instalados');
+  else if (va === 'skins') void pantallaSkins.abrir();
   else if (va === 'crear') void pantallaCrear.abrir();
   else if (va === 'traer') void pantallaTraer.abrir(!perfiles.length);
   else pantallaPerfil.abrir(p!);
@@ -808,6 +813,7 @@ configurador.addEventListener('input', (e) => {
 
 function abrirConfig(m: 'inicio' | 'ajustes', p = 0): void {
   if (fase !== 'quieto') return;
+  if (llegada.soloPortada) return avisar(t('solo_portada'));
   if (m === 'inicio') void pantallaTraer.buscar().catch(() => undefined);
   ir('inicio');
   modo = m;
@@ -935,6 +941,13 @@ function reunir(): Resultado[] {
         },
       })),
     ),
+    ...(llegada.soloPortada ? [] : accesos()),
+  ];
+}
+
+function accesos(): Resultado[] {
+  return [
+    { nombre: t('skins'), detalle: t('tu_cuenta'), dibujo: ICONOS.skins, hacer: () => ir('skins') },
     { nombre: t('traer_titulo'), detalle: t('configuracion'), dibujo: ICONOS.mas, hacer: () => ir('traer') },
     ...SECCIONES.map((p, i) => ({ nombre: t('configurar_x', { x: t(p.nombre).toLowerCase() }), detalle: t('configuracion'), dibujo: ICONOS.configurar, hacer: () => abrirConfig('ajustes', i) })),
   ];
@@ -987,11 +1000,10 @@ function llevarHalo(fila: HTMLElement): void {
 function navegar(a: string): void {
   if (a === 'configurar') abrirConfig('ajustes', SECCIONES.findIndex((s) => s.id === 'juego'));
   else if (a === 'cuenta') abrirConfig('ajustes', 0);
-  else if (a === 'inicio' || a === 'mods' || a === 'crear' || a === 'perfil' || a === 'buscar-mods' || a === 'traer') {
+  else if (a === 'inicio' || a === 'mods' || a === 'skins' || a === 'crear' || a === 'perfil' || a === 'buscar-mods' || a === 'traer') {
     if (modo !== 'uso') cerrarConfig();
     ir(a);
   }
-  else avisar(t('todavia_no', { x: t('skins') }));
 }
 
 document.addEventListener('click', (e) => {
@@ -1248,6 +1260,11 @@ const telon = uno('.soltar');
 void getCurrentWebview().onDragDropEvent(async ({ payload }) => {
   if (payload.type === 'over') return;
   const p = actual();
+  if (donde === 'skins') {
+    telon.hidden = payload.type !== 'enter';
+    if (payload.type === 'drop') await pantallaSkins.sumar(payload.paths);
+    return;
+  }
   telon.hidden = payload.type !== 'enter' || !p || modo !== 'uso' || fase !== 'quieto';
   if (payload.type !== 'drop' || !p || modo !== 'uso' || fase !== 'quieto') return;
   try {

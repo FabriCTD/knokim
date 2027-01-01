@@ -41,7 +41,7 @@ small { font-size: 13px; color: var(--bajo); }
 /* Menú: ocupa poco y se despliega encima de la foto. */
 aside { position: absolute; z-index: 5; inset: 0 auto 0 0; width: 236px; display: flex; flex-direction: column; padding: 14px 8px 10px; background: var(--panel); clip-path: inset(0 172px 0 0); transition: clip-path .38s .05s var(--sale); }
 :is([data-menu='expande'] aside:is(:hover, :has(:focus-visible)), [data-asoma] aside, [data-menu='abierto'] aside) { clip-path: inset(0); }
-aside span:not(.ico), aside h2 { opacity: 0; transform: translateX(-10px); transition: opacity .18s, transform .38s var(--sale); }
+aside span:not(.ico, .logo), aside h2 { opacity: 0; transform: translateX(-10px); transition: opacity .18s, transform .38s var(--sale); }
 :is([data-menu='expande'] aside:is(:hover, :has(:focus-visible)), [data-asoma] aside, [data-menu='abierto'] aside) :is(span, h2) { opacity: 1; transform: none; transition-delay: .06s; }
 .logo { width: 26px; height: 26px; flex: none; }
 .logo svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -582,3 +582,40 @@ dialog form > .nota { margin-top: 4px; font-size: 14px; }
 
 /* Recibe el foco para que el lector de pantalla empiece por ahí. No es un control. */
 dialog h2[tabindex="-1"]:focus-visible { outline: none; }
+
+/* Skins */
+.skins { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.7fr); gap: 40px; }
+.probador { min-height: 0; display: flex; flex-direction: column; padding-bottom: 28px; }
+.figura { position: relative; flex: 1; min-height: 0; }
+.figura canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; border-radius: 4px; }
+.figura canvas:active { cursor: grabbing; }
+.probador-pie { flex: none; display: grid; gap: 10px; }
+.probador-nombre { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.probador-nombre :is(b, input) { flex: 1; min-width: 0; font: 700 26px/1.1 var(--titulos); font-stretch: 75%; overflow-wrap: anywhere; }
+.probador-nombre input { height: 44px; padding: 0 10px; margin-left: -10px; border: 0; border-radius: 4px; background: none; color: inherit; user-select: text; transition: background-color .15s; }
+.probador-nombre input:is(:hover, :focus) { background: var(--alto); }
+.probador .clases { margin: 0; align-self: stretch; }
+.probador .clases button { flex: 1; text-align: center; }
+.probador .clases [aria-pressed='true'] { background: var(--mas-alto); color: var(--texto); }
+.probador .tecla { width: 100%; font-size: 24px; }
+.probador .tecla:disabled { background: var(--alto); color: var(--bajo); box-shadow: none; padding-bottom: 0; }
+.ropero { min-height: 0; display: flex; flex-direction: column; }
+.traer-skin { flex: none; display: flex; gap: 10px; }
+.traer-skin .campo { padding-right: 2px; }
+.traer-skin .campo .plano { min-height: 42px; }
+.percha { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -10px; padding: 22px 10px 28px; scrollbar-width: thin; scrollbar-color: var(--mas-alto) transparent; }
+.percha section + section { margin-top: 26px; }
+.percha h2 { margin-bottom: 10px; }
+.perchero { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.skin { display: grid; justify-items: center; align-content: end; gap: 10px; min-width: 0; padding: 14px 8px 10px; border-radius: 4px; transition: background-color .15s, box-shadow .15s; }
+.skin canvas { width: 56px; height: 112px; image-rendering: pixelated; transition: transform .3s var(--rebote); }
+.skin:hover { background: var(--alto); }
+.skin:hover canvas { transform: translateY(-4px); }
+.skin[aria-pressed='true'] { background: var(--alto); box-shadow: inset 0 0 0 2px var(--claro); }
+.skin span { max-width: 100%; font-size: 14px; color: var(--bajo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skin[aria-pressed='true'] span { color: var(--texto); }
+.capa :is(canvas, i) { width: 50px; height: 80px; border-radius: 2px; }
+.capa i { box-shadow: inset 0 0 0 2px var(--mas-alto); }
+[data-mov='quieto'] .skin:hover canvas { transform: none; }
+.percha .vacio { padding: 4px 0; }
+.globo .fotos { max-height: min(276px, 34vh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--mas-alto) transparent; }

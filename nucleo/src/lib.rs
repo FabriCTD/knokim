@@ -24,6 +24,7 @@ pub mod rendimiento;
 pub mod respaldo;
 pub mod rutas;
 pub mod servidores;
+pub mod skins;
 pub mod versiones;
 
 pub use falla::{Falla, Res};

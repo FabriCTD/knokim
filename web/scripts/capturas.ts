@@ -12,7 +12,7 @@ for (const i of ['es', 'en']) {
   p.setDefaultTimeout(6000);
   p.on('pageerror', (e) => console.log(i, String(e)));
   const abrir = async (): Promise<void> => {
-    await p.goto(`http://127.0.0.1:4390/demo/index.html?i=${i}`);
+    await p.goto(`http://127.0.0.1:4390/demo/index.html?i=${i}&completo`);
     await p.waitForSelector('.launcher');
     await p.waitForTimeout(1500);
   };
@@ -28,7 +28,7 @@ for (const i of ['es', 'en']) {
   await p.screenshot({ path: `${DE}/mods-${i}.png` });
   await abrir();
   await p.click('[data-nav=configurar]', { position: { x: 20, y: 20 } });
-  await p.click('.config nav button:nth-of-type(10)');
+  await p.locator('.config nav button', { hasText: i === 'es' ? 'Traer' : 'Bring' }).click();
   await p.click('.config [data-nav=traer]');
   await p.mouse.move(1270, 690);
   await p.waitForTimeout(1600);

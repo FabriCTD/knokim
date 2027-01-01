@@ -8,6 +8,7 @@ type Pedido = Record<string, unknown>;
 type Llamada = (x: { event: string; id: number; payload: unknown }) => void;
 
 const idioma = new URLSearchParams(location.search).get('i') === 'en' ? 'en' : 'es';
+const completo = new URLSearchParams(location.search).has('completo');
 const { perfiles, instalados, propuestas, cuenta } = datos(idioma);
 type Cual = 'recurso' | 'shader' | 'datos';
 const catalogo = { mod: mods, ...contenido };
@@ -17,6 +18,7 @@ const pieza = (m: (typeof mods)[number], activo: boolean): Record<string, unknow
 const puestas: Record<Cual, Record<string, unknown>[]> = { recurso: [pieza(contenido.recurso[0]!, true), pieza(contenido.recurso[1]!, false)], shader: [pieza(contenido.shader[0]!, true)], datos: [pieza(contenido.datos[0]!, true)] };
 const llamadas = new Map<number, Llamada>();
 const oyentes = new Map<string, number[]>();
+const novedades = completo ? [] : instalados.slice(1, 4).map((m) => ({ archivo: m.archivo, proyecto: m.origen.proyecto, version: m.origen.version, de: '1.0', a: '1.1' }));
 let cuantas = 0;
 let partida = 0;
 
@@ -112,11 +114,12 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
   abrir_enlace: (d) => void open(String(d['url']), '_blank', 'noopener'),
   aplicar_plan: async (d) => {
     await esperar(700);
+    if (novedades.length) return novedades.splice(0).map((n) => n.proyecto);
     const m = mods.find((x) => x.project_id === (d['versiones'] as string[])[0])!;
     instalados.unshift({ ...instalados[0]!, archivo: `${m.slug}.jar`, ficha: { ...instalados[0]!.ficha, id: m.slug, nombre: m.title, pide: [] }, origen: { proyecto: m.project_id, version: m.project_id, numero: '', fijo: false } });
     return [m.title];
   },
-  novedades: () => [],
+  novedades: async (d) => (await esperar(400), d['perfil'] === 'valle-1' ? novedades : []),
   listar_puntos: () => [],
   poner_icono: () => null,
   memoria_de: () => ({ mb: 4096, ideal_mb: 4096, total_mb: 16384, carga: { mods: 42, mods_mb: 96, texturas_mb: 0, distancia: 12, sumada_mb: 0 } }),
@@ -140,7 +143,12 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
   traer_paquete: (d) => armar(contenido.paquete.find((x) => x.project_id === d['proyecto']) ?? contenido.paquete[0]!, false),
   traer_servidor: (d) => armar(contenido.servidor.find((x) => x.project_id === d['proyecto'])!, true),
   cancelar_traer: () => void armado++,
-  consultar_servidor: async () => (await esperar(500), { gente: 7, tope: 20, version: '1.21.1', ping_ms: 24, icono: '' }),
+  consultar_servidor: async (d) => {
+    await esperar(500);
+    const e = ({ 'mc.example.com': [7, 20, 24], 'sky.example.com': [132, 500, 88], 'play.example.com': [41, 100, 61] } as Record<string, [number, number, number]>)[String(d['direccion'])];
+    if (!e) throw { codigo: 'apagado', datos: {}, causa: '' };
+    return { gente: e[0], tope: e[1], version: '1.21.1', ping_ms: e[2], icono: '' };
+  },
   agregar_servidor: (d) => void de(d).servidores.push({ nombre: String(d['nombre'] || d['direccion']), direccion: String(d['direccion']), icono: '' }),
   quitar_servidor: (d) => void (de(d).servidores = de(d).servidores.filter((s) => s.direccion !== d['direccion'])),
   jugar: (d) => void jugar(String(d['perfil'])),
@@ -154,7 +162,7 @@ const icono = (slug: string): string => mods.find((m) => m.slug === slug)?.icon_
 function imagen(tipo: string, [de = '', cual = '']: string[]): string {
   if (tipo === 'recurso') return todo.find((m) => `${m.slug}.zip` === cual)?.icon_url ?? '';
   if (tipo === 'mod') return icono(cual.replace('.jar', ''));
-  if (tipo === 'foto') return paisaje(de, 1280);
+  if (tipo === 'foto') return paisaje(cual === 'paisaje' ? de : `${de}-${cual}`, 1280);
   if (tipo === 'mundo') return paisaje(cual, 160);
   const pieza = propuestas[Number(de)]?.piezas[Number(cual)];
   return pieza?.tipo === 'mod' ? icono(mods.find((m) => m.title === pieza.nombre)?.slug ?? '') : paisaje(pieza?.nombre ?? '', 160);
@@ -169,7 +177,7 @@ Object.assign(window, {
     invoke: async (orden: string, d: Pedido = {}) => ordenes[orden]?.(d) ?? null,
   },
   __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
-  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme' }, panorama: { perfiles, fondos: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false },
+  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme' }, panorama: { perfiles, fondos: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false, soloPortada: !completo },
 });
 
 // Hasta que alguien toca el launcher, no puede robarle el foco a la página ni hacerla bajar.
