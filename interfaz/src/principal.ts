@@ -2,7 +2,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
-import { type Bloque, type Config, type Llave, INICIAL, colorDe, colorDeIcono, completar, encima, legible } from './config.ts';
+import { type Bloque, type Config, type Llave, INICIAL, colorDe, colorDeIcono, completar, encima, legible, legibleEnClaro } from './config.ts';
 import { avisar, esperar, llano, todos, traducir, uno } from './dom.ts';
 import { bloques, hayBloques } from './bloques.ts';
 import './cartelito.ts';
@@ -21,8 +21,9 @@ import { prepararSelector } from './selector-color.ts';
 import { type EstadoVersion, SECCIONES, cabezaConfig, htmlConfig, menuConfig } from './config-vista.ts';
 import { abrirAnio, olvidar } from './pantalla-anio.ts';
 import { comprobar } from './servidor.ts';
+import { Figura, cargar, tenir } from './figura.ts';
 import { Sonido } from './sonido.ts';
-import { Tapa } from './tapa.ts';
+import { armarTapa } from './tapa.ts';
 import { type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
 import { type Estado, HTML, ICONOS, type Ingreso, PASOS, selectorAbierto, dibujo, dibujoPerfil, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
 
@@ -60,7 +61,7 @@ const globo = uno('.globo');
 const paleta = uno('.paleta');
 const pagina = uno('.pagina');
 const sonido = new Sonido();
-const tapa = new Tapa(uno<HTMLCanvasElement>('canvas'), false);
+const tapa = armarTapa(uno<HTMLCanvasElement>('canvas'), false);
 
 let perfil = 0;
 let destino: Destino | undefined;
@@ -97,13 +98,66 @@ function guardar(): void {
   guardado = window.setTimeout(() => void pedir('guardar_config', { config }).catch((e: unknown) => avisar(explicar(e))), 250);
 }
 
+/* El personaje de la portada y la luz según la hora */
+
+let personaje: Figura | undefined;
+let vestido = '';
+
+/** Entra después del primer cuadro: no puede demorar el arranque. */
+async function ponerPersonaje(): Promise<void> {
+  const caja = uno('.personaje');
+  caja.hidden = !usa('personaje');
+  if (caja.hidden || !listo) {
+    if (personaje) personaje.visible = false;
+    return;
+  }
+  const cuenta = ingreso.cuentas.find((c) => c.activa);
+  const [s, capa] = [cuenta?.skins.find((x) => x.state === 'ACTIVE'), cuenta?.capas.find((x) => x.state === 'ACTIVE')];
+  const clave = `${s?.url ?? colorVivo} ${capa?.url ?? ''}`;
+  try {
+    if (!personaje) {
+      personaje = new Figura(quieto);
+      personaje.lienzo.ariaHidden = 'true';
+      personaje.lienzo.addEventListener('click', () => personaje?.saludar());
+      caja.append(personaje.lienzo);
+    }
+    personaje.visible = donde === 'inicio';
+    if (clave === vestido) return;
+    const [suya, tela] = await Promise.all([s, capa].map((x) => (x ? pedir('textura', { url: x.url }).catch(() => '') : ''))) as [string, string];
+    await personaje.poner(suya ? imagen('skin', [suya]) : tenir(await cargar('skins/knokim.png'), colorVivo), !!suya && s?.variant.toUpperCase() === 'SLIM', false);
+    await personaje.ponerCapa(tela && imagen('skin', [tela]));
+    vestido = clave;
+    caja.dataset['listo'] = '';
+  } catch (e) {
+    console.info('sin personaje', e);
+    caja.hidden = true;
+  }
+}
+let listo = false;
+window.setTimeout(() => {
+  listo = true;
+  void ponerPersonaje();
+}, 450);
+addEventListener('pointermove', (e) => {
+  if (!personaje || donde !== 'inicio') return;
+  const r = personaje.lienzo.getBoundingClientRect();
+  const hasta = (v: number): number => Math.max(-1, Math.min(1, v));
+  personaje.mirar(hasta((e.clientX - r.left - r.width / 2) / (innerWidth * 0.45)), hasta((e.clientY - r.top - r.height * 0.25) / (innerHeight * 0.6)));
+}, { passive: true });
+
+function ponerHora(): void {
+  const h = new Date().getHours();
+  app.dataset['hora'] = !usa('hora') ? '' : h < 6 || h >= 21 ? 'noche' : h < 8 ? 'amanecer' : h >= 18 ? 'atardecer' : '';
+}
+window.setInterval(ponerHora, 300_000);
+
 /* Color y fondo */
 
 let colorVivo = '';
 
 function pintarColor(color: string): void {
   colorVivo = color;
-  for (const [n, v] of Object.entries({ '--acento': color, '--sobre': encima(color), '--claro': legible(color) })) app.style.setProperty(n, v);
+  for (const [n, v] of Object.entries({ '--acento': color, '--sobre': encima(color), '--claro': app.dataset['tema'] === 'claro' ? legibleEnClaro(color) : legible(color) })) app.style.setProperty(n, v);
 }
 
 /** Entre qué fondos se pasa al tocar la portada: los que rotan, los del mismo origen que el fijo, o los del perfil y las escenas. */
@@ -125,16 +179,18 @@ function fondosAPasar(): { lista: string[]; va: number } {
 
 let tocado = 0;
 
-function pasarFondo(desde: [number, number]): void {
+/** Devuelve si hubo cambio: en ese caso el golpe lo da la foto al entrar. */
+function pasarFondo(desde: [number, number]): boolean {
   const { lista, va } = fondosAPasar();
-  if (lista.length < 2) return;
+  if (lista.length < 2) return false;
   const sigue = lista[(va + 1) % lista.length]!;
   tocado = performance.now();
   if (config.fondo === 'rotan' && config.fotos.includes(sigue)) vuelta = va + 1;
   else if (config.fondo === 'fija' && config.fotos.length) config = { ...config, fotos: [sigue] };
   else config = { ...config, vistas: { ...config.vistas, [actual()?.id ?? '']: sigue } };
   guardar();
-  pintarFondo(desde);
+  pintarFondo(desde, usa('golpes'));
+  return true;
 }
 
 function fondoActual(): string {
@@ -142,14 +198,17 @@ function fondoActual(): string {
   return urlFoto(lista[va] ?? lista[0]!, 1920);
 }
 
-function pintarFondo(desde: [number, number] = [0.5, 0.5]): void {
+function pintarFondo(desde: [number, number] = [0.5, 0.5], golpe = false): void {
   const src = fondoActual();
   if (config.colorDeFoto) void colorDe(src).then((c) => config.colorDeFoto && pintarColor(c), () => undefined);
   if (src === fotoVista) return;
   fotoVista = src;
   uno('.config').style.setProperty('--foto', `url(${JSON.stringify(new URL(src, location.href).href)})`);
   // Una captura borrada o dañada no puede dejar la portada negra.
-  tapa.mostrar(src, ...desde).catch(() => tapa.mostrar(tapaDe(undefined, 1920), ...desde));
+  void tapa.mostrar(src, ...desde, golpe).catch(() => tapa.mostrar(tapaDe(undefined, 1920), ...desde, golpe)).then(() => {
+    const { lista, va } = fondosAPasar();
+    if (usa('clic_fondo') && lista.length > 1) tapa.preparar(urlFoto(lista[(va + 1) % lista.length]!, 1920));
+  });
 }
 
 setInterval(() => {
@@ -486,6 +545,7 @@ function ir(a: Pagina | 'buscar-mods', archivo?: string): void {
   clase = 'mod';
   pagina.hidden = va === 'inicio';
   app.toggleAttribute('data-pagina', va !== 'inicio');
+  void ponerPersonaje();
   uno('.frente').toggleAttribute('inert', va !== 'inicio');
   uno('.abajo').toggleAttribute('inert', va !== 'inicio');
   for (const b of todos('aside [data-nav]')) {
@@ -735,8 +795,16 @@ function pintarIcono(): void {
   }, 600);
 }
 
+const claroEnWindows = matchMedia('(prefers-color-scheme: light)');
+claroEnWindows.addEventListener('change', () => config.tema === 'sistema' && aplicar());
+
 function aplicar(): void {
+  const tema = config.tema === 'sistema' ? (claroEnWindows.matches ? 'claro' : 'oscuro') : config.tema;
+  app.dataset['tema'] = tema;
+  document.documentElement.style.colorScheme = tema === 'claro' ? 'light' : 'dark';
   pintarColor(config.color);
+  ponerHora();
+  void ponerPersonaje();
   pintarIcono();
   Object.assign(app.dataset, { tono: config.tono, tamano: config.tamano, menu: config.menu, lista: config.lista, mov: config.movimiento });
   tapa.quieto = quieto();
@@ -844,7 +912,7 @@ addEventListener('resize', medirMira);
 /** La de antes de restablecer, mientras siga abierta la ventana. */
 let anterior: Config | undefined;
 
-const DE_ASPECTO = ['color', 'colorDeFoto', 'icono', 'colorIcono', 'tono', 'fondo', 'fotos', 'vistas', 'tamano', 'orden', 'ocultos', 'menu', 'lista', 'movimiento', 'teclado', 'volumen', 'sonido', 'esquinas'] as const satisfies (keyof Config)[];
+const DE_ASPECTO = ['color', 'colorDeFoto', 'icono', 'colorIcono', 'tema', 'tono', 'fondo', 'fotos', 'vistas', 'tamano', 'orden', 'ocultos', 'menu', 'lista', 'movimiento', 'teclado', 'volumen', 'sonido', 'esquinas'] as const satisfies (keyof Config)[];
 const NO_ASPECTO: Llave[] = ['avisos_mods', 'avisos_version', 'opcionales', 'ping', 'revisar_servidor'];
 
 async function restablecer(que: 'aspecto' | 'todo'): Promise<void> {
@@ -1353,9 +1421,9 @@ document.addEventListener('pointerdown', (e) => {
   else if (x.closest('.sombra, .frente') && modo === 'uso') {
     const m = tapa.lienzo.getBoundingClientRect();
     const [px, py] = [(e.clientX - m.left) / m.width, (e.clientY - m.top) / m.height];
-    if (usa('golpes')) tapa.golpear(px, py);
     // Con algo abierto encima, el toque es para cerrarlo.
-    if (usa('clic_fondo') && e.button === 0 && fase === 'quieto' && donde === 'inicio' && globo.hidden && !x.closest('.pregunta')) pasarFondo([px, py]);
+    const pasa = usa('clic_fondo') && e.button === 0 && fase === 'quieto' && donde === 'inicio' && globo.hidden && !x.closest('.pregunta') && pasarFondo([px, py]);
+    if (!pasa && usa('golpes')) tapa.golpear(px, py);
   }
   const agarre = x.closest('.agarre');
   if (agarre) arrastrar(e, agarre.parentElement!);

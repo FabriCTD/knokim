@@ -1,25 +1,7 @@
-import { Figura, cargar, retrato } from '../../interfaz/src/figura.ts';
+import { Figura, cargar, retrato, tenir } from '../../interfaz/src/figura.ts';
 import { entre, mientrasSeVe, quieto, todos, uno } from './escenas.ts';
 
 /* El personaje: lleva puesto el color elegido y sigue al mouse con la cabeza */
-
-/** Los amarillos que usa herramientas/skin.py, con lo que se le mezcla al color elegido para llegar a cada uno. */
-const AMARILLOS: [rgb: [number, number, number], con: number, cuanto: number][] = [[[255, 214, 10], 0, 0], [[255, 228, 92], 255, 0.3], [[166, 138, 16], 14, 0.38], [[125, 104, 13], 14, 0.55]];
-
-function tenir(img: HTMLImageElement, color: string): string {
-  const c = document.createElement('canvas');
-  [c.width, c.height] = [img.naturalWidth, img.naturalHeight];
-  const g = c.getContext('2d')!;
-  g.drawImage(img, 0, 0);
-  const datos = g.getImageData(0, 0, c.width, c.height);
-  const nuevo = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  for (let i = 0; i < datos.data.length; i += 4) {
-    const tono = AMARILLOS.find(([rgb]) => rgb.every((v, k) => v === datos.data[i + k]));
-    if (tono) nuevo.forEach((v, k) => (datos.data[i + k] = v + (tono[1] - v) * tono[2]));
-  }
-  g.putImageData(datos, 0, 0);
-  return c.toDataURL();
-}
 
 let vestir: (color: string) => void = () => undefined;
 export const colorDelPersonaje = (color: string): void => vestir(color);
@@ -29,6 +11,8 @@ function personaje(): void {
   const ropa = todos<HTMLButtonElement>('[data-ropa]', seccion);
   const lugares = todos<HTMLElement>('[data-figura]');
   const figuras = new Map<HTMLElement, Figura>();
+  /** En las PC sin 3D, el personaje de frente. */
+  const planas = new Map<HTMLElement, HTMLCanvasElement>();
   let color = '#ffd60a';
   let puesta = 0;
   let pedido = 0;
@@ -42,11 +26,12 @@ function personaje(): void {
       b.ariaPressed = String(i === puesta);
       void cargar(pintadas[i]!).then((img) => mio === pedido && retrato(img, false, uno<HTMLCanvasElement>('canvas', b)));
     });
+    void cargar(pintadas[puesta]!).then((img) => mio === pedido && planas.forEach((c) => retrato(img, false, c)));
     await Promise.all([...figuras.values()].map((f) => f.poner(pintadas[puesta]!, false, gira)));
   };
   vestir = (c) => {
     color = c;
-    if (figuras.size) void poner(false);
+    if (figuras.size || planas.size) void poner(false);
   };
   ropa.forEach((b, i) => b.addEventListener('click', () => {
     puesta = i;
@@ -54,13 +39,17 @@ function personaje(): void {
   }));
 
   const nacer = (lugar: HTMLElement): void => {
-    if (figuras.has(lugar)) return;
+    if (figuras.has(lugar) || planas.has(lugar)) return;
     let f: Figura;
     try {
       f = new Figura(() => quieto.matches);
     } catch {
-      // Sin WebGL queda la luna sola.
-      return;
+      const plana = document.createElement('canvas');
+      plana.className = 'plana';
+      plana.ariaHidden = 'true';
+      lugar.append(plana);
+      planas.set(lugar, plana);
+      return void poner(false);
     }
     const c = f.lienzo;
     const nombre = lugar.dataset['figura']!;

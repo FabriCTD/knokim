@@ -4,7 +4,7 @@ import { avisar, todos, uno } from './dom.ts';
 import { dibujarIcono } from './icono.ts';
 import { type Partida, type Tarjeta, explicar, pedir } from './nucleo.ts';
 import { type Lugar, type Resumen, anioDe, anios, resumir } from './resumen.ts';
-import { Tapa } from './tapa.ts';
+import { armarTapa } from './tapa.ts';
 import { type Clave, limpiar, t } from './textos.ts';
 import { ICONOS, NOMBRE_LOADER, urlFoto } from './vista.ts';
 
@@ -166,7 +166,7 @@ export async function abrirAnio(perfiles: Tarjeta[], color: string, quieto: bool
     <section tabindex="-1" autofocus aria-live="polite"><p class="anio-espera">${t('leyendo_historial')}</p></section>`;
   uno('#app').append(d);
   const lienzo = uno<HTMLCanvasElement>('.anio-fondo', d);
-  const fondo = new Tapa(lienzo, quieto);
+  const fondo = armarTapa(lienzo, quieto);
   fondo.relieve = 0;
   const mide = new ResizeObserver(() => fondo.medir());
   mide.observe(lienzo);

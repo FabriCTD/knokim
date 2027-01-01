@@ -4,7 +4,7 @@ import type { Idioma } from './textos.ts';
 
 export type Bloque = 'mundos' | 'servidores' | 'mods';
 
-export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'avisos_version' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas' | 'clic_fondo' | 'revisar_servidor';
+export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'avisos_version' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas' | 'clic_fondo' | 'revisar_servidor' | 'personaje' | 'hora';
 
 export interface Config {
   color: string;
@@ -14,6 +14,8 @@ export interface Config {
   colorIcono: string | null;
   /** El que ya tiene Windows, para no rehacerlo en cada arranque. */
   iconoPuesto: string;
+  tema: 'oscuro' | 'claro' | 'oled' | 'sistema';
+  /** Solo cambia el tema oscuro. */
   tono: 'negro' | 'tinte' | 'grafito';
   fondo: 'perfil' | 'fija' | 'rotan';
   /** `perfil/captura` o `fondo/imagen`. */
@@ -54,6 +56,7 @@ export const INICIAL: Config = {
   icono: 'tecla',
   colorIcono: null,
   iconoPuesto: 'tecla2#ffd60a',
+  tema: 'oscuro',
   tono: 'tinte',
   fondo: 'perfil',
   fotos: [],
@@ -112,6 +115,13 @@ export function legible(hex: string): string {
     c = c.map((v) => Math.min(255, v + (255 - v) * 0.12 + 1)) as [number, number, number];
     sale = `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
   }
+  return sale;
+}
+
+/** Oscurece un color hasta que se lea sobre el tema claro. */
+export function legibleEnClaro(hex: string): string {
+  let sale = hex;
+  while (luz(sale) > 0.14) sale = `#${canales(sale).map((v) => Math.floor(v * 0.92).toString(16).padStart(2, '0')).join('')}`;
   return sale;
 }
 

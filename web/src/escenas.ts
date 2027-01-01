@@ -49,8 +49,7 @@ function alBajar(): void {
   const entran = todos<HTMLCanvasElement>('.bloques[data-entra]').map((c) => ({ c, pintar: bloques(c) }));
   const filas = todos<HTMLElement>('.muro ul');
   const barra = uno<HTMLElement>('.barra');
-  const cielo = uno<HTMLElement>('.cielo');
-  const sol = uno<HTMLElement>('.sol i');
+  const soles = todos<HTMLElement>('.sol');
   let va = -1;
   let pendiente = 0;
 
@@ -72,9 +71,9 @@ function alBajar(): void {
       const r = f.parentElement!.getBoundingClientRect();
       if (r.bottom > -200 && r.top < alto + 200) f.style.setProperty('--va', ((alto - r.top) / (alto + r.height) - 0.5).toFixed(4));
     }
-    if (!quieto.matches) {
-      const r = cielo.getBoundingClientRect();
-      if (r.bottom > 0 && r.top < alto) sol.style.setProperty('--d', entre(-r.top / (r.height - alto)).toFixed(4));
+    if (!quieto.matches) for (const s of soles) {
+      const r = s.parentElement!.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < alto) s.style.setProperty('--d', entre((alto * 0.35 - r.top) / (alto * 0.9)).toFixed(4));
     }
     if (va !== hasta) pedir();
   };

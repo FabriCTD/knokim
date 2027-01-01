@@ -50,7 +50,7 @@ export const HTML = `
     <nav class="pie">${boton('crear', ICONOS.mas, 'crear_perfil')}${boton('contacto', ICONOS.contacto, 'contacto')}${boton('cuenta', ICONOS.cuenta, 'tu_cuenta')}</nav>
   </aside>
   <main>
-    <canvas></canvas><div class="sombra"></div>
+    <canvas></canvas><div class="sombra"></div><div class="personaje" hidden></div>
     <header data-tauri-drag-region><button class="buscar" data-buscar>${ICONOS.buscar}<span data-t="buscar_todo"></span><kbd>Ctrl K</kbd></button><span class="avisos"><button class="nueva" data-nueva hidden></button></span></header>
     <section class="frente"><h1 data-titulo></h1><p data-datos></p>
       <div class="accion"><button class="tecla jugar" data-jugar><i></i><span data-texto></span></button><p data-estado role="status"></p></div>
@@ -249,7 +249,8 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
       `${colores(c.color, 'color', c.colorDeFoto)}
       ${selectorAbierto.si ? htmlSelector(c.color) : ''}
       <div class="llaves"><button role="switch" aria-checked="${c.colorDeFoto}" data-clave="colorDeFoto" data-valor="${!c.colorDeFoto}"><b>${t('color_foto')}</b><i></i></button></div>
-      ${deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}`,
+      ${deConfig(c, 'tema', 'tema', [['oscuro', 'tema_oscuro'], ['claro', 'tema_claro'], ['oled', 'tema_oled', 'tema_oled_d'], ['sistema', 'tema_sistema']])}
+      ${c.tema === 'claro' || c.tema === 'oled' ? '' : deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}`,
   },
   {
     nombre: 'paso_fondo',
@@ -266,7 +267,7 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
       `<div class="orden">${c.orden.map((b, i) => `<div data-orden="${b}"><span class="agarre">${ICONOS.agarre}</span><b>${t(b)}</b><button class="flecha" data-subir="${b}" aria-label="${t('subir_x', { x: t(b) })}"${i ? '' : ' disabled'}>${ICONOS.subir}</button><button role="switch" aria-label="${t('mostrar_x', { x: t(b) })}" aria-checked="${!c.ocultos.includes(b)}" data-ocultar="${b}"><i></i></button></div>`).join('')}</div>
       ${deConfig(c, 'menu', 'menu_izq', [['expande', 'menu_expande'], ['abierto', 'menu_abierto'], ['chico', 'menu_chico']])}
       ${deConfig(c, 'lista', 'listas', [['comoda', 'comodas'], ['compacta', 'compactas']])}
-      ${llaves(c, 'se_ve', ['titulo', 'datos', 'buscador', 'boton_perfil', 'boton_fondo'])}`,
+      ${llaves(c, 'se_ve', ['titulo', 'datos', 'buscador', 'boton_perfil', 'boton_fondo', 'personaje', 'hora'])}`,
   },
   {
     nombre: 'paso_movimiento',

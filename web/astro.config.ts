@@ -8,6 +8,7 @@ export default defineConfig({
   i18n: { defaultLocale: 'es', locales: ['es', 'en'] },
   devToolbar: { enabled: false },
   build: { inlineStylesheets: 'always' },
+  vite: { build: { target: ['chrome87', 'edge88', 'firefox78', 'safari14'] } },
   fonts: [
     {
       provider: fontProviders.local(),

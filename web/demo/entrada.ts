@@ -8,6 +8,8 @@ type Pedido = Record<string, unknown>;
 type Llamada = (x: { event: string; id: number; payload: unknown }) => void;
 
 const idioma = new URLSearchParams(location.search).get('i') === 'en' ? 'en' : 'es';
+/** Para sacar capturas en cada tema. */
+const tema = new URLSearchParams(location.search).get('tema');
 const completo = new URLSearchParams(location.search).has('completo');
 /** Una foto chica para cada mundo, siempre la misma. */
 const chica = (semilla: string): string => `escenas/${ESCENAS[[...semilla].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % ESCENAS.length]}-chica.webp`;
@@ -182,7 +184,7 @@ Object.assign(window, {
     invoke: async (orden: string, d: Pedido = {}) => ordenes[orden]?.(d) ?? null,
   },
   __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
-  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme' }, panorama: { perfiles, fondos: [], bloques: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false, soloPortada: !completo },
+  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme', ...(tema && { tema }) }, panorama: { perfiles, fondos: [], bloques: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false, soloPortada: !completo },
 });
 
 // Hasta que alguien toca el launcher, no puede robarle el foco a la página ni hacerla bajar.

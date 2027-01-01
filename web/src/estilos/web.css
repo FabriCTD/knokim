@@ -98,14 +98,24 @@ section:not(.portada, .cierre, .crasheo) p, .probar p { color: var(--tenue); }
 .anochece { --noche: #22364f; --alto: #314a68; --tenue: #c3cfdd; }
 .noche { --noche: #111a29; --alto: #24324a; --tenue: #b4bfce; }
 :is(.probar, .traer, .mods, .numeros, .cielo) { color: var(--hueso); }
+.portada[data-espera] { cursor: progress; }
+.plana { image-rendering: pixelated; object-fit: contain; }
 .cielo { position: relative; isolation: isolate; }
 .cielo.noche { background: var(--noche); }
 .cielo > section { position: relative; }
 .cielo > :is(.de-dia, .tarde)::before { content: ''; position: absolute; z-index: -2; inset: 0; background: var(--noche); }
 .corte { position: absolute; z-index: -2; left: 0; bottom: calc(100% - 1px); width: 100%; height: var(--corte); fill: var(--noche); pointer-events: none; }
 .numeros .corte { z-index: 2; }
-.sol { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
-.sol i { --d: 0; position: sticky; top: 0; display: block; width: clamp(110px, 15vw, 240px); aspect-ratio: 1; margin-left: auto; margin-right: 9vw; background: var(--acento); box-shadow: 0 0 0 clamp(14px, 1.6vw, 26px) color-mix(in srgb, var(--acento) 34%, transparent); transform: translate(calc(var(--d) * -34vw), calc(110px + var(--d) * 74vh)); }
+.sol { --d: 0; position: absolute; z-index: -1; top: calc(var(--aire) * .6); right: 7vw; width: clamp(150px, 20vw, 320px); transform: translateY(calc(var(--d) * 90px)); pointer-events: none; }
+.sol svg { display: block; width: 100%; }
+/* No sigue al color elegido: un sol celeste ya no se entiende. */
+.rayos { fill: #ffe98a; }
+.disco { fill: #ffd60a; }
+.centro { fill: #fff4b8; }
+@media (prefers-reduced-motion: no-preference) { .rayos { animation: rayos 2.4s steps(1) infinite; transform-origin: center; transform-box: view-box; } }
+@keyframes rayos { 50% { transform: scale(.9); } }
+/* Se esconde atrás de la pared de mods, así nunca queda cortado. */
+.se-pone { top: calc(var(--aire) * .55); right: 14vw; transform: translateY(calc(var(--d) * 46vh)); }
 /* La luz del launcher es para fondos oscuros y acá apagaba el amarillo. */
 :is(.figura, .parado) canvas { filter: brightness(1.2); }
 .luna { position: absolute; z-index: -1; left: 50%; top: 6%; width: 74%; max-width: 460px; aspect-ratio: 1; background: #e6e9ee; box-shadow: 0 0 0 clamp(12px, 1.4vw, 22px) rgb(230 233 238 / .16); transform: translateX(-50%); }
@@ -379,8 +389,8 @@ footer a { display: flex; align-items: center; min-height: 44px; }
   .llegan { grid-template-columns: repeat(4, 1fr); width: 100%; gap: 8px !important; }
   .llegan li { flex-direction: column; gap: 4px; min-width: 0; font-size: 14px; text-align: center; }
   .llegan b { min-width: 0; }
-  .sol { inset: 32px var(--borde) auto; }
-  .sol i { position: static; width: 84px; margin: 0; transform: none; }
+  .sol { top: 32px; right: var(--borde); width: 104px; transform: none; }
+  .se-pone { display: none; }
   .traer { padding-top: 172px; }
   .pausa { right: 50%; transform: translateX(50%); }
 }

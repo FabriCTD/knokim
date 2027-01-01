@@ -16,5 +16,5 @@ export default defineConfig({
       transform: (codigo, id) => (id.endsWith('/interfaz/src/nucleo.ts') ? codigo.replace('export const imagen =', 'export const imagen = (tipo, partes, ancho) => globalThis.__IMAGEN__(tipo, partes, ancho);\nexport const imagenDelNucleo =') : undefined),
     },
   ],
-  build: { outDir: aca('../public/demo'), emptyOutDir: true, target: 'es2022', modulePreload: false },
+  build: { outDir: aca('../public/demo'), emptyOutDir: true, target: ['chrome87', 'edge88', 'firefox89', 'safari15'], modulePreload: false },
 });

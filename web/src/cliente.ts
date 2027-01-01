@@ -1,4 +1,4 @@
-import { Tapa } from '../../interfaz/src/tapa.ts';
+import { armarTapa } from '../../interfaz/src/tapa.ts';
 import { escenas } from './escenas.ts';
 import { colorDelPersonaje, vida } from './vivo.ts';
 
@@ -22,33 +22,35 @@ const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 let va = 0;
 
 function armarPortada(): void {
-  let tapa: Tapa;
-  try {
-    tapa = new Tapa(lienzo, quieto.matches);
-  } catch {
-    // Sin WebGL queda la primera foto, quieta.
-    return;
-  }
+  const tapa = armarTapa(lienzo, quieto.matches);
   quieto.addEventListener('change', () => (tapa.quieto = quieto.matches));
   new ResizeObserver(() => tapa.medir()).observe(lienzo);
   tapa.medir();
   const credito = uno<HTMLAnchorElement>('.credito a', portada);
+  const seguir = (): void => tapa.preparar(ruta(fotos[(va + 1) % fotos.length]!));
   const otra = async (x: number, y: number): Promise<void> => {
     va = (va + 1) % fotos.length;
     const f = fotos[va]!;
-    tapa.golpear(x, y);
-    await tapa.mostrar(ruta(f), x, y).catch(() => undefined);
+    portada.dataset['espera'] = '';
+    const llego = await tapa.mostrar(ruta(f), x, y, true).then(() => true, () => false);
+    if (fotos[va] !== f) return;
+    delete portada.dataset['espera'];
+    if (!llego) return;
     lienzo.classList.add('listo');
+    seguir();
     credito.href = f.pagina;
     credito.textContent = credito.dataset['plantilla']!.replace('{s}', f.shader).replace('{a}', f.autor);
   };
-  void tapa.mostrar(ruta(fotos[0]!), 0.5, 0.4).then(() => lienzo.classList.add('listo'), () => undefined);
+  void tapa.mostrar(ruta(fotos[0]!), 0.5, 0.4).then(() => {
+    lienzo.classList.add('listo');
+    seguir();
+  }, () => undefined);
   const lugar = (e: MouseEvent): [number, number] => {
     const r = lienzo.getBoundingClientRect();
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
   };
   portada.addEventListener('click', (e) => {
-    if ((e.target as Element).closest('a, button, h1, p, .probar') || getSelection()?.toString() || e.clientY > innerHeight) return;
+    if ((e.target as Element).closest('a, button, .probar') || getSelection()?.toString() || e.clientY > innerHeight) return;
     // El borde del launcher que asoma abajo invita a tocarlo: lleva hasta él.
     if (vivo.getBoundingClientRect().top < e.clientY) return uno('#probar').scrollIntoView();
     void otra(...lugar(e));
@@ -116,5 +118,7 @@ for (const b of colores) b.addEventListener('click', () => {
 escenas();
 vida();
 
-if (document.readyState === 'complete') armarPortada();
-else addEventListener('load', armarPortada, { once: true });
+// Apenas está la primera foto: esperar a toda la página dejaba el clic muerto en las PC lentas.
+const primera = uno<HTMLImageElement>('.foto img', portada);
+if (primera.complete) armarPortada();
+else for (const e of ['load', 'error']) primera.addEventListener(e, armarPortada, { once: true });

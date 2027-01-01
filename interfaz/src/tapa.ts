@@ -78,7 +78,22 @@ function enBloques(img: HTMLImageElement): HTMLCanvasElement {
   return c;
 }
 
-export class Tapa {
+export interface Portada {
+  readonly lienzo: HTMLCanvasElement;
+  quieto: boolean;
+  relieve: number;
+  preparar(src: string): void;
+  mostrar(src: string, x?: number, y?: number, golpe?: boolean): Promise<void>;
+  golpear(x: number, y: number): void;
+  mirar(x: number, y: number): void;
+  tocar(x?: number, y?: number): void;
+  cargarA(v: number | undefined): void;
+  salir(antes?: DOMRect, fondo?: [number, number, number]): void;
+  volver(): void;
+  medir(): void;
+}
+
+class Tapa implements Portada {
   private readonly gl: WebGL2RenderingContext;
   private readonly donde = new Map<string, WebGLUniformLocation | null>();
   private readonly programa: WebGLProgram;
@@ -93,7 +108,7 @@ export class Tapa {
   private pendiente = 0;
   private cambio = 1;
   /** Llegó otra con la ola a medio camino: la ola se apura y recién ahí entra, sin saltos. */
-  private sigue: { imagen: Imagen; desde: [number, number] } | undefined;
+  private sigue: { imagen: Imagen; desde: [number, number]; golpe: boolean } | undefined;
   private desde: [number, number] = [0, 0];
   private apaga = 0;
   private sale = 0;
@@ -115,7 +130,8 @@ export class Tapa {
   cuadros = 0;
 
   constructor(readonly lienzo: HTMLCanvasElement, public quieto: boolean) {
-    const gl = lienzo.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' });
+    // Con el 3D hecho por el procesador iría a los saltos: esas PC usan la versión simple.
+    const gl = lienzo.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
     if (!gl) throw new Error('Esta PC no tiene WebGL 2');
     this.gl = gl;
     this.programa = gl.createProgram()!;
@@ -178,24 +194,30 @@ export class Tapa {
     }
   }
 
-  /** Cambia la imagen; la ola de bloques sale del punto dado, en fracciones de la tapa. */
-  async mostrar(src: string, x = 0, y = 0.5): Promise<void> {
+  /** Deja lista la que sigue, para que al tocar entre en el momento. */
+  preparar(src: string): void {
+    this.cargar(src).catch(() => undefined);
+  }
+
+  /** Cambia la imagen; la ola de bloques sale del punto dado, en fracciones de la tapa. El golpe espera a la foto: los dos juntos. */
+  async mostrar(src: string, x = 0, y = 0.5, golpe = false): Promise<void> {
     this.pedida = src;
     const imagen = await this.cargar(src);
     if (this.pedida !== src) return;
     if (this.cambio < 1 && !this.quieto) {
-      this.sigue = { imagen, desde: [x, 1 - y] };
+      this.sigue = { imagen, desde: [x, 1 - y], golpe };
       return;
     }
-    this.entrar(imagen, [x, 1 - y]);
+    this.entrar(imagen, [x, 1 - y], golpe);
   }
 
-  private entrar(imagen: Imagen, desde: [number, number]): void {
+  private entrar(imagen: Imagen, desde: [number, number], golpe: boolean): void {
     this.sigue = undefined;
     this.vieja = this.nueva;
     this.nueva = imagen;
     this.desde = desde;
     this.cambio = this.quieto ? 1 : 0;
+    if (golpe) this.golpear(desde[0], 1 - desde[1]);
     this.pedirCuadro();
   }
 
@@ -271,7 +293,7 @@ export class Tapa {
     this.antes = ahora;
     this.t += dt;
     this.cambio = Math.min(1, this.cambio + dt / (this.sigue ? 0.25 : 0.95));
-    if (this.cambio === 1 && this.sigue) this.entrar(this.sigue.imagen, this.sigue.desde);
+    if (this.cambio === 1 && this.sigue) this.entrar(this.sigue.imagen, this.sigue.desde, this.sigue.golpe);
     const cargando = this.avance !== undefined || this.saliendo;
     this.apaga = this.quieto ? 0 : Math.max(0, Math.min(1, this.apaga + (cargando ? dt / 0.28 : -dt / 0.35)));
     this.sale = this.saliendo ? Math.min(1, this.sale + dt / (this.quieto ? 0.01 : 0.85)) : 0;
@@ -316,5 +338,114 @@ export class Tapa {
     for (const [n, v] of Object.entries(valores)) gl.uniform1f(this.u(n), v);
     gl.uniform3fv(this.u('uG'), this.golpes.flat());
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+
+/** Lo mismo sin 3D: la foto entra de a poco y nada más se mueve. */
+class TapaSimple implements Portada {
+  private readonly g: CanvasRenderingContext2D;
+  private readonly fotos = new Map<string, Promise<HTMLImageElement>>();
+  private foto: HTMLImageElement | undefined;
+  private vieja: HTMLImageElement | undefined;
+  private pedida = '';
+  private entra = 1;
+  private sale = 0;
+  private saliendo = false;
+  private fondo = '#141414';
+  private pendiente = 0;
+  private antes = 0;
+  relieve = 0;
+
+  constructor(readonly lienzo: HTMLCanvasElement, public quieto: boolean) {
+    this.g = lienzo.getContext('2d', { alpha: false })!;
+  }
+
+  preparar(src: string): void {
+    this.cargar(src).catch(() => undefined);
+  }
+
+  private cargar(src: string): Promise<HTMLImageElement> {
+    const ya = this.fotos.get(src);
+    if (ya) return ya;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = src;
+    const p = img.decode().then(() => img);
+    this.fotos.set(src, p);
+    p.catch(() => this.fotos.delete(src));
+    for (const k of this.fotos.keys()) if (this.fotos.size > 4 && k !== src) this.fotos.delete(k);
+    return p;
+  }
+
+  async mostrar(src: string): Promise<void> {
+    this.pedida = src;
+    const foto = await this.cargar(src);
+    if (this.pedida !== src) return;
+    [this.vieja, this.foto, this.entra] = [this.foto, foto, this.quieto || !this.foto ? 1 : 0];
+    this.pedirCuadro();
+  }
+
+  golpear(): void {}
+  mirar(): void {}
+  tocar(): void {}
+  cargarA(): void {}
+
+  salir(_antes?: DOMRect, fondo?: [number, number, number]): void {
+    this.saliendo = true;
+    if (fondo) this.fondo = `rgb(${fondo.map((v) => Math.round(v * 255)).join(' ')})`;
+    this.medir();
+    this.pedirCuadro();
+  }
+
+  volver(): void {
+    [this.saliendo, this.sale] = [false, 0];
+    this.medir();
+    this.pedirCuadro();
+  }
+
+  medir(): void {
+    const { lienzo: c } = this;
+    if (!c.clientWidth || (c.width === c.clientWidth && c.height === c.clientHeight)) return;
+    [c.width, c.height] = [c.clientWidth, c.clientHeight];
+    this.dibujar();
+  }
+
+  private pedirCuadro(): void {
+    if (this.pendiente) return;
+    this.antes = performance.now();
+    this.pendiente = requestAnimationFrame((a) => this.cuadro(a));
+  }
+
+  private cuadro(ahora: number): void {
+    const dt = Math.max(0, ahora - this.antes) / 1000;
+    this.antes = ahora;
+    this.entra = Math.min(1, this.entra + dt / 0.35);
+    if (this.saliendo) this.sale = this.quieto ? 1 : Math.min(1, this.sale + dt / 0.6);
+    this.dibujar();
+    this.pendiente = this.entra < 1 || (this.saliendo && this.sale < 1) ? requestAnimationFrame((a) => this.cuadro(a)) : 0;
+  }
+
+  private dibujar(): void {
+    const { g, lienzo: { width: w, height: h } } = this;
+    g.globalAlpha = 1;
+    g.fillStyle = this.fondo;
+    g.fillRect(0, 0, w, h);
+    for (const [img, alfa] of [[this.vieja, 1], [this.foto, this.entra]] as const) {
+      if (!img || (img === this.vieja && this.entra === 1 && img !== this.foto)) continue;
+      const e = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const [a, b] = [img.naturalWidth * e, img.naturalHeight * e];
+      g.globalAlpha = alfa * (1 - this.sale);
+      g.drawImage(img, (w - a) / 2, (h - b) / 2, a, b);
+    }
+  }
+}
+
+/** Con 3D si la PC lo mueve bien, y si no la simple. */
+export function armarTapa(lienzo: HTMLCanvasElement, quieto: boolean): Portada {
+  try {
+    return new Tapa(lienzo, quieto);
+  } catch (e) {
+    console.info('portada sin 3D', String(e));
+    return new TapaSimple(lienzo, quieto);
   }
 }
