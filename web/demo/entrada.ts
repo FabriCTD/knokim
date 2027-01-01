@@ -25,6 +25,7 @@ const puestas: Record<Cual, Record<string, unknown>[]> = { recurso: [pieza(conte
 const llamadas = new Map<number, Llamada>();
 const oyentes = new Map<string, number[]>();
 const novedades = completo ? [] : instalados.slice(1, 4).map((m) => ({ archivo: m.archivo, proyecto: m.origen.proyecto, version: m.origen.version, de: '1.0', a: '1.1' }));
+let guardados: unknown[] = [];
 let cuantas = 0;
 let partida = 0;
 
@@ -65,6 +66,8 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
   ver: () => ({ perfiles, fondos: [], bloques: [], jugando: null }),
   preparar_bloques: () => [],
   cuentas: () => [cuenta],
+  mirar_cuenta: () => [cuenta],
+  ver_skins: () => ({ mias: [], clasicas: [] }),
   elegir_cuenta: () => [cuenta],
   entrar_cuenta: () => [cuenta],
   quitar_cuenta: () => [cuenta],
@@ -129,6 +132,24 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
   novedades: async (d) => (await esperar(400), d['perfil'] === 'valle-1' ? novedades : []),
   listar_puntos: () => [],
   poner_icono: () => null,
+  album: () => perfiles.flatMap((p, i) => ESCENAS.filter((_, n) => n % perfiles.length === i || !i).map((e, n) => ({ perfil: p.id, archivo: e, fecha: 1798700000 - (n * 5 + i) * 400000 }))),
+  quitar_foto: () => null,
+  lugares_copia: () => [{ que: 'onedrive', carpeta: 'C:\\Users\\Alex\\OneDrive' }, { que: 'disco', carpeta: 'E:\\' }],
+  ver_copias: () => guardados,
+  copiar_mundos: async () => {
+    const mundos = perfiles.flatMap((p) => p.mundos.map((m) => ({ p, m })));
+    for (const [van, { m }] of mundos.entries()) {
+      emitir('avance_copia', { van, total: mundos.length, nombre: m.nombre });
+      await esperar(260);
+    }
+    const ahora = Math.floor(Date.now() / 1000);
+    const copiados = guardados.length ? 0 : mundos.length;
+    if (copiados) guardados = mundos.map(({ p, m }, i) => ({ id: p.id, perfil: p.nombre, carpeta: m.carpeta, nombre: m.nombre, copias: [{ archivo: `${i}.zip`, fecha: ahora, tam: 4e7 + i * 9e6 }] }));
+    return { copiados, iguales: mundos.length - copiados, fallas: [] };
+  },
+  traer_copia: (d) => `${String(d['mundo'])} (2)`,
+  'plugin:dialog|open': () => 'E:\\Copias',
+  'plugin:webview|set_webview_zoom': (d) => void (document.documentElement.style.zoom = String(d['value'])),
   memoria_de: () => ({ mb: 4096, ideal_mb: 4096, total_mb: 16384, carga: { mods: 42, mods_mb: 96, texturas_mb: 0, distancia: 12, sumada_mb: 0 } }),
   soltar: () => ({ puestos: 0, paquete: null, sin_mundo: false }),
   listar_contenido: (d) => ({ piezas: puestas[d['clase'] as Cual], falta: null }),
@@ -196,13 +217,13 @@ HTMLElement.prototype.focus = function (o) {
 };
 
 await import('@knokim/principal.ts');
-const { encima, legible } = await import('@knokim/config.ts');
+const { encima, legible, legibleEnClaro } = await import('@knokim/config.ts');
 const app = document.querySelector<HTMLElement>('#app')!;
 
 // La página y el launcher comparten el color: cambiarlo en uno cambia el otro.
 addEventListener('message', (e) => {
   if (e.origin !== location.origin || typeof e.data?.color !== 'string' || !/^#[\da-f]{6}$/i.test(e.data.color)) return;
-  for (const [n, v] of Object.entries({ '--acento': e.data.color, '--sobre': encima(e.data.color), '--claro': legible(e.data.color) })) app.style.setProperty(n, v);
+  for (const [n, v] of Object.entries({ '--acento': e.data.color, '--sobre': encima(e.data.color), '--claro': (app.dataset['tema'] === 'claro' ? legibleEnClaro : legible)(e.data.color) })) app.style.setProperty(n, v);
 });
 let ultimo = '';
 new MutationObserver(() => {

@@ -2,7 +2,9 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
-import { type Bloque, type Config, type Llave, INICIAL, colorDe, colorDeIcono, completar, encima, legible, legibleEnClaro } from './config.ts';
+import { DE_ASPECTO, LARGO_BOTON, aCodigo, deCodigo, esDeAspecto } from './aspecto.ts';
+import { type Bloque, type Config, type Estilo, type Llave, INICIAL, colorDe, colorDeIcono, completar, encima, legible, legibleEnClaro } from './config.ts';
+import { Copias } from './copias.ts';
 import { avisar, esperar, llano, todos, traducir, uno } from './dom.ts';
 import { bloques, hayBloques } from './bloques.ts';
 import './cartelito.ts';
@@ -11,6 +13,7 @@ import { type Avance, type Falla, type Final, type Novedad, type Panorama, type 
 import { type Gustos, elegir as elegirDialogo, instalarConPlan } from './dialogo.ts';
 import { type Diseno, dibujarIcono, enPng } from './icono.ts';
 import { type Sigue, mostrarBusqueda, mostrarCrasheo } from './crasheo.ts';
+import { PantallaAlbum } from './pantalla-album.ts';
 import { type Cual, PantallaContenido } from './pantalla-contenido.ts';
 import { PantallaMods } from './pantalla-mods.ts';
 import { PantallaPaquetes } from './pantalla-paquetes.ts';
@@ -38,7 +41,7 @@ interface Destino {
   valor: string;
   nombre: string;
 }
-type Pagina = 'inicio' | 'mods' | 'skins' | 'crear' | 'perfil' | 'traer';
+type Pagina = 'inicio' | 'mods' | 'skins' | 'album' | 'crear' | 'perfil' | 'traer';
 
 const SUAVE = 'cubic-bezier(.16,1,.3,1)';
 const llegada = window.__KNOKIM__;
@@ -80,7 +83,10 @@ const nuevos = new Map<string, Novedad[]>();
 const quieto = (): boolean => config.movimiento === 'quieto';
 const usa = (k: Llave): boolean => !config.apagados.includes(k);
 const actual = (): Tarjeta | undefined => perfiles[perfil];
-const fotos = (): string[] => [...fondos.map((f) => `fondo/${f}`), ...ESCENAS.map((e) => `escena/${e}`), ...perfiles.flatMap((p) => p.fotos.slice(0, 12).map((f) => `${p.id}/${f}`)).slice(0, 36)];
+/** Las elegidas van siempre: desde el álbum se puede elegir una vieja, que no entra entre las últimas. */
+const fotos = (): string[] => [...new Set([...fondos.map((f) => `fondo/${f}`), ...ESCENAS.map((e) => `escena/${e}`), ...config.fotos.filter((f) => perfiles.some((p) => f.startsWith(`${p.id}/`))), ...perfiles.flatMap((p) => p.fotos.slice(0, 12).map((f) => `${p.id}/${f}`)).slice(0, 36)])];
+/** El perfil manda en la portada. En la configuración se ve lo de todos, que es lo que se está cambiando. */
+const estiloDe = (): Estilo | undefined => (modo === 'uso' ? config.estilos[actual()?.id ?? ''] : undefined);
 
 function lugar(e: Element): [number, number] {
   const [r, m] = [e.getBoundingClientRect(), tapa.lienzo.getBoundingClientRect()];
@@ -128,6 +134,7 @@ async function ponerPersonaje(): Promise<void> {
       }).observe(caja);
     }
     personaje.visible = aLaVista && donde === 'inicio';
+    personaje.posarComo(config.pose);
     if (clave === vestido) return;
     const [suya, tela] = await Promise.all([s, capa].map((x) => (x ? pedir('textura', { url: x.url }).catch(() => '') : ''))) as [string, string];
     await personaje.poner(suya ? imagen('skin', [suya]) : tenir(await cargar('skins/knokim.png'), colorVivo), !!suya && s?.variant.toUpperCase() === 'SLIM', false);
@@ -206,7 +213,7 @@ function fondoActual(): string {
 
 function pintarFondo(desde: [number, number] = [0.5, 0.5], golpe = false): void {
   const src = fondoActual();
-  if (config.colorDeFoto) void colorDe(src).then((c) => config.colorDeFoto && pintarColor(c), () => undefined);
+  if (config.colorDeFoto && !estiloDe()) void colorDe(src).then((c) => config.colorDeFoto && !estiloDe() && pintarColor(c), () => undefined);
   if (src === fotoVista) return;
   fotoVista = src;
   uno('.config').style.setProperty('--foto', `url(${JSON.stringify(new URL(src, location.href).href)})`);
@@ -218,10 +225,13 @@ function pintarFondo(desde: [number, number] = [0.5, 0.5], golpe = false): void 
 }
 
 setInterval(() => {
-  if (config.fondo !== 'rotan' || config.fotos.length < 2 || fase !== 'quieto' || document.hidden || donde !== 'inicio' || performance.now() - tocado < 12_000) return;
+  const cada = Number(config.rota) * 1000;
+  if (!cada || config.fondo !== 'rotan' || config.fotos.length < 2 || fase !== 'quieto' || document.hidden || donde !== 'inicio' || performance.now() - tocado < cada) return;
   vuelta++;
+  tocado = performance.now();
   pintarFondo([Math.random(), Math.random()]);
-}, 12_000);
+}, 2000);
+if (config.fondo === 'rotan' && config.rota === 'abrir') vuelta = Math.floor(Math.random() * 1000);
 
 /* Portada */
 
@@ -235,7 +245,8 @@ function pintarTitulo(): void {
 
 function pintarDestino(): void {
   const antes = jugar.offsetWidth;
-  uno('[data-texto]').textContent = !actual() ? t('crear_perfil') : destino ? t('jugar_en', { nombre: destino.nombre }) : t('jugar');
+  const texto = config.botonTexto.trim();
+  uno('[data-texto]').textContent = !actual() ? t('crear_perfil') : destino ? (texto ? t('propio_en', { texto, nombre: destino.nombre }) : t('jugar_en', { nombre: destino.nombre })) : texto || t('jugar');
   const ahora = jugar.offsetWidth;
   if (!quieto() && antes && antes !== ahora) jugar.animate([{ width: `${antes}px` }, { width: `${ahora}px` }], { duration: 320, easing: SUAVE });
   for (const b of todos('[data-mundo]', launcher)) b.setAttribute('aria-pressed', String(destino?.tipo === 'mundo' && actual()?.mundos[Number(b.dataset['mundo'])]?.carpeta === destino.valor));
@@ -345,6 +356,7 @@ async function mirarMods(): Promise<void> {
 
 function pintarPerfil(): void {
   const p = actual();
+  aplicarEstilo();
   app.toggleAttribute('data-sin-perfiles', !p);
   const caja = uno('.perfiles');
   todos('[data-perfil]', caja).forEach((b, k) => b.setAttribute('aria-pressed', String(k === perfil)));
@@ -511,7 +523,14 @@ const pantallaPaquetes = new PantallaPaquetes(pagina, async (id) => {
   await recargar(id);
   ir('inicio');
 }, () => actual()?.id ?? '');
-const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'), () => config.memoria);
+const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'), () => config.memoria, {
+  ver: (id) => config.estilos[id],
+  todos: () => ({ color: config.color, tema: config.tema, tono: config.tono }),
+  poner: (id, e) => {
+    const { [id]: _, ...otros } = config.estilos;
+    cambiar({ estilos: e ? { ...otros, [id]: e } : otros });
+  },
+});
 
 const pantallaTraer = new PantallaTraer(
   pagina,
@@ -523,6 +542,12 @@ const pantallaTraer = new PantallaTraer(
 );
 
 const pantallaSkins = new PantallaSkins(pagina, () => ingreso.cuentas.find((c) => c.activa), (cuentas) => (ingreso = { ...ingreso, cuentas }), quieto);
+
+const pantallaAlbum = new PantallaAlbum(pagina, () => perfiles, (f) => cambiar({ fotos: [f], fondo: 'fija' }), (f) => {
+  const quedan = config.fotos.filter((x) => x !== f);
+  cambiar({ fotos: quedan, fondo: quedan.length ? config.fondo : 'perfil', vistas: Object.fromEntries(Object.entries(config.vistas).filter(([, x]) => x !== f)) });
+  void recargar();
+});
 
 function verClase(c: typeof clase): void {
   const p = actual();
@@ -561,6 +586,7 @@ function ir(a: Pagina | 'buscar-mods', archivo?: string): void {
   if (va === 'inicio') pagina.replaceChildren();
   else if (va === 'mods') void pantallaMods.abrir(p!, a === 'buscar-mods' ? 'modrinth' : 'instalados', archivo);
   else if (va === 'skins') void pantallaSkins.abrir();
+  else if (va === 'album') void pantallaAlbum.abrir();
   else if (va === 'crear') void pantallaCrear.abrir();
   else if (va === 'traer') void pantallaTraer.abrir(!perfiles.length);
   else pantallaPerfil.abrir(p!);
@@ -724,6 +750,7 @@ async function termino(f: Final): Promise<void> {
   volver();
   if (fase === 'cargando') soltar();
   await recargar(f.perfil);
+  void copias.alCerrar(f.perfil);
   if (f.estado === 'fallo' && f.falla && f.falla.codigo !== 'cancelado') estado.textContent = explicar(f.falla);
   if (f.estado === 'fallo' && f.tipo === 'prueba') await pedir('dejar_de_buscar', { perfil: f.perfil }).catch(() => undefined);
   const nombre = f.tipo === 'mundo' ? actual()?.mundos.find((m) => m.carpeta === f.valor)?.nombre : servidores.find((s) => s.direccion === f.valor)?.nombre;
@@ -802,17 +829,44 @@ function pintarIcono(): void {
 }
 
 const claroEnWindows = matchMedia('(prefers-color-scheme: light)');
-claroEnWindows.addEventListener('change', () => config.tema === 'sistema' && aplicar());
+claroEnWindows.addEventListener('change', () => (estiloDe() ?? config).tema === 'sistema' && aplicar());
+
+function aplicarEstilo(): void {
+  const suyo = estiloDe();
+  const e = suyo ?? config;
+  const tema = e.tema === 'sistema' ? (claroEnWindows.matches ? 'claro' : 'oscuro') : e.tema;
+  app.dataset['tema'] = tema;
+  app.dataset['tono'] = e.tono;
+  document.documentElement.style.colorScheme = tema === 'claro' ? 'light' : 'dark';
+  // Con el color de la foto espera a la foto: poner antes el otro haría un destello.
+  pintarColor(!suyo && config.colorDeFoto && colorVivo ? colorVivo : e.color);
+  void ponerPersonaje();
+}
+
+function aplicarFoto(): void {
+  const { oscuro, borroso } = config;
+  app.style.setProperty('--sombra', String(0.7 + 0.3 * Math.min(1, oscuro / INICIAL.oscuro)));
+  app.style.setProperty('--tapa', String((Math.max(0, oscuro - INICIAL.oscuro) / (100 - INICIAL.oscuro)) * 0.6));
+  app.style.setProperty('--borroso', `${borroso}px`);
+  app.toggleAttribute('data-borrosa', borroso > 0);
+}
+
+const ZOOM = { chica: 0.9, normal: 1, grande: 1.12, enorme: 1.25 } as const;
+let zoom = 1;
+function aplicarTamano(): void {
+  const z = ZOOM[config.tamLetra];
+  if (z === zoom) return;
+  zoom = z;
+  void getCurrentWebview().setZoom(z).catch((e: unknown) => console.error(e));
+}
 
 function aplicar(): void {
-  const tema = config.tema === 'sistema' ? (claroEnWindows.matches ? 'claro' : 'oscuro') : config.tema;
-  app.dataset['tema'] = tema;
-  document.documentElement.style.colorScheme = tema === 'claro' ? 'light' : 'dark';
-  pintarColor(config.color);
+  aplicarEstilo();
+  aplicarFoto();
+  aplicarTamano();
   ponerHora();
-  void ponerPersonaje();
   pintarIcono();
-  Object.assign(app.dataset, { tono: config.tono, tamano: config.tamano, menu: config.menu, lista: config.lista, mov: config.movimiento });
+  Object.assign(app.dataset, { letra: config.letra, boton: config.botonForma, botonTam: config.botonTam, lado: config.lado, tamano: config.tamano, menu: config.menu, lista: config.lista, mov: config.movimiento });
   tapa.quieto = quieto();
   app.dataset['esquinas'] = config.esquinas;
   app.dataset['apagados'] = config.apagados.join(' ');
@@ -918,9 +972,6 @@ addEventListener('resize', medirMira);
 /** La de antes de restablecer, mientras siga abierta la ventana. */
 let anterior: Config | undefined;
 
-const DE_ASPECTO = ['color', 'colorDeFoto', 'icono', 'colorIcono', 'tema', 'tono', 'fondo', 'fotos', 'vistas', 'tamano', 'orden', 'ocultos', 'menu', 'lista', 'movimiento', 'teclado', 'volumen', 'sonido', 'esquinas'] as const satisfies (keyof Config)[];
-const NO_ASPECTO: Llave[] = ['avisos_mods', 'avisos_version', 'opcionales', 'ping', 'revisar_servidor'];
-
 async function restablecer(que: 'aspecto' | 'todo'): Promise<void> {
   const si = await elegirDialogo(t(que === 'todo' ? 'rest_todo_seguro' : 'rest_aspecto_seguro'), `${t(que === 'todo' ? 'rest_todo_d' : 'rest_aspecto_d')} ${t('rest_no_toca')}`, [['si', t('restablecer')]]);
   if (si !== 'si' || modo !== 'ajustes') return;
@@ -930,7 +981,7 @@ async function restablecer(que: 'aspecto' | 'todo'): Promise<void> {
   selectorAbierto.si = false;
   // El idioma se queda: quien restablece tiene que poder seguir leyendo.
   if (que === 'todo') cambiar({ ...de, idioma: config.idioma, ultimos: config.ultimos, dejados: config.dejados, iconoPuesto: config.iconoPuesto });
-  else cambiar({ ...Object.fromEntries(DE_ASPECTO.map((k) => [k, de[k]])), apagados: config.apagados.filter((k) => NO_ASPECTO.includes(k)) });
+  else cambiar({ ...Object.fromEntries(DE_ASPECTO.map((k) => [k, de[k]])), apagados: config.apagados.filter((k) => !esDeAspecto(k)) });
   anterior = antes;
   pintarPerfil();
   pintarConfig(false);
@@ -950,7 +1001,7 @@ function pintarConfig(entra = true): void {
   const caja = uno('.config-cuerpo');
   const alto = caja.scrollTop;
   const foco = document.activeElement instanceof HTMLElement && caja.contains(document.activeElement) ? document.activeElement.dataset : undefined;
-  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), ingreso, espacio, ram: llegada.ram, version: estadoVersion, deshacer: !!anterior });
+  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), ingreso, espacio, ram: llegada.ram, version: estadoVersion, copias: () => copias.html(), deshacer: !!anterior });
   // Cambiar una opción repinta la sección: quien usa teclado sigue parado en el mismo lugar.
   if (foco) [...caja.querySelectorAll<HTMLElement>('button, input')].find((b) => JSON.stringify({ ...b.dataset }) === JSON.stringify({ ...foco }))?.focus({ preventScroll: true });
   caja.classList.toggle('entra', entra);
@@ -963,6 +1014,32 @@ function pintarConfig(entra = true): void {
   uno('.config [aria-current]').scrollIntoView({ block: 'nearest' });
   if (s.id === 'cuentas') void traerCuentas(pedir('cuentas', {}));
   if (s.id === 'espacio') void medirEspacio();
+  if (s.id === 'copias') void copias.entrar();
+}
+
+const copias = new Copias(
+  () => config.copias,
+  (c) => {
+    config = { ...config, copias: { ...config.copias, ...c } };
+    guardar();
+  },
+  () => perfiles,
+  actual,
+  () => recargar(),
+  () => modo === 'ajustes' && SECCIONES[paso]?.id === 'copias' && pintarConfig(false),
+);
+
+/** Queda el de antes para deshacer. Devuelve si el código servía. */
+function ponerAspecto(codigo: string): boolean {
+  const a = deCodigo(codigo, config);
+  if (!a) return false;
+  const antes = config;
+  vuelta = 0;
+  cambiar(a);
+  anterior = antes;
+  pintarPerfil();
+  pintarConfig(false);
+  return true;
 }
 
 async function traerCuentas(p: Promise<CuentaVista[]>): Promise<void> {
@@ -1051,6 +1128,17 @@ function carta(f: HTMLFormElement): { asunto: string; cuerpo: string } {
 
 configurador.addEventListener('submit', (e) => {
   const f = e.target as HTMLFormElement;
+  if ('ponerAspecto' in f.dataset) {
+    e.preventDefault();
+    if (!ponerAspecto(String(new FormData(f).get('codigo')))) avisar(t('codigo_mal'));
+    return;
+  }
+  if ('guardarAspecto' in f.dataset) {
+    e.preventDefault();
+    const nombre = String(new FormData(f).get('nombre')).trim();
+    if (nombre) cambiar({ guardados: [...config.guardados.filter((g) => g.nombre !== nombre), { nombre, codigo: aCodigo(config) }].slice(-30) });
+    return pintarConfig(false);
+  }
   if (!f.matches('.contacto')) return;
   e.preventDefault();
   const { asunto, cuerpo } = carta(f);
@@ -1061,6 +1149,13 @@ configurador.addEventListener('click', (e) => {
   if (e.target === configurador) return cerrarConfig();
   const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
   if (!d || tocarCuentas(d)) return;
+  if (SECCIONES[paso]?.id === 'copias' && copias.tocar(d)) return;
+  if ('copiarAspecto' in d) return void navigator.clipboard.writeText(aCodigo(config)).then(() => avisar(t('codigo_copiado')), () => avisar(t('no_copio')));
+  if (d['usarAspecto']) return void ponerAspecto(config.guardados[Number(d['usarAspecto'])]!.codigo);
+  if (d['quitarAspecto']) {
+    cambiar({ guardados: config.guardados.filter((_, i) => i !== Number(d['quitarAspecto'])) });
+    return pintarConfig(false);
+  }
   if ('memoriaGeneral' in d) {
     cambiar({ memoria: config.memoria === null ? 4 : null });
     pintarConfig(false);
@@ -1085,6 +1180,12 @@ configurador.addEventListener('input', (e) => {
   else if (clave === 'memoria') {
     config = { ...config, memoria: Number(c.value) };
     uno('output', c.parentElement!).textContent = t('mb_n', { n: Number(c.value) });
+  } else if (clave === 'oscuro' || clave === 'borroso') {
+    config = { ...config, [clave]: Number(c.value) };
+    aplicarFoto();
+  } else if (clave === 'botonTexto') {
+    config = { ...config, botonTexto: c.value.slice(0, LARGO_BOTON) };
+    pintarDestino();
   } else if (clave === 'ancho' || clave === 'alto') {
     const n = Number(c.value);
     if (!Number.isInteger(n) || n < 320 || n > 8192) return;
@@ -1106,6 +1207,7 @@ function abrirConfig(m: 'inicio' | 'ajustes', p = 0): void {
   (m === 'inicio' ? guiado : configurador).removeAttribute('inert');
   launcher.setAttribute('inert', '');
   volverA = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  aplicar();
   pintarPaso();
   if (m === 'ajustes') uno('.config [aria-current]').focus({ preventScroll: true });
 }
@@ -1120,6 +1222,7 @@ function cerrarConfig(): void {
   guiado.setAttribute('inert', '');
   configurador.setAttribute('inert', '');
   launcher.removeAttribute('inert');
+  aplicar();
   anterior = undefined;
   if (!eraInicio) volverA?.focus({ preventScroll: true });
   guardar();
@@ -1240,6 +1343,7 @@ function reunir(): Resultado[] {
 function accesos(): Resultado[] {
   return [
     { nombre: t('skins'), detalle: t('tu_cuenta'), dibujo: ICONOS.skins, hacer: () => ir('skins') },
+    { nombre: t('album'), detalle: t('capturas'), dibujo: ICONOS.foto, hacer: () => ir('album') },
     { nombre: t('resumen_anio'), detalle: t('tu_cuenta'), dibujo: ICONOS.inicio, hacer: verAnio },
     { nombre: t('traer_titulo'), detalle: t('configuracion'), dibujo: ICONOS.mas, hacer: () => ir('traer') },
     ...SECCIONES.map((p, i) => ({ nombre: t('configurar_x', { x: t(p.nombre).toLowerCase() }), detalle: t('configuracion'), dibujo: ICONOS.configurar, hacer: () => abrirConfig('ajustes', i) })),
@@ -1294,7 +1398,7 @@ function navegar(a: string): void {
   if (a === 'configurar') abrirConfig('ajustes', SECCIONES.findIndex((s) => s.id === 'juego'));
   else if (a === 'cuenta') abrirConfig('ajustes', 0);
   else if (a === 'contacto') abrirConfig('ajustes', SECCIONES.findIndex((s) => s.id === 'contacto'));
-  else if (a === 'inicio' || a === 'mods' || a === 'skins' || a === 'crear' || a === 'perfil' || a === 'buscar-mods' || a === 'traer') {
+  else if (a === 'inicio' || a === 'mods' || a === 'skins' || a === 'album' || a === 'crear' || a === 'perfil' || a === 'buscar-mods' || a === 'traer') {
     if (modo !== 'uso') cerrarConfig();
     ir(a);
   }

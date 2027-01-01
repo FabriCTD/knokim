@@ -6,6 +6,9 @@ export type Bloque = 'mundos' | 'servidores' | 'mods';
 
 export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'avisos_version' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas' | 'clic_fondo' | 'revisar_servidor' | 'personaje' | 'hora';
 
+/** Lo que un perfil puede tener distinto al resto. */
+export type Estilo = Pick<Config, 'color' | 'tema' | 'tono'>;
+
 export interface Config {
   color: string;
   colorDeFoto: boolean;
@@ -22,6 +25,12 @@ export interface Config {
   fotos: string[];
   /** El último fondo que se eligió en cada perfil tocando la portada. */
   vistas: Record<string, string>;
+  /** De 0 a 100. */
+  oscuro: number;
+  /** En píxeles. */
+  borroso: number;
+  /** Cada cuántos segundos, o una por vez que se abre. */
+  rota: '12' | '60' | '300' | 'abrir';
   tamano: 'franja' | 'completa';
   orden: Bloque[];
   ocultos: Bloque[];
@@ -42,6 +51,19 @@ export interface Config {
   alto: number;
   dependencias: 'preguntar' | 'solas';
   esquinas: 'rectas' | 'suaves' | 'redondas';
+  letra: 'knokim' | 'moderna' | 'maquina' | 'libro';
+  tamLetra: 'chica' | 'normal' | 'grande' | 'enorme';
+  botonForma: 'tecla' | 'plana' | 'pastilla';
+  botonTam: 'chico' | 'normal' | 'grande';
+  /** Vacío dice «Jugar». */
+  botonTexto: string;
+  pose: 'parado' | 'saluda' | 'camina' | 'sentado';
+  lado: 'derecha' | 'izquierda';
+  /** Por perfil. El que no está usa el de todos. */
+  estilos: Record<string, Estilo>;
+  /** Aspectos guardados, cada uno con su código. */
+  guardados: { nombre: string; codigo: string }[];
+  copias: { carpeta: string; sola: boolean; cuantas: number };
   /** Lo que la persona apagó, de a una cosa. */
   apagados: Llave[];
   /** Dónde se jugó por última vez en cada perfil. */
@@ -61,6 +83,9 @@ export const INICIAL: Config = {
   fondo: 'perfil',
   fotos: [],
   vistas: {},
+  oscuro: 40,
+  borroso: 0,
+  rota: '12',
   tamano: 'franja',
   orden: ['mundos', 'servidores', 'mods'],
   ocultos: [],
@@ -80,6 +105,16 @@ export const INICIAL: Config = {
   alto: 720,
   dependencias: 'preguntar',
   esquinas: 'suaves',
+  letra: 'knokim',
+  tamLetra: 'normal',
+  botonForma: 'tecla',
+  botonTam: 'normal',
+  botonTexto: '',
+  pose: 'parado',
+  lado: 'derecha',
+  estilos: {},
+  guardados: [],
+  copias: { carpeta: '', sola: true, cuantas: 5 },
   apagados: [],
   ultimos: {},
   dejados: {},
@@ -88,6 +123,7 @@ export const INICIAL: Config = {
 /** Lo guardado puede ser de una versión vieja: lo que falta sale del diseño original. */
 export function completar(guardada: Partial<Config> | null): Config {
   const c = { ...structuredClone(INICIAL), ...guardada };
+  c.copias = { ...INICIAL.copias, ...c.copias };
   // Un bloque nuevo no puede faltar porque la configuración sea anterior.
   c.orden = [...new Set([...c.orden, ...INICIAL.orden])].filter((b) => INICIAL.orden.includes(b));
   // Un diseño que ya no está vuelve al de siempre.

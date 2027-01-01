@@ -81,6 +81,12 @@ main > canvas, .sombra { position: absolute; inset: 0; width: 100%; height: calc
 [data-tamano='completa'] :is(main > canvas, .sombra) { height: 100%; }
 [data-tamano='completa'] .sombra { background: linear-gradient(0deg, rgb(8 8 8 / .84), rgb(8 8 8 / .5) 55%, transparent 88%), linear-gradient(180deg, rgb(8 8 8 / .42), transparent 72px); }
 .sombra::before { content: ''; position: absolute; inset: 0; transition: background-color 2s; }
+.sombra { opacity: var(--sombra, 1); }
+/* Aparte de la sombra, que tiene su propia transparencia. */
+main::before { content: ''; position: absolute; z-index: 0; inset: 0 0 auto; height: calc(100% - var(--pie)); background: rgb(8 8 8 / var(--tapa, 0)); pointer-events: none; }
+[data-borrosa] main::before { backdrop-filter: blur(var(--borroso)); }
+[data-tamano='completa'] main::before { height: 100%; }
+:is([data-fase='saliendo'], [data-fase='abierto']) main::before { opacity: 0; }
 [data-hora='noche'] .sombra::before { background: rgb(9 16 46 / .44); }
 [data-hora='amanecer'] .sombra::before { background: rgb(255 158 110 / .17); }
 [data-hora='atardecer'] .sombra::before { background: rgb(255 112 44 / .2); }
@@ -791,3 +797,79 @@ button[aria-busy='true']::after { content: ''; display: inline-block; width: 5px
 .contacto { display: grid; gap: 16px; max-width: 560px; margin-bottom: 20px; }
 .contacto label { display: grid; gap: 6px; font-weight: 600; }
 .contacto :is(select, textarea) { width: 100%; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 4px; background: var(--alto); color: var(--texto); font: inherit; font-weight: 500; resize: none; user-select: text; }
+
+/* Letra */
+#app[data-letra='moderna'] { --titulos: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; --ancha: .78; font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif; }
+#app[data-letra='maquina'] { --titulos: 'Cascadia Mono', Consolas, monospace; --ancha: .66; font-family: 'Cascadia Mono', Consolas, monospace; letter-spacing: -.03em; }
+#app[data-letra='libro'] { --titulos: Georgia, serif; --ancha: .76; font-family: Georgia, serif; }
+#app:is([data-letra='moderna'], [data-letra='maquina'], [data-letra='libro']) :is(h1, .tecla) { letter-spacing: -.035em; }
+#app:is([data-letra='moderna'], [data-letra='maquina'], [data-letra='libro']) .frente h1 { font-size: calc(clamp(60px, 7.6vw, 132px) * var(--ancha)); line-height: 1; }
+#app:is([data-letra='moderna'], [data-letra='maquina'], [data-letra='libro']) .pagina-alto h1 { font-size: calc(clamp(44px, 4.6vw, 72px) * var(--ancha)); line-height: 1; }
+
+/* Botón Jugar */
+[data-boton='plana'] .jugar, [data-boton='plana'] .jugar:hover { box-shadow: none; padding-bottom: 0; }
+#app[data-boton='pastilla'] .jugar { border-radius: 99px; }
+#app[data-boton='pastilla'] .jugar, #app[data-boton='pastilla'] .jugar:hover { box-shadow: none; padding-bottom: 0; }
+[data-boton-tam='chico'] .jugar { height: 50px; min-width: 156px; padding-inline: 24px; font-size: 22px; }
+[data-boton-tam='grande'] .jugar { height: 80px; min-width: 268px; padding-inline: 40px; font-size: 36px; }
+
+/* Personaje a la izquierda: el título le hace lugar. */
+@media (min-width: 861px) {
+  #app[data-lado='izquierda']:not([data-apagados~='personaje'], [data-sin-perfiles]) .personaje { right: auto; left: 4px; bottom: calc(var(--pie) + 8px); width: 300px; }
+  #app[data-lado='izquierda']:not([data-apagados~='personaje'], [data-sin-perfiles]) .frente { padding-left: 296px; }
+  #app[data-lado='izquierda']:not([data-apagados~='personaje'], [data-sin-perfiles]) .pregunta { left: 296px; }
+}
+
+.barra-de { display: flex; align-items: center; gap: 18px; min-height: 48px; }
+.barra-de b { flex: none; width: 104px; }
+.barra-de input { flex: 1; }
+.colores .otro { position: relative; cursor: pointer; }
+.colores .otro[data-puesto] { box-shadow: 0 0 0 3px var(--hondo), 0 0 0 6px var(--h); }
+.colores .otro input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.colores .otro:focus-within { outline: 2px solid var(--claro); outline-offset: 3px; }
+.codigo { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 4px; background: var(--alto); }
+.codigo code { flex: 1; min-width: 0; max-height: 66px; overflow: hidden auto; font: 13px/1.5 Consolas, monospace; overflow-wrap: anywhere; user-select: text; }
+.codigo button { flex: none; }
+.fila-campo { display: flex; align-items: end; gap: 8px; margin-top: 18px; }
+.fila-campo label { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.fila-campo input { width: 100%; height: 44px; padding: 0 12px; border: 0; border-radius: 4px; background: var(--alto); color: inherit; font: inherit; user-select: text; }
+.fila-campo input::placeholder { color: var(--bajo); }
+.guardados { margin-top: 18px; }
+.guardados .opcion { padding: 12px 0; }
+.guardados .opcion p { margin-top: 2px; }
+.lugares { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.lugares button { min-width: 0; padding: 12px 14px; }
+.lugares :is(b, small) { display: block; overflow-wrap: anywhere; }
+.copia-lugar { border-top: 0; padding-top: 0; }
+.copia-lugar p { overflow-wrap: anywhere; }
+.copia-lugar .acciones { flex: none; }
+.config-cuerpo > .tecla + .llaves, .config-cuerpo > .nota + .llaves { margin-top: 18px; }
+.versiones-mundo { display: grid; gap: 6px; }
+.versiones-mundo button { display: flex; align-items: center; justify-content: space-between; min-height: 52px; }
+.versiones-mundo .resalta small { color: inherit; }
+
+/* Álbum */
+.pagina-alto .calidad { margin-left: auto; align-self: center; }
+.album { flex: 1; min-height: 0; margin-right: -34px; padding: 0 34px 34px 0; overflow: hidden auto; }
+.album section { content-visibility: auto; contain-intrinsic-size: auto 600px; }
+.album section + section { margin-top: 30px; }
+.album h2 { padding-bottom: 12px; font: 700 24px/1 var(--titulos); font-stretch: 75%; }
+.capturas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; padding: 2px; }
+.capturas button { aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: var(--alto); }
+.capturas img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s var(--sale); }
+.capturas button:hover img { transform: scale(1.05); }
+.album-vacio { display: grid; justify-items: start; gap: 8px; max-width: 44ch; padding-top: 24px; font-size: 16px; }
+.album-vacio .ico { width: 40px; height: 40px; margin-bottom: 8px; color: var(--claro); }
+.album-vacio b { font: 700 28px/1.05 var(--titulos); font-stretch: 75%; }
+.album-vacio p { line-height: 1.5; color: var(--bajo); }
+dialog.visor { width: min(1280px, 100% - 48px); height: calc(100% - 48px); max-height: none; }
+.visor form { padding: 0; }
+.visor-foto { position: relative; flex: 1; min-height: 0; background: #0b0b0b; }
+.visor-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.visor-va { position: absolute; top: 50%; left: 12px; display: grid; place-items: center; width: 48px; height: 48px; margin-top: -24px; border-radius: 4px; background: rgb(8 8 8 / .62); color: #f2f2f0; transition: background-color .15s; }
+.visor-va:hover { background: rgb(8 8 8 / .9); }
+.visor-va + .visor-va { left: auto; right: 12px; transform: scaleX(-1); }
+.visor-pie { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 16px 14px 20px; }
+.visor-pie p > * { display: block; }
+#app[data-esquinas='redondas'] .capturas button { border-radius: 10px; }
+#app[data-esquinas='rectas'] .visor { border-radius: 0; }

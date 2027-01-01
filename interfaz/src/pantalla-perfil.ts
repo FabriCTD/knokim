@@ -5,8 +5,9 @@ import { compartir } from './compartir.ts';
 import { ponerMotivo } from './crasheo.ts';
 import { Lista } from './lista.ts';
 import { type Catalogo, type Loader, type Tarjeta, explicar, pedir } from './nucleo.ts';
-import { cifra, fecha, hora, limpiar, momento, peso, t } from './textos.ts';
-import { NOMBRE_LOADER, dibujoPerfil, logoLoader, opciones, origenes, tapaDe, tenir, versionConLogo } from './vista.ts';
+import { type Estilo, encima } from './config.ts';
+import { type Clave, cifra, fecha, hora, limpiar, momento, peso, t } from './textos.ts';
+import { COLORES, NOMBRE_LOADER, dibujoPerfil, logoLoader, opciones, origenes, tapaDe, tenir, versionConLogo } from './vista.ts';
 
 let catalogo: Catalogo | undefined;
 
@@ -178,7 +179,7 @@ export class PantallaPerfil {
   private p: Tarjeta | undefined;
   private reloj = 0;
 
-  constructor(private readonly caja: HTMLElement, private readonly cambio: (id?: string) => Promise<void>, private readonly salir: () => void, private readonly memoriaGeneral: () => number | null) {
+  constructor(private readonly caja: HTMLElement, private readonly cambio: (id?: string) => Promise<void>, private readonly salir: () => void, private readonly memoriaGeneral: () => number | null, private readonly estilos: { ver: (id: string) => Estilo | undefined; todos: () => Estilo; poner: (id: string, e: Estilo | undefined) => void }) {
     caja.addEventListener('click', (e) => {
       const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
       if (!d || !this.p || !caja.querySelector('.ajustes')) return;
@@ -189,6 +190,9 @@ export class PantallaPerfil {
         this.guardar();
       } else if ('carpeta' in d) void pedir('abrir_carpeta', { perfil: this.p.id }).catch((x: unknown) => avisar(explicar(x)));
       else if ('compartir' in d) void compartir(this.p);
+      else if ('estiloPropio' in d) this.ponerEstilo(this.estilos.ver(this.p.id) ? undefined : this.estilos.todos());
+      else if (d['estiloColor']) this.ponerEstilo({ color: d['estiloColor'] });
+      else if (d['estilo']) this.ponerEstilo({ [d['estilo']]: d['valor'] });
       else if ('duplicar' in d) void this.duplicar(this.p);
       else if (d['punto']) void this.volverA(this.p, d['punto'], Number(d['fecha']));
       else if ('borrar' in d) uno('.confirmar', caja).hidden = false;
@@ -198,6 +202,7 @@ export class PantallaPerfil {
     caja.addEventListener('input', (e) => {
       const campo = e.target as HTMLInputElement;
       if (!this.p || !campo.closest('.ajustes')) return;
+      if (campo.name === 'estilo-color') return this.ponerEstilo({ color: campo.value }, false);
       if (campo.name === 'nombre') this.p.nombre = campo.value;
       else if (campo.name === 'memoria') {
         this.p.memoria_mb = Number(campo.value) * GB;
@@ -214,11 +219,33 @@ export class PantallaPerfil {
       <form class="ajustes"><div class="con-icono"><button type="button" class="poner-icono" data-icono aria-label="${t('cambiar_icono')}" data-nombre="${t('cambiar_icono')}">${dibujoPerfil(p)}</button><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" value="${limpiar(p.nombre)}" autocomplete="off" spellcheck="false"></label></div>
       <fieldset><legend>${t('memoria')}</legend><div class="llaves"><button type="button" role="switch" data-memoria-auto><b>${t('memoria_auto')}</b><i></i></button></div><p class="nota" data-memoria-nota hidden></p>
       <label class="volumen" data-memoria><input type="range" name="memoria" min="1" max="16" step="0.5" aria-label="${t('memoria')}"><output></output></label></fieldset>
+      <fieldset data-su-estilo></fieldset>
       <fieldset hidden data-puntos><legend>${t('volver_atras')}</legend><p class="nota">${t('puntos_nota')}</p><ul></ul></fieldset>
       <div class="acciones"><button type="button" class="plano resalta" data-compartir>${t('compartir')}</button><button type="button" class="plano gris" data-carpeta>${t('abrir_carpeta')}</button><button type="button" class="plano gris" data-duplicar>${t('duplicar')}</button><button type="button" class="plano gris" data-borrar>${t('borrar')}</button></div>
       <div class="confirmar" hidden><p>${limpiar(t('borrar_perfil_p', { nombre: p.nombre, n: p.mundos.length }))}</p><div><button type="button" class="plano resalta" data-si-borrar>${t('a_papelera')}</button><button type="button" class="plano" data-no-borrar>${t('cancelar')}</button></div></div></form>`;
     this.pintarMemoria();
+    this.pintarEstilo();
     void this.pintarPuntos(p.id);
+  }
+
+  private ponerEstilo(e: Partial<Estilo> | undefined, pinta = true): void {
+    const { id } = this.p!;
+    this.estilos.poner(id, e && { ...(this.estilos.ver(id) ?? this.estilos.todos()), ...e });
+    if (pinta) this.pintarEstilo();
+  }
+
+  private pintarEstilo(): void {
+    const caja = uno('[data-su-estilo]', this.caja);
+    const e = this.estilos.ver(this.p!.id);
+    const foco = caja.contains(document.activeElement) ? JSON.stringify({ ...(document.activeElement as HTMLElement).dataset }) : '';
+    const propio = e && !COLORES.includes(e.color);
+    const ops = (cual: 'tema' | 'tono', titulo: Clave, lista: [string, Clave][]): string => opciones(t(titulo), `data-estilo="${cual}"`, e![cual], lista.map(([v, n]) => [v, t(n)]));
+    caja.innerHTML = `<legend>${t('estilo_perfil')}</legend><div class="llaves"><button type="button" role="switch" data-estilo-propio aria-checked="${!!e}"><b>${t('estilo_propio')}</b><i></i></button></div>${
+      e ? `<div class="colores">${COLORES.map((h) => `<button type="button" data-estilo-color="${h}" style="--h:${h}" aria-label="${t('color_n', { c: h })}" aria-pressed="${e.color === h}"></button>`).join('')}<label class="otro" ${propio ? 'data-puesto ' : ''}style="--h:${propio ? e.color : 'var(--alto)'}; color:${propio ? encima(e.color) : 'inherit'}">${t('otro')}<input type="color" name="estilo-color" value="${e.color}"></label></div>
+        ${ops('tema', 'tema', [['oscuro', 'tema_oscuro'], ['claro', 'tema_claro'], ['oled', 'tema_oled'], ['sistema', 'tema_sistema']])}
+        ${e.tema === 'claro' || e.tema === 'oled' ? '' : ops('tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}` : ''
+    }`;
+    if (foco) [...caja.querySelectorAll<HTMLElement>('button')].find((b) => JSON.stringify({ ...b.dataset }) === foco)?.focus({ preventScroll: true });
   }
 
   private async cambiarIcono(p: Tarjeta): Promise<void> {

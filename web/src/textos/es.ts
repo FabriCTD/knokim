@@ -94,7 +94,7 @@ export const es = {
     ['Fabric, Forge, NeoForge y Quilt', 'Se instalan solos al crear el perfil, en cualquier versión que los tenga.'],
     ['Resumen del año', 'Cuánto jugaste, en qué mundos y qué lograste. Se arma en tu PC y no se manda a nadie.'],
     ['Varias cuentas', 'Cambiás de una a otra sin volver a entrar.'],
-    ['A tu gusto', 'Fondo, sonidos, orden de la portada, tamaño, esquinas y el ícono de la barra de tareas.'],
+    ['A tu gusto', 'Letra, botón Jugar, fondo, personaje y orden de la portada. Cada perfil puede tener su color, y tu aspecto se pasa con un código.'],
   ],
 
   memoria_titulo: 'Abre en 0,05 segundos',
@@ -124,6 +124,7 @@ export const es = {
     ['¿Qué es Knokim?', 'Un launcher de Minecraft Java para Windows, gratis y de código abierto. Junta tus perfiles, mundos, servidores y mods de Modrinth, y baja a 26 MB de memoria mientras jugás.'],
     ['¿Tengo que tener Minecraft comprado?', 'Sí. Entrás con la cuenta de Microsoft donde lo compraste. Sin cuenta, Knokim no abre el juego.'],
     ['¿Qué pasa con mis mundos del otro launcher?', 'Quedan donde están. Knokim copia los que elijas del launcher oficial, Modrinth App, CurseForge, Prism, MultiMC, ATLauncher o GDLauncher y trabaja sobre la copia, así que podés seguir usando el otro.'],
+    ['¿Puedo guardar una copia de mis mundos?', 'Sí. Elegís otro disco o la carpeta de tu nube, como OneDrive o Google Drive, y Knokim copia los mundos que cambiaron cuando cerrás el juego. Al recuperar uno aparece como un mundo aparte, así no pisa el que tenés.'],
     ['¿Knokim ve mi contraseña?', 'No. La escribís en la página de Microsoft. A Knokim le llega un permiso para abrir el juego, que queda cifrado en tu PC.'],
     ['¿Qué versiones abre?', 'Las que publica Mojang, también las viejas y las de prueba. Cada perfil puede llevar Fabric, Forge, NeoForge o Quilt.'],
     ['¿Tiene los mods de CurseForge?', 'No, los mods salen de Modrinth. Podés abrir un modpack de CurseForge desde su archivo .zip. Knokim arma el perfil y te muestra qué mods bajar a mano.'],

@@ -73,6 +73,7 @@ export const legales: Record<Idioma, Record<Cual, Legal>> = {
             ['Los registros del juego', 'Knokim los lee para explicar un crasheo. No los manda a ningún lado.'],
           ],
           'Todo eso está en la carpeta Knokim de AppData.',
+          'Si prendés la copia de tus mundos, Knokim los guarda también en la carpeta que elijas. Si es la de una nube, los sube el programa de esa nube, con sus propias reglas de privacidad.',
         ]],
         ['Con quién se conecta', [
           [
@@ -192,6 +193,7 @@ export const legales: Record<Idioma, Record<Cual, Legal>> = {
             ['The game’s logs', 'Knokim reads them to explain a crash. It sends them nowhere.'],
           ],
           'All of it is in the Knokim folder inside AppData.',
+          'If you turn on world backups, Knokim also keeps them in the folder you choose. If it belongs to a cloud, that cloud’s own app uploads them, under its own privacy rules.',
         ]],
         ['Who it connects to', [
           [

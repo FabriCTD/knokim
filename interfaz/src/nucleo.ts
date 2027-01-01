@@ -346,7 +346,41 @@ export interface Final {
   rechazo?: string | null;
 }
 
+export interface Foto {
+  perfil: string;
+  archivo: string;
+  fecha: number;
+}
+
+export interface Lugar {
+  que: 'onedrive' | 'dropbox' | 'drive' | 'disco';
+  carpeta: string;
+}
+
+/** Las copias de un mundo, de la más nueva a la más vieja. */
+export interface Guardado {
+  id: string;
+  perfil: string;
+  carpeta: string;
+  nombre: string;
+  copias: { archivo: string; fecha: number; tam: number }[];
+}
+
+export interface Hecho {
+  copiados: number;
+  iguales: number;
+  fallas: [nombre: string, falla: Falla][];
+}
+
 interface Ordenes {
+  album: [Record<string, never>, Foto[]];
+  quitar_foto: [{ perfil: string; archivo: string }, null];
+  mostrar_foto: [{ perfil: string; archivo: string }, null];
+  lugares_copia: [Record<string, never>, Lugar[]];
+  ver_copias: [{ carpeta: string }, Guardado[]];
+  copiar_mundos: [{ carpeta: string; perfil: string | null; cuantas: number }, Hecho];
+  traer_copia: [{ carpeta: string; id: string; mundo: string; archivo: string; perfil: string }, string];
+  abrir_copias: [{ carpeta: string }, null];
   arreglar: [{ perfil: string; arreglo: Arreglo }, null];
   buscar_culpable: [{ perfil: string; anduvo: boolean | null }, Busqueda];
   dejar_de_buscar: [{ perfil: string }, null];

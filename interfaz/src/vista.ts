@@ -44,7 +44,7 @@ export const HTML = `
 <div class="launcher">
   <aside>
     <div class="marca" data-tauri-drag-region>${LOGO}<span>knokim</span></div>
-    <nav data-ta="secciones">${boton('inicio', ICONOS.inicio, 'inicio')}${boton('mods', ICONOS.mods, 'mods')}${boton('skins', ICONOS.skins, 'skins')}${boton('configurar', ICONOS.configurar, 'configurar')}</nav>
+    <nav data-ta="secciones">${boton('inicio', ICONOS.inicio, 'inicio')}${boton('mods', ICONOS.mods, 'mods')}${boton('skins', ICONOS.skins, 'skins')}${boton('album', ICONOS.foto, 'album')}${boton('configurar', ICONOS.configurar, 'configurar')}</nav>
     <div class="cabeza-perfiles"><h2 data-t="perfiles"></h2></div>
     <div class="perfiles"></div>
     <nav class="pie">${boton('crear', ICONOS.mas, 'crear_perfil')}${boton('contacto', ICONOS.contacto, 'contacto')}${boton('cuenta', ICONOS.cuenta, 'tu_cuenta')}</nav>
@@ -178,7 +178,7 @@ export const deConfig = (c: Config, clave: keyof Config, titulo: Clave, lista: [
 
 /** Se recuerda entre repintados del paso. */
 export const selectorAbierto = { si: false };
-const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
+export const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
 
 function nombreFoto(f: string, n: number): string {
   const cual = f.slice(f.indexOf('/') + 1);
@@ -267,7 +267,7 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
       `<div class="orden">${c.orden.map((b, i) => `<div data-orden="${b}"><span class="agarre">${ICONOS.agarre}</span><b>${t(b)}</b><button class="flecha" data-subir="${b}" aria-label="${t('subir_x', { x: t(b) })}"${i ? '' : ' disabled'}>${ICONOS.subir}</button><button role="switch" aria-label="${t('mostrar_x', { x: t(b) })}" aria-checked="${!c.ocultos.includes(b)}" data-ocultar="${b}"><i></i></button></div>`).join('')}</div>
       ${deConfig(c, 'menu', 'menu_izq', [['expande', 'menu_expande'], ['abierto', 'menu_abierto'], ['chico', 'menu_chico']])}
       ${deConfig(c, 'lista', 'listas', [['comoda', 'comodas'], ['compacta', 'compactas']])}
-      ${llaves(c, 'se_ve', ['titulo', 'datos', 'buscador', 'boton_perfil', 'boton_fondo', 'personaje', 'hora'])}`,
+      ${llaves(c, 'se_ve', ['titulo', 'datos', 'buscador', 'boton_perfil', 'boton_fondo', 'hora'])}`,
   },
   {
     nombre: 'paso_movimiento',

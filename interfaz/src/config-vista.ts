@@ -1,3 +1,4 @@
+import { LARGO_BOTON, aCodigo } from './aspecto.ts';
 import type { Config } from './config.ts';
 import type { Espacio, Nueva } from './nucleo.ts';
 import { AUTORES } from './escenas.ts';
@@ -18,6 +19,7 @@ export interface Datos {
   espacio: Espacio | undefined;
   /** Memoria de la PC, en GB. */
   ram: number;
+  copias: () => string;
   /** Hay una configuración anterior para recuperar. */
   deshacer: boolean;
 }
@@ -44,6 +46,29 @@ const memoria = ({ config: c, ram }: Datos): string => `<fieldset><legend>${t('m
   <div class="llaves"><button type="button" role="switch" data-memoria-general aria-checked="${c.memoria === null}"><b>${t('memoria_auto')}</b><i></i></button></div>
   ${c.memoria === null ? '' : `<label class="volumen"><input type="range" data-campo="memoria" min="1" max="${Math.max(2, Math.floor(ram * 0.75))}" step="0.5" value="${c.memoria}" aria-label="${t('memoria')}"><output>${t('mb_n', { n: c.memoria })}</output></label>`}
   <p class="nota">${c.memoria === null ? t('memoria_auto_nota') : t('memoria_nota', { n: ram })}</p></fieldset>`;
+
+const barra = (clave: 'oscuro' | 'borroso', titulo: Clave, hasta: number, valor: number): string =>
+  `<label class="barra-de"><b>${t(titulo)}</b><input type="range" data-campo="${clave}" min="0" max="${hasta}" step="1" value="${valor}"></label>`;
+
+const fondo = (d: Datos): string => `${dePaso('paso_fondo')(d)}
+  ${d.config.fondo === 'rotan' ? deConfig(d.config, 'rota', 'cada_cuanto', [['12', 'rota_12'], ['60', 'rota_60'], ['300', 'rota_300'], ['abrir', 'rota_abrir']]) : ''}
+  <fieldset><legend>${t('como_se_ve_foto')}</legend>${barra('oscuro', 'oscurecer', 100, d.config.oscuro)}${barra('borroso', 'desenfocar', 20, d.config.borroso)}</fieldset>`;
+
+const letra = ({ config: c }: Datos): string => `${deConfig(c, 'letra', 'letra_tipo', [['knokim', 'letra_knokim'], ['moderna', 'letra_moderna'], ['maquina', 'letra_maquina'], ['libro', 'letra_libro']])}
+  ${deConfig(c, 'tamLetra', 'letra_tam', [['chica', 'tam_chica'], ['normal', 'tam_normal'], ['grande', 'tam_grande'], ['enorme', 'tam_enorme']])}<p class="nota">${t('letra_tam_nota')}</p>`;
+
+const botonJugar = ({ config: c }: Datos): string => `<fieldset><legend>${t('boton_dice')}</legend>${campo('botonTexto', 'boton_texto', c.botonTexto, `maxlength="${LARGO_BOTON}" placeholder="${t('jugar')}"`)}</fieldset>
+  ${deConfig(c, 'botonForma', 'boton_forma', [['tecla', 'forma_tecla'], ['plana', 'forma_plana'], ['pastilla', 'forma_pastilla']])}
+  ${deConfig(c, 'botonTam', 'tamano', [['chico', 'tam_chico'], ['normal', 'tam_normal'], ['grande', 'tam_grande']])}`;
+
+const personaje = ({ config: c }: Datos): string => `${llaves(c, 'se_ve', ['personaje'])}
+  ${c.apagados.includes('personaje') ? '' : `${deConfig(c, 'pose', 'pose', [['parado', 'pose_parado'], ['saluda', 'pose_saluda'], ['camina', 'pose_camina'], ['sentado', 'pose_sentado']])}${deConfig(c, 'lado', 'lado', [['derecha', 'lado_derecha'], ['izquierda', 'lado_izquierda']])}`}`;
+
+const pasar = ({ config: c, deshacer }: Datos): string => `${deshacer ? `<div class="hecho" role="status"><b>${t('aspecto_puesto')}</b><button class="plano gris" data-deshacer-config>${t('deshacer')}</button></div>` : ''}
+  <fieldset><legend>${t('tu_codigo')}</legend><div class="codigo"><code>${aCodigo(c)}</code><button class="plano resalta" data-copiar-aspecto>${t('copiar')}</button></div><p class="nota">${t('tu_codigo_d')}</p></fieldset>
+  <form class="fila-campo" data-poner-aspecto><label><b>${t('poner_codigo')}</b><input name="codigo" autocomplete="off" spellcheck="false" placeholder="KNOKIM-" required></label><button class="plano gris">${t('poner_aspecto')}</button></form>
+  <form class="fila-campo" data-guardar-aspecto><label><b>${t('guardar_aspecto')}</b><input name="nombre" maxlength="30" autocomplete="off" placeholder="${t('guardar_aspecto_ej')}" required></label><button class="plano gris">${t('guardar')}</button></form>
+  ${c.guardados.length ? `<div class="guardados">${c.guardados.map((g, i) => `<div class="opcion"><b>${limpiar(g.nombre)}</b><div class="acciones"><button class="plano gris" data-usar-aspecto="${i}">${t('poner_aspecto')}</button><button class="plano" data-quitar-aspecto="${i}">${t('quitar')}</button></div></div>`).join('')}</div>` : ''}`;
 
 const juego = ({ config: c }: Datos): string => `${deConfig(c, 'jugar', 'boton_jugar', [['menu', 'jugar_menu'], ['mundo', 'jugar_mundo'], ['servidor', 'jugar_servidor']])}
   ${deConfig(c, 'alJugar', 'mientras', [['duerme', 'duerme'], ['cierra', 'cierra'], ['queda', 'queda']])}
@@ -99,14 +124,19 @@ export const SECCIONES: Seccion[] = [
   { id: 'resumen', grupo: 'grupo_cuenta', nombre: 'resumen_anio', texto: 'resumen_texto', html: () => `<button class="tecla" data-anio>${t('ver_resumen')}</button>` },
   { id: 'color', grupo: 'grupo_aspecto', nombre: 'paso_color', texto: 'color_texto', mira: true, html: dePaso('paso_color') },
   { id: 'esquinas', grupo: 'grupo_aspecto', nombre: 'esquinas', texto: 'esquinas_d', mira: true, html: ({ config: c }) => deConfig(c, 'esquinas', 'esquinas', [['rectas', 'esq_rectas'], ['suaves', 'esq_suaves'], ['redondas', 'esq_redondas']]) },
-  { id: 'fondo', grupo: 'grupo_aspecto', nombre: 'paso_fondo', texto: 'fondo_texto', mira: true, html: dePaso('paso_fondo') },
+  { id: 'fondo', grupo: 'grupo_aspecto', nombre: 'paso_fondo', texto: 'fondo_texto', mira: true, html: fondo },
+  { id: 'letra', grupo: 'grupo_aspecto', nombre: 'letra', texto: 'letra_d', mira: true, html: letra },
+  { id: 'boton', grupo: 'grupo_aspecto', nombre: 'boton_portada', texto: 'boton_portada_d', mira: true, html: botonJugar },
+  { id: 'personaje', grupo: 'grupo_aspecto', nombre: 'personaje', texto: 'personaje_d', mira: true, html: personaje },
   { id: 'portada', grupo: 'grupo_aspecto', nombre: 'paso_portada', texto: 'portada_texto', mira: true, html: (d) => `${dePaso('paso_portada')(d)}${llaves(d.config, 'servidores', ['ping'])}` },
   { id: 'movimiento', grupo: 'grupo_aspecto', nombre: 'paso_movimiento', texto: 'mov_texto', mira: true, html: dePaso('paso_movimiento') },
   { id: 'sonido', grupo: 'grupo_aspecto', nombre: 'paso_sonido', texto: 'son_texto', html: dePaso('paso_sonido') },
   { id: 'icono', grupo: 'grupo_aspecto', nombre: 'icono', texto: 'icono_texto', html: ({ config: c }) => htmlIcono(c) },
+  { id: 'pasar', grupo: 'grupo_aspecto', nombre: 'pasar_aspecto', texto: 'pasar_aspecto_d', mira: true, html: pasar },
   { id: 'juego', grupo: 'grupo_minecraft', nombre: 'al_jugar', texto: 'juego_texto', html: juego },
   { id: 'memoria', grupo: 'grupo_minecraft', nombre: 'memoria_java', texto: 'memoria_java_d', html: memoriaYJava },
   { id: 'mods', grupo: 'grupo_minecraft', nombre: 'mods', texto: 'mods_texto', html: ({ config: c }) => `${opciones(t('dependencias'), 'data-clave="dependencias"', c.dependencias, [['preguntar', t('dep_preguntar'), t('dep_preguntar_d')], ['solas', t('dep_solas'), t('dep_solas_d')]])}${llaves(c, 'avisos', ['avisos_mods', 'opcionales'])}` },
+  { id: 'copias', grupo: 'grupo_minecraft', nombre: 'copia_mundos', texto: 'copia_mundos_d', html: (d) => d.copias() },
   { id: 'traer', grupo: 'grupo_minecraft', nombre: 'traer_otro', texto: 'traer_texto', html: () => `<button class="tecla" data-nav="traer">${t('elegir_que_traer')}</button>` },
   { id: 'idioma', grupo: 'grupo_knokim', nombre: 'paso_idioma', texto: 'idioma_texto', html: dePaso('paso_idioma') },
   { id: 'espacio', grupo: 'grupo_knokim', nombre: 'espacio', texto: 'espacio_texto', html: espacio },

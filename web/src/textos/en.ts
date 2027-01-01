@@ -96,7 +96,7 @@ export const en: Textos = {
     ['Fabric, Forge, NeoForge and Quilt', 'They install themselves when you create a profile, on any version that has them.'],
     ['Year in review', 'How much you played, in which worlds and what you achieved. It’s made on your PC and sent to no one.'],
     ['Several accounts', 'Switch between them without signing in again.'],
-    ['Your way', 'Background, sounds, home screen order, size, corners and the taskbar icon.'],
+    ['Your way', 'Font, Play button, background, character and home screen order. Each profile can have its own color, and your look travels as a code.'],
   ],
 
   memoria_titulo: 'Opens in 0.05 seconds',
@@ -126,6 +126,7 @@ export const en: Textos = {
     ['What is Knokim?', 'A free, open source Minecraft Java launcher for Windows. It keeps your profiles, worlds, servers and Modrinth mods in one place, and drops to 26 MB of memory while you play.'],
     ['Do I need to own Minecraft?', 'Yes. You sign in with the Microsoft account you bought it with. Without an account, Knokim won’t start the game.'],
     ['What happens to my worlds in the other launcher?', 'They stay where they are. Knokim copies the ones you pick from the official launcher, Modrinth App, CurseForge, Prism, MultiMC, ATLauncher or GDLauncher and works on the copy, so you can keep using the other one.'],
+    ['Can I back up my worlds?', 'Yes. Pick another drive or your cloud folder, such as OneDrive or Google Drive, and Knokim copies the worlds that changed when you close the game. A restored world shows up as a separate one, so it never replaces yours.'],
     ['Does Knokim see my password?', 'No. You type it on Microsoft’s page. Knokim receives a permission to start the game, which is kept encrypted on your PC.'],
     ['Which versions does it run?', 'The ones Mojang publishes, including old ones and snapshots. Each profile can use Fabric, Forge, NeoForge or Quilt.'],
     ['Does it have CurseForge mods?', 'No, mods come from Modrinth. You can open a CurseForge modpack from its .zip file. Knokim builds the profile and shows you which mods to download by hand.'],

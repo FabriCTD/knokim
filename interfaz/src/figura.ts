@@ -151,6 +151,8 @@ export function retrato(img: HTMLImageElement, fina: boolean, a: HTMLCanvasEleme
   for (const [x, y, w, h, dx, dy] of partes) g.drawImage(s, x, y, w, h, dx, dy, w, h);
 }
 
+export type Pose = 'parado' | 'saluda' | 'camina' | 'sentado';
+
 const INICIO = { giro: -0.45, alto: 0.12 };
 
 export class Figura {
@@ -173,6 +175,7 @@ export class Figura {
   private turno = 0;
   private mira: { a: [number, number]; va: [number, number] } | undefined;
   private seVe = true;
+  private pose: Pose = 'parado';
 
   constructor(private readonly quieto: () => boolean) {
     const gl = this.lienzo.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
@@ -293,6 +296,11 @@ export class Figura {
     this.pintar();
   }
 
+  posarComo(p: Pose): void {
+    this.pose = p;
+    this.pintar();
+  }
+
   set visible(si: boolean) {
     this.seVe = si;
     if (si) this.pintar();
@@ -344,23 +352,25 @@ export class Figura {
     const q = this.quieto() ? 0 : 1;
     const aire = Math.sin(t * 1.7) * q;
     const s = t - this.saludo;
-    const sube = s < 1.8 ? Math.min(1, s * 5) * Math.min(1, (1.8 - s) * 5) : 0;
-    const salto = s < 0.45 ? Math.sin((s / 0.45) * Math.PI) * 4 : 0;
+    const sube = this.pose === 'saluda' ? 1 : s < 1.8 ? Math.min(1, s * 5) * Math.min(1, (1.8 - s) * 5) : 0;
+    const sentado = this.pose === 'sentado';
+    const paso = this.pose === 'camina' ? (q ? Math.sin(t * 5.2) : 0.8) * 0.62 : 0;
+    const salto = s < 0.45 && !sentado ? Math.sin((s / 0.45) * Math.PI) * 4 : 0;
     // El cuello no da para mirar atrás: lo que gira el cuerpo se descuenta hasta donde llega.
     const cabeza = this.mira ? Math.max(-1.2, Math.min(1.2, this.mira.va[0] - Math.atan2(Math.sin(this.giro), Math.cos(this.giro)))) : Math.sin(t * 0.6) * 0.14 * q * (1 - sube);
     const g: [x: number, y: number, z: number][] = [
       [aire * 0.03 - sube * 0.08 + (this.mira?.va[1] ?? 0), cabeza, sube * 0.1],
       [0, 0, 0],
-      [-aire * 0.07 * (1 - sube), 0, -0.07 - aire * 0.02 - sube * (2.5 + Math.sin(s * 15) * 0.28)],
-      [aire * 0.07, 0, 0.07 + aire * 0.02],
-      [0.02, 0, -0.01],
-      [-0.02, 0, 0.01],
+      [(paso - aire * 0.07 - (sentado ? 0.35 : 0)) * (1 - sube), 0, -0.07 - aire * 0.02 - sube * (2.5 + Math.sin((this.pose === 'saluda' ? t * 0.55 * q : s) * 15) * 0.28)],
+      [aire * 0.07 - paso - (sentado ? 0.35 : 0), 0, 0.07 + aire * 0.02],
+      sentado ? [-1.42, 0.16, 0] : [0.02 - paso, 0, -0.01],
+      sentado ? [-1.42, -0.16, 0] : [-0.02 + paso, 0, 0.01],
       [-0.16 - aire * 0.04 - salto * 0.09, Math.PI, 0],
       [0, 0, 0],
     ];
     return g.map(([x, y, z], i) => {
       const [ex, ey, ez] = EJES[i]!;
-      const eje = mover(ex, ey + (i === 7 ? 0 : salto), ez);
+      const eje = mover(ex, ey + (i === 7 ? 0 : sentado ? -9.5 : salto), ez);
       // La capa se da vuelta antes de inclinarse: lo de afuera mira para atrás.
       return i === 6 ? por(por(eje, girarX(-x)), girarY(y)) : por(por(por(eje, girarY(y)), girarZ(z)), girarX(x));
     });
