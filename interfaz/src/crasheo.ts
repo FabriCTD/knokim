@@ -26,7 +26,14 @@ export async function mostrarCrasheo(perfil: Tarjeta, d: Diagnostico): Promise<S
   const quedan = d.problemas.map((p) => ({ ...p, arreglos: [...p.arreglos] }));
   const seguro = quedan.every((p) => p.certeza === 'seguro');
   const puntos = seguro ? [] : await pedir('listar_puntos', { perfil: perfil.id }).catch(() => []);
-  const punto = puntos.find((x) => x.motivo !== 'busqueda');
+  // El más nuevo que cambie algo: volver a lo mismo que ya falla no arregla nada.
+  let punto: Punto | undefined;
+  for (const x of puntos.filter((y) => y.motivo !== 'busqueda').slice(0, 5)) {
+    const c = await pedir('mirar_punto', { perfil: perfil.id, id: x.id }).catch(() => null);
+    if (!c || (!c.vuelven.length && !c.se_van.length && !c.config)) continue;
+    punto = x;
+    break;
+  }
   let haciendo = '';
   let error = '';
 
@@ -47,7 +54,7 @@ export async function mostrarCrasheo(perfil: Tarjeta, d: Diagnostico): Promise<S
       ${seguro || (perfil.mods < 2 && !punto) ? '' : `<h3>${t('tambien_podes')}</h3><ul>${perfil.mods > 1 ? `<li><span><b>${t('culpable_titulo')}</b><small>${t('culpable_corto')}</small></span><button type="button" class="plano gris" data-culpable${nada}>${t('buscar')}</button></li>` : ''}${punto ? `<li><span><b>${t('volver_atras')}</b><small>${limpiar(`${ponerMotivo(punto)}, ${momento(punto.fecha)}`)}</small></span><button type="button" class="plano gris" data-punto${nada}>${t('volver_aca')}</button></li>` : ''}</ul>`}
       <details><summary>${t('ver_detalle')}</summary><pre>${limpiar(d.detalle || t('sin_detalle'))}</pre><button type="button" class="plano gris" data-copiar>${t('copiar')}</button></details></div>
       <p class="nota" role="status">${limpiar(error || haciendo || (apaga ? t('apagar_aviso') : t('se_puede_volver')))}</p>
-      <div class="dialogo-pie"><button class="plano" value="">${t('cerrar')}</button><button type="button" class="plano resalta" data-principal${nada}>${limpiar(principal)}</button></div>`;
+      <div class="dialogo-pie"><button class="plano" value="">${t('cerrar')}</button><button type="button" class="plano resalta" data-principal${haciendo ? ' aria-busy="true" disabled' : ''}>${limpiar(haciendo || principal)}</button></div>`;
   };
 
   const r = await mostrar('', (dialogo) => {
@@ -73,7 +80,7 @@ export async function mostrarCrasheo(perfil: Tarjeta, d: Diagnostico): Promise<S
     };
     const aplicar = async (p: Problema, a: Arreglo): Promise<boolean> => {
       try {
-        await hacer(`${nombreDe(a, p)}…`, () => pedir('arreglar', { perfil: perfil.id, arreglo: a }));
+        await hacer(nombreDe(a, p), () => pedir('arreglar', { perfil: perfil.id, arreglo: a }));
         quedan.splice(quedan.indexOf(p), 1);
         return true;
       } catch (e) {

@@ -1,6 +1,6 @@
 import { type Gustos, elegir, iconoModrinth, instalarConPlan, queLeFalta, quienLoUsa } from './dialogo.ts';
 import { FichaMod } from './ficha-mod.ts';
-import { avisar, llano, todos, uno } from './dom.ts';
+import { avisar, esperar, llano, todos, uno } from './dom.ts';
 import { Lista } from './lista.ts';
 import { type Hallazgo, type Mod, type Novedad, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { cifra, limpiar, t } from './textos.ts';
@@ -49,12 +49,15 @@ export class PantallaMods {
     });
   }
 
-  async abrir(p: Tarjeta, lado: Lado = 'instalados'): Promise<void> {
+  /** Con `archivo`, entra directo a la ficha de ese mod si vino de Modrinth. */
+  async abrir(p: Tarjeta, lado: Lado = 'instalados', archivo?: string): Promise<void> {
     this.perfil = p;
     this.mods = [];
     this.lado = p.loader === 'vanilla' ? 'instalados' : lado;
     this.ir(this.lado);
     await this.recargar();
+    const proyecto = archivo && this.perfil === p && this.mods.find((m) => m.archivo === archivo)?.origen?.proyecto;
+    if (proyecto) this.verFicha(proyecto, archivo);
   }
 
   private verFicha(proyecto: string, archivo?: string): void {
@@ -164,7 +167,7 @@ export class PantallaMods {
     const nueva = this.novedades(this.perfil!.id)?.find((n) => n.archivo === m.archivo);
     return `<div class="hoja${m.activo ? '' : ' apagada'}"><button class="a-ficha" data-ficha="${limpiar(m.origen?.proyecto ?? '')}" data-archivo="${limpiar(m.archivo)}">${dibujo(imagen('mod', [this.perfil!.id, m.archivo]), nombre)}<span><b>${limpiar(nombre)}</b><small>${falta ? `<em>${limpiar(t('faltan_x', { x: falta }))}</em>` : limpiar(v)}${m.origen?.fijo ? ` <em>${t('fijo')}</em>` : ''}</small></span></button>
       ${falta && m.origen ? `<button class="plano resalta" data-arreglar="${limpiar(m.origen.proyecto)}" data-version="${limpiar(m.origen.version)}">${t('instalar_falta')}</button>` : ''}
-      ${nueva ? `<button class="plano resalta" data-subir-mod="${limpiar(nueva.proyecto)}" data-version="${limpiar(nueva.version)}"${this.instalando.has(nueva.proyecto) ? ' disabled' : ''}>${t(this.instalando.has(nueva.proyecto) ? 'instalando' : 'actualizar')}</button>` : ''}
+      ${nueva ? `<button class="plano resalta" data-subir-mod="${limpiar(nueva.proyecto)}" data-version="${limpiar(nueva.version)}"${this.instalando.has(nueva.proyecto) ? ' aria-busy="true" disabled' : ''}>${t(this.instalando.has(nueva.proyecto) ? 'instalando' : 'actualizar')}</button>` : ''}
       <button class="solo" data-quitar="${limpiar(m.archivo)}" aria-label="${limpiar(t('quitar_x', { x: nombre }))}">${ICONOS.borrar}</button>
       <button role="switch" aria-checked="${m.activo}" data-activar="${limpiar(m.archivo)}" aria-label="${limpiar(t('activar_x', { x: nombre }))}"><i></i></button></div>`;
   }
@@ -173,7 +176,7 @@ export class PantallaMods {
     const puesto = this.mods.some((m) => m.origen?.proyecto === h.project_id);
     const va = this.instalando.has(h.project_id);
     return `<div class="hoja alta"><button class="a-ficha" data-ficha="${limpiar(h.project_id)}">${dibujo(iconoModrinth(h.icon_url), h.title)}<span><b>${limpiar(h.title)} <small>${limpiar(t('de_autor', { autor: h.author }))}</small></b><small>${limpiar(h.description)}</small></span></button><small class="cuenta">${t('descargas', { n: cifra(h.downloads) })}</small>
-      <button class="plano resalta" data-instalar="${limpiar(h.project_id)}"${puesto || va ? ' disabled' : ''}>${t(puesto ? 'instalado' : va ? 'instalando' : 'instalar')}</button></div>`;
+      <button class="plano resalta" data-instalar="${limpiar(h.project_id)}"${puesto ? ' disabled' : va ? ' aria-busy="true" disabled' : ''}>${t(puesto ? 'instalado' : va ? 'instalando' : 'instalar')}</button></div>`;
   }
 
   private async alternar(archivo: string, b: HTMLElement): Promise<void> {
@@ -236,8 +239,7 @@ export class PantallaMods {
     if (this.instalando.has(proyecto)) return;
     this.instalando.add(proyecto);
     for (const b of todos(`[data-instalar="${proyecto}"], [data-subir-mod="${proyecto}"]`, this.caja) as HTMLButtonElement[]) {
-      b.disabled = true;
-      b.textContent = t('instalando');
+      esperar(b, t('instalando'));
     }
     try {
       const n = await instalarConPlan(this.perfil!.id, [{ proyecto, version: v }], this.gustos());

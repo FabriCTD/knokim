@@ -1,9 +1,10 @@
 import { listen } from '@tauri-apps/api/event';
+import { open } from '@tauri-apps/plugin-dialog';
 import { avisar, llano, uno } from './dom.ts';
 import { Lista } from './lista.ts';
 import { type Avance, type Pieza, type Propuesta, type TipoPieza, explicar, imagen, pedir } from './nucleo.ts';
 import { type Clave, fecha, limpiar, peso, t } from './textos.ts';
-import { ICONOS, dibujo, version } from './vista.ts';
+import { ICONOS, dibujo, versionConLogo } from './vista.ts';
 
 const GRUPOS: { nombre: Clave; tipos: TipoPieza[] }[] = [
   { nombre: 'mundos', tipos: ['mundo'] },
@@ -15,6 +16,17 @@ const GRUPOS: { nombre: Clave; tipos: TipoPieza[] }[] = [
 ];
 const FIJOS: Partial<Record<TipoPieza, [Clave, Clave]>> = { ajustes: ['pieza_ajustes', 'pieza_ajustes_d'], config: ['pieza_config', 'pieza_config_d'], capturas: ['pieza_capturas', 'pieza_capturas_d'] };
 
+const LAUNCHERS: Record<Exclude<Propuesta['de'], 'oficial'>, [string, string]> = {
+  modrinth: ['Modrinth App', 'modrinth.svg'],
+  prism: ['Prism', 'prism.svg'],
+  curseforge: ['CurseForge', 'curseforge.svg'],
+  multimc: ['MultiMC', 'multimc.png'],
+  atlauncher: ['ATLauncher', 'atlauncher.svg'],
+  gdlauncher: ['GDLauncher', 'gdlauncher.svg'],
+};
+
+const de = (p: Propuesta): string => (p.de === 'oficial' ? t('de_oficial') : `${t('de_launcher', { x: LAUNCHERS[p.de][0] })} <img class="logo-loader" src="launchers/${LAUNCHERS[p.de][1]}" alt="">`);
+
 /** Traer de otro launcher: se elige cada mundo, mod y servidor por separado. */
 export class PantallaTraer {
   private propuestas: Propuesta[] | undefined;
@@ -24,6 +36,7 @@ export class PantallaTraer {
   private grupo = 0;
   private texto = '';
   private copiando = false;
+  private primera = false;
   private lista: Lista<number> | undefined;
 
   constructor(private readonly caja: HTMLElement, private readonly listo: (id: string | undefined) => Promise<void>, private readonly deCero: () => void) {
@@ -55,6 +68,7 @@ export class PantallaTraer {
       } else if ('traer' in d) void this.traer();
       else if ('parar' in d) void pedir('cancelar_traer', {});
       else if ('deCero' in d) this.deCero();
+      else if ('otraCarpeta' in d) void this.otraCarpeta();
     });
     caja.addEventListener('input', (e) => {
       const c = e.target as HTMLInputElement;
@@ -76,8 +90,8 @@ export class PantallaTraer {
     this.buscando ??= pedir('mirar_otros', {}).then(
       (v) => {
         this.propuestas = v;
-        // Un perfil sin mundos suele ser una prueba vieja: arranca apagado.
-        this.van = v.map((p, i) => (p.piezas.some((x) => x.tipo === 'mundo') ? this.todas(i) : new Set()));
+        // Un perfil sin mundos suele ser una prueba vieja: arranca apagado. Afuera del oficial puede ser un modpack sin estrenar.
+        this.van = v.map((p, i) => (p.de !== 'oficial' || p.piezas.some((x) => x.tipo === 'mundo') ? this.todas(i) : new Set()));
         return v;
       },
       (e: unknown) => {
@@ -88,7 +102,26 @@ export class PantallaTraer {
     return this.buscando;
   }
 
+  private async otraCarpeta(): Promise<void> {
+    const carpeta = await open({ directory: true, title: t('otra_carpeta') });
+    if (typeof carpeta !== 'string' || !this.caja.querySelector('.traer')) return;
+    try {
+      const antes = this.propuestas?.length ?? 0;
+      const v = await pedir('mirar_carpeta', { carpeta });
+      if (v.length === antes) return avisar(t('nada_en_carpeta'));
+      this.propuestas = v;
+      for (let i = antes; i < v.length; i++) this.van.push(this.todas(i));
+      this.buscando = Promise.resolve(v);
+      [this.cual, this.grupo] = [antes, 0];
+      this.armar();
+      uno('.origen[data-elegido=true]', this.caja).scrollIntoView({ block: 'nearest' });
+    } catch (e) {
+      avisar(explicar(e));
+    }
+  }
+
   async abrir(primera: boolean): Promise<void> {
+    this.primera = primera;
     if (!primera && !this.copiando) this.buscando = undefined;
     [this.cual, this.grupo, this.texto] = [0, 0, ''];
     this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('traer_titulo')}</h1><p>${t('traer_texto')}</p></div>
@@ -97,17 +130,18 @@ export class PantallaTraer {
       const v = await this.buscar();
       const caja = this.caja.querySelector('.traer');
       if (!caja) return;
-      if (!v.length) {
-        caja.innerHTML = `<p class="nota">${t('nada_que_traer')}</p><div><button class="plano gris" data-de-cero>${t('crear_perfil')}</button></div>`;
-        return;
-      }
-      caja.innerHTML = `<div class="traer-lados"><div class="origenes"></div><div class="columna detalle"></div></div>
-        <div class="traer-pie"><i></i><p role="status"></p>${primera ? `<button class="plano" data-de-cero>${t('empezar_de_cero')}</button>` : ''}<button class="tecla" data-traer></button></div>`;
-      this.pintar();
+      if (v.length) this.armar();
+      else caja.innerHTML = `<p class="nota">${t('nada_que_traer')}</p><div><button class="plano gris" data-otra-carpeta>${t('otra_carpeta')}</button> <button class="plano gris" data-de-cero>${t('crear_perfil')}</button></div>`;
     } catch (e) {
       const nota = this.caja.querySelector('.traer .nota');
       if (nota) nota.textContent = explicar(e);
     }
+  }
+
+  private armar(): void {
+    uno('.traer', this.caja).innerHTML = `<div class="traer-lados"><div class="origenes"></div><div class="columna detalle"></div></div>
+      <div class="traer-pie"><i></i><p role="status"></p><button class="plano gris" data-otra-carpeta>${t('otra_carpeta')}</button>${this.primera ? `<button class="plano" data-de-cero>${t('empezar_de_cero')}</button>` : ''}<button class="tecla" data-traer></button></div>`;
+    this.pintar();
   }
 
   private todas(i: number): Set<number> {
@@ -134,7 +168,8 @@ export class PantallaTraer {
     uno('.detalle', this.caja).innerHTML = `<label class="grande"><input data-nombre-traer maxlength="60" value="${limpiar(p.nombre)}" aria-label="${t('nombre')}" autocomplete="off" spellcheck="false"></label>
       <div class="lados" role="tablist">${GRUPOS.map((g, i) => (this.delGrupo(i).length ? `<button role="tab" data-grupo="${i}" aria-selected="${i === this.grupo}">${t(g.nombre)} <small></small></button>` : '')).join('')}</div>
       <div class="mandos"><label class="campo">${ICONOS.buscar}<input type="text" data-filtro-traer autocomplete="off" spellcheck="false" placeholder="${t('filtrar')}" aria-label="${t('filtrar')}"></label><button class="plano gris" data-todas></button></div><div class="hojas"></div>`;
-    this.lista = new Lista<number>(uno('.hojas', this.caja), 60, (n) => this.fila(n));
+    // La lista anterior puede dibujar una vez más cuando ya se cambió de perfil.
+    this.lista = new Lista<number>(uno('.hojas', this.caja), 60, (n) => (this.piezas[n] ? this.fila(n) : ''));
     this.refrescar(true);
   }
 
@@ -150,7 +185,7 @@ export class PantallaTraer {
     uno('.origenes', this.caja).innerHTML = propuestas
       .map((p, i) => {
         const s = this.van[i]!;
-        return `<div class="origen" data-elegido="${i === this.cual}"><button data-cual="${i}" aria-pressed="${i === this.cual}"><b>${limpiar(p.nombre)}</b><small>${version(p)}, ${t(p.de === 'prism' ? 'de_prism' : 'de_oficial')}</small><small>${s.size ? peso(this.tam(i)) : t('no_va')}</small></button><button role="switch" data-lleva="${i}" aria-checked="${s.size > 0}" aria-label="${limpiar(t('traer_x', { x: p.nombre }))}"><i></i></button></div>`;
+        return `<div class="origen" data-elegido="${i === this.cual}"><button data-cual="${i}" aria-pressed="${i === this.cual}"><b>${limpiar(p.nombre)}</b><small>${versionConLogo(p)}, ${de(p)}</small><small>${s.size ? peso(this.tam(i)) : t('no_va')}</small></button><button role="switch" data-lleva="${i}" aria-checked="${s.size > 0}" aria-label="${limpiar(t('traer_x', { x: p.nombre }))}"><i></i></button></div>`;
       })
       .join('');
     const van = propuestas.flatMap((_, i) => (this.van[i]!.size ? [i] : []));

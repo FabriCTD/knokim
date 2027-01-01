@@ -1,7 +1,7 @@
 import { open } from '@tauri-apps/plugin-dialog';
 import { type Gustos, iconoModrinth, instalarConPlan } from './dialogo.ts';
 import { FichaMod } from './ficha-mod.ts';
-import { avisar, llano, uno } from './dom.ts';
+import { avisar, esperar, llano, uno } from './dom.ts';
 import { Lista } from './lista.ts';
 import { type Contenido, type Hallazgo, type Mod, type PiezaPuesta, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { cifra, limpiar, t } from './textos.ts';
@@ -191,7 +191,7 @@ export class PantallaContenido {
     const puesto = this.hay.piezas.some((x) => x.origen?.proyecto === h.project_id);
     const va = this.instalando.has(h.project_id);
     return `<div class="hoja alta"><button class="a-ficha" data-mirar="${limpiar(h.project_id)}">${dibujo(iconoModrinth(h.icon_url), h.title)}<span><b>${limpiar(h.title)} <small>${limpiar(t('de_autor', { autor: h.author }))}</small></b><small>${limpiar(h.description)}</small></span></button><small class="cuenta">${t('descargas', { n: cifra(h.downloads) })}</small>
-      <button class="plano resalta" data-bajar="${limpiar(h.project_id)}"${puesto || va ? ' disabled' : ''}>${t(puesto ? 'instalado' : va ? 'instalando' : 'instalar')}</button></div>`;
+      <button class="plano resalta" data-bajar="${limpiar(h.project_id)}"${puesto ? ' disabled' : va ? ' aria-busy="true" disabled' : ''}>${t(puesto ? 'instalado' : va ? 'instalando' : 'instalar')}</button></div>`;
   }
 
   private tocar(e: Event): void {
@@ -234,12 +234,17 @@ export class PantallaContenido {
   }
 
   private async ponerMod(b: HTMLButtonElement): Promise<void> {
-    b.disabled = true;
+    const decia = b.textContent ?? '';
+    esperar(b, t('instalando'));
     await this.hacer(async () => {
       const n = await instalarConPlan(this.perfil!.id, [{ proyecto: this.hay.falta!, version: null }], this.gustos());
       if (n) avisar(t('puestos', { n }));
     });
-    b.disabled = false;
+    if (b.isConnected) {
+      b.removeAttribute('aria-busy');
+      b.disabled = false;
+      b.textContent = decia;
+    }
     await this.cambio();
   }
 
@@ -266,7 +271,7 @@ export class PantallaContenido {
     if (this.instalando.has(proyecto)) return;
     this.instalando.add(proyecto);
     const b = this.raiz.querySelector<HTMLButtonElement>(`[data-bajar="${proyecto}"]`);
-    if (b) [b.disabled, b.textContent] = [true, t('instalando')];
+    if (b) esperar(b, t('instalando'));
     await this.hacer(async () => {
       try {
         await pedir('instalar_contenido', { perfil: this.perfil!.id, clase: this.clase, mundo: this.mundo, proyecto, version: v });

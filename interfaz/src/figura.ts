@@ -150,6 +150,8 @@ export class Figura {
   private antes = 0;
   private pedido = 0;
   private turno = 0;
+  private mira: { a: [number, number]; va: [number, number] } | undefined;
+  private seVe = true;
 
   constructor(private readonly quieto: () => boolean) {
     const gl = this.lienzo.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true });
@@ -264,6 +266,17 @@ export class Figura {
     this.pintar();
   }
 
+  /** Gira la cabeza hacia un punto, de -1 a 1 en cada eje. Sin punto, mira a su alrededor. */
+  mirar(x: number, y: number): void {
+    this.mira = { a: [x * 1.05, y * 0.6], va: this.mira?.va ?? [0, 0] };
+    this.pintar();
+  }
+
+  set visible(si: boolean) {
+    this.seVe = si;
+    if (si) this.pintar();
+  }
+
   saludar(): void {
     if (this.quieto()) return;
     this.giro = INICIO.giro;
@@ -287,12 +300,18 @@ export class Figura {
     this.pedido = 0;
     const paso = Math.min(0.05, t - this.antes);
     this.antes = t;
-    if (!this.lista || !this.lienzo.isConnected || document.hidden) return;
+    if (!this.lista || !this.seVe || !this.lienzo.isConnected || document.hidden) return;
     const arrastra = this.lienzo.matches(':active');
     if (!arrastra) {
       this.giro += this.impulso;
       this.impulso *= Math.exp(-paso * 5);
       this.vuelta *= Math.exp(-paso * 6);
+    }
+    if (this.mira) {
+      const { a, va } = this.mira;
+      const k = this.quieto() ? 1 : 1 - Math.exp(-paso * 9);
+      va[0] += (a[0] - va[0]) * k;
+      va[1] += (a[1] - va[1]) * k;
     }
     this.dibujar(t);
     if (!this.quieto() || Math.abs(this.impulso) > 0.0005) this.pintar();
@@ -304,8 +323,10 @@ export class Figura {
     const s = t - this.saludo;
     const sube = s < 1.8 ? Math.min(1, s * 5) * Math.min(1, (1.8 - s) * 5) : 0;
     const salto = s < 0.45 ? Math.sin((s / 0.45) * Math.PI) * 4 : 0;
+    // El cuello no da para mirar atrás: lo que gira el cuerpo se descuenta hasta donde llega.
+    const cabeza = this.mira ? Math.max(-1.2, Math.min(1.2, this.mira.va[0] - Math.atan2(Math.sin(this.giro), Math.cos(this.giro)))) : Math.sin(t * 0.6) * 0.14 * q * (1 - sube);
     const g: [x: number, y: number, z: number][] = [
-      [aire * 0.03 - sube * 0.08, Math.sin(t * 0.6) * 0.14 * q * (1 - sube), sube * 0.1],
+      [aire * 0.03 - sube * 0.08 + (this.mira?.va[1] ?? 0), cabeza, sube * 0.1],
       [0, 0, 0],
       [-aire * 0.07 * (1 - sube), 0, -0.07 - aire * 0.02 - sube * (2.5 + Math.sin(s * 15) * 0.28)],
       [aire * 0.07, 0, 0.07 + aire * 0.02],

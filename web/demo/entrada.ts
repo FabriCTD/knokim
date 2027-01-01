@@ -1,5 +1,5 @@
 /** La interfaz del launcher, tal cual, con un núcleo de mentira: acá no se descarga ni se abre nada. */
-import { paisaje } from './paisaje.ts';
+import { ESCENAS } from '@knokim/escenas.ts';
 import contenido from './contenido.json';
 import mods from './mods.json';
 import { datos } from './datos.ts';
@@ -9,7 +9,11 @@ type Llamada = (x: { event: string; id: number; payload: unknown }) => void;
 
 const idioma = new URLSearchParams(location.search).get('i') === 'en' ? 'en' : 'es';
 const completo = new URLSearchParams(location.search).has('completo');
+/** Una foto chica para cada mundo, siempre la misma. */
+const chica = (semilla: string): string => `escenas/${ESCENAS[[...semilla].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % ESCENAS.length]}-chica.webp`;
+const enBase64 = async (url: string): Promise<string> => btoa([...new Uint8Array(await (await fetch(url)).arrayBuffer())].map((b) => String.fromCharCode(b)).join(''));
 const { perfiles, instalados, propuestas, cuenta } = datos(idioma);
+for (const s of perfiles.flatMap((p) => p.servidores)) s.icono = await enBase64(chica(s.direccion)).catch(() => '');
 type Cual = 'recurso' | 'shader' | 'datos';
 const catalogo = { mod: mods, ...contenido };
 const todo = Object.values(catalogo).flat();
@@ -56,7 +60,8 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
     oyentes.set(String(d['event']), [...(oyentes.get(String(d['event'])) ?? []), Number(d['handler'])]);
     return Number(d['handler']);
   },
-  ver: () => ({ perfiles, fondos: [], jugando: null }),
+  ver: () => ({ perfiles, fondos: [], bloques: [], jugando: null }),
+  preparar_bloques: () => [],
   cuentas: () => [cuenta],
   elegir_cuenta: () => [cuenta],
   entrar_cuenta: () => [cuenta],
@@ -163,9 +168,9 @@ function imagen(tipo: string, [de = '', cual = '']: string[], ancho = 0): string
   if (tipo === 'recurso') return todo.find((m) => `${m.slug}.zip` === cual)?.icon_url ?? '';
   if (tipo === 'mod') return icono(cual.replace('.jar', ''));
   if (tipo === 'foto') return `escenas/${cual}${ancho > 0 && ancho <= 320 ? '-chica' : ''}.webp`;
-  if (tipo === 'mundo') return paisaje(cual, 160);
+  if (tipo === 'mundo') return chica(cual);
   const pieza = propuestas[Number(de)]?.piezas[Number(cual)];
-  return pieza?.tipo === 'mod' ? icono(mods.find((m) => m.title === pieza.nombre)?.slug ?? '') : paisaje(pieza?.nombre ?? '', 160);
+  return pieza?.tipo === 'mod' ? icono(mods.find((m) => m.title === pieza.nombre)?.slug ?? '') : chica(pieza?.nombre ?? '');
 }
 
 Object.assign(window, {
@@ -177,7 +182,7 @@ Object.assign(window, {
     invoke: async (orden: string, d: Pedido = {}) => ordenes[orden]?.(d) ?? null,
   },
   __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
-  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme' }, panorama: { perfiles, fondos: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false, soloPortada: !completo },
+  __KNOKIM__: { config: { idioma, sonido: 'nada', alJugar: 'duerme' }, panorama: { perfiles, fondos: [], bloques: [], jugando: null }, idioma, ram: 16, cuentas: [cuenta], demo: false, soloPortada: !completo },
 });
 
 // Hasta que alguien toca el launcher, no puede robarle el foco a la página ni hacerla bajar.

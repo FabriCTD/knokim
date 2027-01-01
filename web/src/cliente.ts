@@ -1,60 +1,120 @@
-const todos = <T extends HTMLElement>(s: string): T[] => [...document.querySelectorAll<T>(s)];
+import { Tapa } from '../../interfaz/src/tapa.ts';
+import { escenas } from './escenas.ts';
+import { colorDelPersonaje, vida } from './vivo.ts';
+
+const uno = <T extends HTMLElement>(s: string, en: ParentNode = document): T => en.querySelector<T>(s)!;
 const raiz = document.documentElement.style;
 
 const aviso = document.querySelector<HTMLDialogElement>('.bajando');
 // El enlace sigue su curso y baja el archivo; esto solo muestra qué va a decir Windows al abrirlo.
-for (const a of todos('[data-bajar]')) a.addEventListener('click', () => aviso?.showModal());
+for (const a of document.querySelectorAll('[data-bajar]')) a.addEventListener('click', () => aviso?.showModal());
 aviso?.addEventListener('click', (e) => e.target === aviso && aviso.close());
 
-const vivo = document.querySelector<HTMLElement>('.vivo')!;
+/* La portada: el mismo fondo que el launcher, y también cambia al tocarlo */
+
+interface Foto { foto: string; shader: string; autor: string; pagina: string }
+const portada = uno('.portada');
+const vivo = uno('.vivo');
+const lienzo = uno<HTMLCanvasElement>('.tapa', portada);
+const fotos = JSON.parse(portada.dataset['fotos']!) as Foto[];
+const ruta = (f: Foto): string => `${portada.dataset['escenas']}${f.foto}.webp`;
+const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+let va = 0;
+
+function armarPortada(): void {
+  let tapa: Tapa;
+  try {
+    tapa = new Tapa(lienzo, quieto.matches);
+  } catch {
+    // Sin WebGL queda la primera foto, quieta.
+    return;
+  }
+  quieto.addEventListener('change', () => (tapa.quieto = quieto.matches));
+  new ResizeObserver(() => tapa.medir()).observe(lienzo);
+  tapa.medir();
+  const credito = uno<HTMLAnchorElement>('.credito a', portada);
+  const otra = async (x: number, y: number): Promise<void> => {
+    va = (va + 1) % fotos.length;
+    const f = fotos[va]!;
+    tapa.golpear(x, y);
+    await tapa.mostrar(ruta(f), x, y).catch(() => undefined);
+    lienzo.classList.add('listo');
+    credito.href = f.pagina;
+    credito.textContent = credito.dataset['plantilla']!.replace('{s}', f.shader).replace('{a}', f.autor);
+  };
+  void tapa.mostrar(ruta(fotos[0]!), 0.5, 0.4).then(() => lienzo.classList.add('listo'), () => undefined);
+  const lugar = (e: MouseEvent): [number, number] => {
+    const r = lienzo.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  };
+  portada.addEventListener('click', (e) => {
+    if ((e.target as Element).closest('a, button, h1, p, .probar') || getSelection()?.toString() || e.clientY > innerHeight) return;
+    // El borde del launcher que asoma abajo invita a tocarlo: lleva hasta él.
+    if (vivo.getBoundingClientRect().top < e.clientY) return uno('#probar').scrollIntoView();
+    void otra(...lugar(e));
+  });
+  portada.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const [x, y] = lugar(e);
+    tapa.tocar(x, y);
+    tapa.mirar(x - 0.5, y - 0.5);
+  });
+  portada.addEventListener('pointerleave', () => tapa.tocar());
+  const boton = uno<HTMLButtonElement>('[data-otra-foto]', portada);
+  boton.hidden = false;
+  boton.addEventListener('click', () => void otra(0.5, 0.5));
+}
+
+/* El launcher adentro de la página */
+
 let demo: HTMLIFrameElement | undefined;
 
 // En pantallas chicas queda la captura: el launcher es de escritorio y ahí no se podría usar.
 const grande = matchMedia('(min-width: 900px)');
+let cerca = false;
 function abrirDemo(): void {
-  if (demo || !grande.matches) return;
+  if (demo || !cerca || !grande.matches) return;
   demo = document.createElement('iframe');
   demo.src = vivo.dataset['demo']!;
   demo.title = vivo.dataset['nombre']!;
   vivo.append(demo);
 }
 grande.addEventListener('change', abrirDemo);
-if (document.readyState === 'complete') abrirDemo();
-else addEventListener('load', abrirDemo, { once: true });
+new IntersectionObserver(([e], mira) => {
+  if (!e?.isIntersecting) return;
+  mira.disconnect();
+  cerca = true;
+  abrirDemo();
+}, { rootMargin: '600px' }).observe(vivo);
 
-function marcar(color: string): void {
-  for (const b of todos('[data-color]')) b.ariaPressed = String(b.dataset['color'] === color);
-}
-
-addEventListener('message', (e: MessageEvent<{ listo?: true; color?: string; sobre?: string; claro?: string }>) => {
+addEventListener('message', (e: MessageEvent<{ listo?: true; color?: string; sobre?: string }>) => {
   if (e.source !== demo?.contentWindow || e.origin !== location.origin) return;
   if (e.data.listo) {
     demo!.classList.add('listo');
-    vivo.querySelector('img')!.alt = '';
+    uno<HTMLImageElement>('img', vivo).alt = '';
   }
+  // Si cambian el color del launcher, la página lo sigue.
   if (!e.data.color) return;
-  for (const n of ['acento', 'sobre', 'claro'] as const) raiz.setProperty(`--${n}`, e.data[n === 'acento' ? 'color' : n]!);
-  marcar(e.data.color);
+  pintar(e.data.color, e.data.sobre!);
 });
 
-for (const b of todos('[data-color]')) {
-  b.addEventListener('click', () => {
-    const color = b.dataset['color']!;
-    raiz.setProperty('--acento', color);
-    raiz.setProperty('--claro', color);
-    marcar(color);
-    demo?.contentWindow?.postMessage({ color }, location.origin);
-  });
-}
+/* El color, compartido con el launcher de la página */
 
-const peso = document.querySelector<HTMLElement>('.peso')!;
-const jugar = document.querySelector<HTMLButtonElement>('[data-jugar]')!;
-function pesar(jugando: boolean): void {
-  peso.toggleAttribute('data-jugando', jugando);
-  peso.querySelector('b')!.textContent = jugando ? '26 MB' : '390 MB';
-  peso.querySelector('span')!.textContent = peso.dataset[jugando ? 'cerrado' : 'abierto']!;
-  jugar.textContent = jugar.dataset[jugando ? 'salirTexto' : 'jugarTexto']!;
+const colores = [...document.querySelectorAll<HTMLButtonElement>('[data-color]')];
+function pintar(color: string, sobre: string): void {
+  raiz.setProperty('--acento', color);
+  raiz.setProperty('--sobre', sobre);
+  colorDelPersonaje(color);
+  for (const b of colores) b.ariaPressed = String(b.dataset['color'] === color.toLowerCase());
 }
-jugar.hidden = false;
-pesar(false);
-jugar.addEventListener('click', () => pesar(!peso.hasAttribute('data-jugando')));
+for (const b of colores) b.addEventListener('click', () => {
+  const color = b.dataset['color']!;
+  pintar(color, '#141414');
+  demo?.contentWindow?.postMessage({ color }, location.origin);
+});
+
+escenas();
+vida();
+
+if (document.readyState === 'complete') armarPortada();
+else addEventListener('load', armarPortada, { once: true });

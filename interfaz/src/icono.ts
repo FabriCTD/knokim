@@ -5,13 +5,15 @@ export type Diseno = 'tecla' | 'oscura' | 'plana' | 'redonda' | 'contorno' | 'so
 export const DISENOS: Diseno[] = ['tecla', 'oscura', 'plana', 'redonda', 'contorno', 'sola', 'pixel'];
 
 // La K va corrida 1 a la derecha del centro: el palo pesa más y centrada por los bordes se ve torcida.
-const K = 'M8.2 5v18h5v-7l6 7h6.5l-8-9.2L25.2 5h-6.3l-5.7 6.8V5z';
+const K = 'M8.2 5v18h5v-3.65l2.85-3.35 3.55 7H26l-5.9-11.76L25.4 5H19l-5.8 6.8V5z';
 const CARA = 'M7.5 0h17a7.5 7.5 0 0 1 7.5 7.5v13a7.5 7.5 0 0 1-7.5 7.5h-17a7.5 7.5 0 0 1-7.5-7.5v-13a7.5 7.5 0 0 1 7.5-7.5z';
 const COSTADO = 'M0 20.5v4a7.5 7.5 0 0 0 7.5 7.5h17a7.5 7.5 0 0 0 7.5-7.5v-4a7.5 7.5 0 0 1-7.5 7.5h-17a7.5 7.5 0 0 1-7.5-7.5z';
 const NEGRO = '#161818';
 
 const k = (color: string, escala: number, y = 16): string => `<path fill="${color}" transform="translate(16 ${y}) scale(${escala}) translate(-16 -14)" d="${K}"/>`;
 const tecla = (cara: string, letra: string, costado: string): string => `<g class="pata"><path fill="${cara}" d="${CARA}"/><path fill="${letra}" d="${K}"/></g>${costado}`;
+// Sin fondo, el borde oscuro desaparece en una barra oscura y la recorta en una clara.
+const suelta = (c: string): string => `<g class="pata"><path fill="${c}" stroke="${NEGRO}" stroke-width="2" stroke-linejoin="round" paint-order="stroke" transform="translate(15 16) scale(1.5) translate(-16 -14)" d="${K}"/></g>`;
 const celdas = (filas: string[], color: string): string => `<path fill="${color}" d="${filas.flatMap((f, y) => [...f].map((c, x) => (c === 'x' ? `M${x * 4} ${y * 4}h4v4h-4z` : ''))).join('')}"/>`;
 
 const DIBUJOS: Record<Diseno, (color: string, letra: string) => string> = {
@@ -20,7 +22,7 @@ const DIBUJOS: Record<Diseno, (color: string, letra: string) => string> = {
   plana: (c, l) => `<g class="pata"><rect width="32" height="32" rx="7.5" fill="${c}"/>${k(l, 1.08)}</g>`,
   redonda: (c, l) => `<g class="pata"><circle cx="16" cy="16" r="16" fill="${c}"/>${k(l, 0.94)}</g>`,
   contorno: (c) => `<g class="pata"><rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="${NEGRO}" stroke="${legible(c)}" stroke-width="3"/>${k(legible(c), 0.88)}</g>`,
-  sola: (c) => `<g class="pata">${k(legible(c), 1.72)}</g>`,
+  sola: (c) => suelta(legible(c)),
   pixel: (c, l) => `<g class="pata" shape-rendering="crispEdges">${celdas(['.xxxxxx.', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', 'xxxxxxxx', '.xxxxxx.'], c)}${celdas(['', '..x..x', '..x.x.', '..xx..', '..xx..', '..x.x.', '..x..x'], l)}</g>`,
 };
 

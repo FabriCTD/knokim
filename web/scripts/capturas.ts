@@ -18,22 +18,6 @@ for (const i of ['es', 'en']) {
   };
   await abrir();
   await p.screenshot({ path: `${DE}/inicio-${i}.png` });
-  await p.click('[data-nav=mods]', { position: { x: 20, y: 20 } });
-  await p.mouse.move(1270, 690);
-  await p.waitForTimeout(900);
-  await p.click('[data-lado=modrinth]');
-  await p.waitForSelector('[data-lado=modrinth][aria-selected=true]');
-  await p.mouse.move(1270, 690);
-  await p.waitForTimeout(2200);
-  await p.screenshot({ path: `${DE}/mods-${i}.png` });
-  await abrir();
-  await p.click('[data-nav=configurar]', { position: { x: 20, y: 20 } });
-  await p.locator('.config nav button', { hasText: i === 'es' ? 'Traer' : 'Bring' }).click();
-  await p.click('.config [data-nav=traer]');
-  await p.mouse.move(1270, 690);
-  await p.waitForTimeout(1600);
-  await p.screenshot({ path: `${DE}/traer-${i}.png` });
-  await p.screenshot({ path: `${DE}/lista-${i}.png`, clip: { x: 430, y: 120, width: 836, height: 560 } });
   await p.close();
 }
 await nav.close();

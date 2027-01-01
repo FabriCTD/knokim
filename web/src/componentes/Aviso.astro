@@ -10,7 +10,7 @@ const { t } = Astro.props;
 const v = await lanzamiento();
 ---
 {v && (
-  <dialog class="bajando hueso" aria-labelledby="bajando-titulo">
+  <dialog class="bajando" aria-labelledby="bajando-titulo">
     <h2 id="bajando-titulo" tabindex="-1" autofocus>{t.win_titulo}</h2>
     <p>{t.win_porque}</p>
     <ol>

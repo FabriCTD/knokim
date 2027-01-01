@@ -8,7 +8,7 @@ const { idioma } = Astro.props;
 const t = textos[idioma];
 ---
 <Marco idioma={idioma} titulo={`${t.cont_titulo} - Knokim`} descripcion={t.cont_descripcion} otra={idioma === 'es' ? '/en/contact/' : '/contacto/'}>
-  <article class="papel hueso contacto">
+  <article class="papel contacto">
     <div class="ancho">
       <h1>{t.cont_titulo}</h1>
       <p>{t.cont_texto}</p>

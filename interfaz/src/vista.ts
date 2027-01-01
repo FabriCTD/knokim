@@ -1,12 +1,14 @@
-import { type Bloque, type Config, type Llave, encima } from './config.ts';
+import { type Bloque, type Config, type Llave, colorDeIcono, encima } from './config.ts';
+import { bloque } from './bloques.ts';
 import { escenaDe, esEscena, urlEscena } from './escenas.ts';
 import { DISENOS, dibujarIcono } from './icono.ts';
-import { type CuentaVista, type EstadoServidor, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
+import { type CuentaVista, type EstadoServidor, type Loader, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
 import { htmlSelector } from './selector-color.ts';
 import { type Clave, fecha, limpiar, t } from './textos.ts';
 
 const trazo = (d: string): string => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICONOS = {
+  contacto: trazo('<path d="M4 6h16v12H4zM4 7l8 6.5L20 7"/>'),
   atras: trazo('<path d="m14 6-6 6 6 6"/>'),
   inicio: trazo('<path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/>'),
   buscar: trazo('<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13M15.3 15.3l5.2 5.2"/>'),
@@ -38,18 +40,18 @@ export const HTML = `
   <div class="paso"></div>
   <div class="guiado-bajo"><button class="plano" data-atras></button><button class="tecla" data-seguir></button></div>
 </section>
-<section class="config" data-ta="configuracion" inert><nav></nav><div class="config-cuerpo paso"></div><button class="plano config-volver" data-seguir data-t="listo"></button></section>
+<section class="config" inert><div class="config-caja" role="dialog" aria-modal="true" data-ta="configuracion"><nav></nav><div class="config-lado"><div class="config-cabeza"></div><div class="config-cuerpo paso"></div></div><button class="config-cerrar" data-cerrar-config data-ta="cerrar">${ICONOS.cerrar}</button></div></section>
 <div class="launcher">
   <aside>
     <div class="marca" data-tauri-drag-region>${LOGO}<span>knokim</span></div>
     <nav data-ta="secciones">${boton('inicio', ICONOS.inicio, 'inicio')}${boton('mods', ICONOS.mods, 'mods')}${boton('skins', ICONOS.skins, 'skins')}${boton('configurar', ICONOS.configurar, 'configurar')}</nav>
     <div class="cabeza-perfiles"><h2 data-t="perfiles"></h2></div>
     <div class="perfiles"></div>
-    <nav class="pie">${boton('crear', ICONOS.mas, 'crear_perfil')}${boton('cuenta', ICONOS.cuenta, 'tu_cuenta')}</nav>
+    <nav class="pie">${boton('crear', ICONOS.mas, 'crear_perfil')}${boton('contacto', ICONOS.contacto, 'contacto')}${boton('cuenta', ICONOS.cuenta, 'tu_cuenta')}</nav>
   </aside>
   <main>
     <canvas></canvas><div class="sombra"></div>
-    <header data-tauri-drag-region><button class="buscar" data-buscar>${ICONOS.buscar}<span data-t="buscar_todo"></span><kbd>Ctrl K</kbd></button><button class="nueva" data-nueva hidden></button></header>
+    <header data-tauri-drag-region><button class="buscar" data-buscar>${ICONOS.buscar}<span data-t="buscar_todo"></span><kbd>Ctrl K</kbd></button><span class="avisos"><button class="nueva" data-nueva hidden></button></span></header>
     <section class="frente"><h1 data-titulo></h1><p data-datos></p>
       <div class="accion"><button class="tecla jugar" data-jugar><i></i><span data-texto></span></button><p data-estado role="status"></p></div>
       <div class="pregunta" hidden></div>
@@ -71,6 +73,30 @@ export const origenes = (actual: string): string => fichas('data-origen', actual
 
 export const NOMBRE_LOADER = { vanilla: 'Minecraft', fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge' } as const;
 export const version = (p: Pick<Tarjeta, 'loader' | 'mc'>): string => `${NOMBRE_LOADER[p.loader]} ${p.mc}`;
+/** El logo oficial de cada uno. Minecraft no presta el suyo, así que va un bloque. */
+export const logoLoader = (l: Loader): string => `<img class="logo-loader" src="${l === 'vanilla' ? bloque('cesped') : `loaders/${l}.svg`}" alt=""${l === 'vanilla' && !bloque('cesped') ? ' hidden' : ''}>`;
+export const versionConLogo = (p: Pick<Tarjeta, 'loader' | 'mc'>): string => `<span class="con-logo">${logoLoader(p.loader)}${version(p)}</span>`;
+
+export function iconoDe(p: Tarjeta): { src: string; foto: boolean } {
+  const [de, cual = ''] = (p.icono ?? '').split('/');
+  if (de === 'foto') return { src: tapaDe(p, 96), foto: true };
+  if (de === 'propio') return { src: imagen('icono', [p.id, cual]), foto: true };
+  // Un bloque elegido puede no estar todavía si nunca se bajó ningún Minecraft.
+  const elegido = de === 'bloque' ? bloque(cual) : '';
+  if (elegido) return { src: elegido, foto: false };
+  if (p.loader !== 'vanilla') return { src: `loaders/${p.loader}.svg`, foto: false };
+  const pasto = bloque('cesped');
+  return pasto ? { src: pasto, foto: false } : { src: tapaDe(p, 96), foto: true };
+}
+/** Le pasa a cada botón el color de su ícono, para que elegido combine con él. */
+export function tenir(caja: ParentNode, cuales: string): void {
+  for (const img of caja.querySelectorAll<HTMLImageElement>(cuales))
+    void colorDeIcono(img.src).then((c) => img.closest<HTMLElement>('button')?.style.setProperty('--ic', c), () => undefined);
+}
+export function dibujoPerfil(p: Tarjeta): string {
+  const { src, foto } = iconoDe(p);
+  return `<img src="${limpiar(src)}" alt=""${foto ? '' : ' class="bloque"'}>`;
+}
 
 export function urlFoto(clave: string, ancho = 0): string {
   const i = clave.indexOf('/');
@@ -90,7 +116,7 @@ export const dibujo = (src: string, nombre: string): string =>
   src ? `<img src="${limpiar(src)}" alt="" data-inicial="${limpiar(nombre.charAt(0))}" loading="lazy">` : `<i class="sin" aria-hidden="true">${limpiar([...nombre][0] ?? '?')}</i>`;
 
 export const filaPerfil = (p: Tarjeta, i: number): string =>
-  `<button data-perfil="${i}" aria-label="${limpiar(p.nombre)}, ${version(p)}"><img src="${limpiar(tapaDe(p, 96))}" alt=""><span><b>${limpiar(p.nombre)}</b><small>${version(p)}</small></span></button>`;
+  `<button data-perfil="${i}" aria-label="${limpiar(p.nombre)}, ${version(p)}">${dibujoPerfil(p)}<span><b>${limpiar(p.nombre)}</b><small>${versionConLogo(p)}</small></span></button>`;
 
 const modoDe = (m: Mundo): string => (m.extremo ? t('extremo') : t((['modo0', 'modo1', 'modo2', 'modo3'] as const)[m.modo] ?? 'modo0'));
 
@@ -120,7 +146,7 @@ function gente(e: Estado | undefined, larga: boolean): string {
 const barras = (e: Estado | undefined): string => {
   if (!e || typeof e === 'string') return '';
   const p = e.ping_ms;
-  return `<i class="ping" title="${p} ms" style="--p:${p < 50 ? 4 : p < 100 ? 3 : p < 180 ? 2 : 1}"><i></i><i></i><i></i><i></i></i>`;
+  return `<i class="ping" data-nombre="${p} ms" style="--p:${p < 50 ? 4 : p < 100 ? 3 : p < 180 ? 2 : 1}"><i></i><i></i><i></i><i></i></i>`;
 };
 
 export function filasServidores(lista: Servidor[], estados: Map<string, Estado>): string {
@@ -147,7 +173,7 @@ export const formularioServidor = (): string => `<form><p><b>${t('agregar_servid
 type Opcion = [valor: string, nombre: string, detalle?: string];
 export const opciones = (titulo: string, atributo: string, actual: string, lista: Opcion[]): string =>
   `<fieldset><legend>${titulo}</legend><div class="ops" style="--c:${lista.length}">${lista.map(([v, n, d]) => `<button type="button" ${atributo} data-valor="${v}" aria-pressed="${actual === v}"><b>${n}</b>${d ? `<small>${d}</small>` : ''}</button>`).join('')}</div></fieldset>`;
-const deConfig = (c: Config, clave: keyof Config, titulo: Clave, lista: [string, Clave, Clave?][]): string =>
+export const deConfig = (c: Config, clave: keyof Config, titulo: Clave, lista: [string, Clave, Clave?][]): string =>
   opciones(t(titulo), `data-clave="${clave}"`, String(c[clave]), lista.map(([v, n, d]) => [v, t(n), d && t(d)] as Opcion));
 
 /** Se recuerda entre repintados del paso. */
@@ -193,6 +219,7 @@ const colores = (actual: string, para: 'color' | 'icono', ninguno = false): stri
 export const htmlIcono = (c: Config): string => {
   const color = c.colorIcono ?? c.color;
   return `<div class="iconos" role="group" aria-label="${t('icono_diseno')}">${DISENOS.map((d) => `<button data-icono="${d}" aria-pressed="${c.icono === d}">${dibujarIcono(d, color)}<small>${t(`icono_${d}`)}</small></button>`).join('')}</div>
+    <div class="acciones"><button class="plano gris" data-icono-original>${t('icono_original')}</button></div>
     <div class="llaves"><button role="switch" aria-checked="${c.colorIcono === null}" data-icono-igual><b>${t('icono_igual')}</b><i></i></button></div>
     ${c.colorIcono === null ? '' : `${colores(c.colorIcono, 'icono')}${selectorAbierto.si ? htmlSelector(c.colorIcono) : ''}`}
     <p class="nota">${t('icono_nota')}</p>`;
@@ -222,15 +249,14 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
       `${colores(c.color, 'color', c.colorDeFoto)}
       ${selectorAbierto.si ? htmlSelector(c.color) : ''}
       <div class="llaves"><button role="switch" aria-checked="${c.colorDeFoto}" data-clave="colorDeFoto" data-valor="${!c.colorDeFoto}"><b>${t('color_foto')}</b><i></i></button></div>
-      ${deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}
-      ${deConfig(c, 'esquinas', 'esquinas', [['rectas', 'esq_rectas'], ['suaves', 'esq_suaves'], ['redondas', 'esq_redondas']])}`,
+      ${deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}`,
   },
   {
     nombre: 'paso_fondo',
     titulo: 'fondo_titulo',
     texto: 'fondo_texto',
     html: (c, fotos) =>
-      `${deConfig(c, 'fondo', 'que_se_ve', [['perfil', 'de_cada_perfil'], ['fija', 'una_fija'], ['rotan', 'rotando']])}${elegirFotos(c, fotos)}${deConfig(c, 'tamano', 'tamano', [['franja', 'arriba'], ['completa', 'toda']])}`,
+      `${deConfig(c, 'fondo', 'que_se_ve', [['perfil', 'de_cada_perfil'], ['fija', 'una_fija'], ['rotan', 'rotando']])}${elegirFotos(c, fotos)}${llaves(c, 'al_tocarlo', ['clic_fondo'])}${deConfig(c, 'tamano', 'tamano', [['franja', 'arriba'], ['completa', 'toda']])}`,
   },
   {
     nombre: 'paso_portada',

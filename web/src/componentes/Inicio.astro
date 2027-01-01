@@ -1,11 +1,16 @@
 ---
 import { Image } from 'astro:assets';
+import mods from '../../demo/mods.json';
 import { lanzamiento } from '../lanzamiento.ts';
 import { datosDePortada } from '../datos.ts';
-import { medidas, numero, preguntas } from '../sitio.ts';
+import { FOTOS } from '../fotos.ts';
+import { CODIGO, medidas, numero, preguntas } from '../sitio.ts';
 import { textos, poner, type Idioma } from '../textos/index.ts';
 import Aviso from './Aviso.astro';
 import Bajar from './Bajar.astro';
+import Corte from './Corte.astro';
+import Estrellas from './Estrellas.astro';
+import Logo from './Logo.astro';
 import Marco from './Marco.astro';
 
 interface Props { idioma: Idioma }
@@ -16,98 +21,235 @@ const fotos = import.meta.glob<{ default: ImageMetadata }>('../imagenes/*.png', 
 const foto = (n: string): ImageMetadata => fotos[`../imagenes/${n}.png`]!.default;
 const datos = await datosDePortada(idioma, new URL(Astro.url.pathname, Astro.site).href, Astro.site!);
 const lista = preguntas(t, !!(await lanzamiento()));
-const COLORES = ['#ffd60a', '#ff7a1a', '#ff4d5e', '#ff7ac6', '#3d7bff', '#2fd3e6', '#35d07f', '#f2f2f0'];
+const primera = FOTOS[0]!;
+const launchers: [nombre: string, logo?: string][] = [['Modrinth App', 'modrinth.svg'], ['CurseForge', 'curseforge.svg'], ['Prism', 'prism.svg'], [t.oficial], ['MultiMC', 'multimc.png'], ['GDLauncher', 'gdlauncher.svg'], ['ATLauncher', 'atlauncher.svg']];
+// Lo que viaja por los cables, en el mismo orden que `llegan`.
+const cosas = [
+  ['valle', 'cueva', 'montana', 'hielo'].map((n) => `${base}/demo/escenas/${n}-chica.webp`),
+  mods.slice(0, 12).map((m) => m.icon_url),
+  ['aldea', 'islas', 'end'].map((n) => `${base}/demo/escenas/${n}-chica.webp`),
+  ['desierto', 'bosque'].map((n) => `${base}/demo/escenas/${n}-chica.webp`),
+];
+const loaders = ['Fabric', 'Forge', 'NeoForge', 'Quilt'];
+const ROPA = ['knokim', 'astronauta', 'traje', 'verano'];
+const MESES = [14, 9, 22, 17, 6, 11, 31, 26, 12, 19, 8, 39];
+const iconos = mods.slice(0, 9);
+const voz = mods.find((m) => m.slug === 'simple-voice-chat') ?? mods[9]!;
+// Skins se muestra arriba, con el personaje.
+const [skins, ...hace] = t.resto;
+const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf', '#7bd63c', '#f3f0e6'];
 ---
 <Marco idioma={idioma} titulo={t.titulo_pagina} descripcion={t.descripcion} otra={idioma === 'es' ? '/en/' : '/'} datos={datos} inicio>
-  <section class="portada">
-    <div class="ancho">
-      <div class="cabeza">
+  <section class="portada" data-fotos={JSON.stringify(FOTOS)} data-escenas={`${base}/demo/escenas/`}>
+    <div class="escenario">
+      <div class="foto">
+        <img src={`${base}/demo/escenas/${primera.foto}.webp`} alt="" width="1920" height="1080" fetchpriority="high" />
+        <canvas class="tapa" aria-hidden="true"></canvas>
+      </div>
+      <canvas class="bloques de-dia" aria-hidden="true"></canvas>
+      <div class="ancho titular">
         <h1>{t.h1}</h1>
-        <div>
-          <p>{t.bajada}</p>
-          <Bajar t={t} />
+        <p>{t.bajada}</p>
+        <Bajar t={t} />
+        <div class="credito">
+          <button data-otra-foto hidden>{t.otra_foto}</button>
+          <a href={primera.pagina} data-plantilla={t.foto_de}>{poner(t.foto_de, { s: primera.shader, a: primera.autor })}</a>
         </div>
       </div>
-      <div class="vivo" id="probar" data-demo={`${base}/demo/index.html?i=${idioma}`} data-nombre={t.demo_nombre}>
-        <Image src={foto(`inicio-${idioma}`)} alt={t.foto_inicio} widths={[390, 780, 1280, 1920]} sizes="(min-width: 1440px) 1280px, (min-width: 620px) 90vw, 160vw" loading="eager" fetchpriority="high" />
-      </div>
-    </div>
-  </section>
-
-  <section class="mundos hueso" id="mundos">
-    <div class="ancho">
-      <div>
-        <h2>{t.mundos_titulo}</h2>
-        <p>{t.mundos_texto}</p>
-        <p>{t.mundos_original}</p>
-      </div>
-      <Image class="captura solo-celu" src={foto(`lista-${idioma}`)} alt={t.foto_traer} widths={[390, 780, 1200]} sizes="90vw" />
-      <Image class="captura solo-ancho" src={foto(`traer-${idioma}`)} alt={t.foto_traer} widths={[390, 780, 1200, 1680]} sizes="(min-width: 900px) 60vw, (min-width: 620px) 90vw, 160vw" />
-    </div>
-  </section>
-
-  <section class="mods" id="mods">
-    <div class="ancho">
-      <div class="cabeza">
-        <h2>{t.mods_titulo}</h2>
-        <p>{t.mods_texto}</p>
-      </div>
-      <Image class="captura" src={foto(`mods-${idioma}`)} alt={t.foto_mods} widths={[390, 780, 1280, 1920]} sizes="(min-width: 1440px) 1280px, (min-width: 620px) 90vw, 160vw" />
-    </div>
-  </section>
-
-  <section class="memoria" id="memoria">
-    <div class="ancho">
-      <div class="juego">
-        <div>
-          <h2>{t.memoria_titulo}</h2>
-          <p>{t.memoria_texto}</p>
-          <button class="tecla oscura" data-jugar data-jugar-texto={t.jugar} data-salir-texto={t.salir} hidden>{t.jugar}</button>
+      <div class="probar de-dia">
+        <div class="ancho">
+          <h2>{t.probar_titulo}</h2>
+          <p class="solo-pc">{t.probar_texto}</p>
         </div>
-        <div class="peso" data-jugando data-abierto={t.mb_abierto} data-cerrado={t.mb_jugando}>
-          <i></i>
-          <p aria-live="polite"><b>26 MB</b><span>{t.mb_jugando}</span></p>
+        <div class="vivo" data-demo={`${base}/demo/index.html?i=${idioma}`} data-nombre={t.demo_nombre}>
+          <Image src={foto(`inicio-${idioma}`)} alt={t.foto_inicio} widths={[390, 780, 1280, 1920, 2560]} sizes="(min-width: 1440px) 1280px, (min-width: 620px) 90vw, 170vw" loading="eager" />
         </div>
       </div>
-      <div>
-        <table>
-          <caption>{t.tabla_titulo}</caption>
-          <thead><tr><th scope="col">{t.tabla_launcher}</th><th scope="col">{t.tabla_ventana}</th><th scope="col">{t.tabla_memoria}</th></tr></thead>
-          <tbody>
-            {medidas(t).map(([nombre, s, mb]) => (
-              <tr><th scope="row">{nombre}</th><td>{poner(t.segundos, { n: numero(idioma, s, 2) })}</td><td>{poner(t.megas, { n: numero(idioma, mb) })}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <p class="nota">{t.tabla_nota}</p>
-      </div>
+    </div>
+    <div class="llegada" id="probar"></div>
+  </section>
+
+  <div class="cielo">
+  <div class="sol" aria-hidden="true"><i></i></div>
+  <section class="traer de-dia" id="traer">
+    <div class="ancho">
+      <h2>{t.mundos_titulo}</h2>
+      <p>{t.mundos_texto}</p>
+      <p>{t.mundos_original}</p>
+    </div>
+    <div class="red ancho" data-cosas={JSON.stringify(cosas)}>
+      <svg aria-hidden="true"></svg>
+      <ul class="origenes" aria-label={t.de_donde}>
+        {launchers.map(([nombre, logo]) => <li>{logo ? <img src={`${base}/demo/launchers/${logo}`} alt="" width="64" height="64" /> : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v3H2zM2 6.5h5V14H2zM8.5 6.5H14v3H8.5zM8.5 11H14v3H8.5z" /></svg>}<span>{nombre}</span></li>)}
+      </ul>
+      <div class="llave"><Logo /></div>
+      <ul class="llegan">{t.llegan.map((n) => <li><b aria-hidden="true">0</b><span>{n}</span></li>)}</ul>
+      <button class="pausa" data-pausa data-seguir={t.seguir} hidden>{t.pausar}</button>
     </div>
   </section>
 
-  <section class="color">
-    <div class="ancho cabeza">
-      <h2>{t.color_titulo}</h2>
-      <p>{t.color_texto}</p>
+  <section class="mods tarde" id="mods">
+    <Corte />
+    <div class="ancho">
+      <h2>{t.mods_titulo}</h2>
+      <p>{t.mods_texto}</p>
     </div>
-    <div class="muestras">
-      {COLORES.map((c, i) => (
-        <button style={`--c:${c}`} data-color={c} aria-label={poner(t.color_n, { c: t.colores[i]! })} aria-pressed={i === 0 ? 'true' : 'false'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12.5 5.5 5.5L20 7" /></svg></button>
+    <div class="muro">
+      {[0, 1, 2].map((f) => (
+        <ul style={`--sentido: ${f % 2 ? 1 : -1}`}>
+          {mods.slice(f * 10, f * 10 + 10).map((m) => (
+            <li><a href={`https://modrinth.com/mod/${m.slug}`}><img src={m.icon_url} alt="" width="96" height="96" loading="lazy" /><span>{m.title}</span></a></li>
+          ))}
+        </ul>
       ))}
     </div>
   </section>
 
-  <section class="preguntas hueso" id="preguntas">
+  </div>
+
+  <section class="crasheo" id="crasheos">
+    <img src={`${base}/demo/escenas/nether.webp`} alt="" width="1920" height="1080" loading="lazy" />
+    <canvas class="bloques tarde" data-entra aria-hidden="true"></canvas>
     <div class="ancho">
-      <h2>{t.preguntas_titulo}</h2>
-      <div>{lista.map(([p, r]) => <><h3>{p}</h3><p>{r}</p></>)}</div>
+      <div>
+        <h2>{t.crasheo_titulo}</h2>
+        <p>{t.crasheo_texto}</p>
+      </div>
+      <Image src={foto(`crasheo-${idioma}`)} alt={t.foto_crasheo} widths={[390, 780, 1200]} sizes="(min-width: 900px) 600px, 92vw" loading="lazy" />
+    </div>
+    <div class="ancho mitades" data-textos={JSON.stringify({ abre: t.mitades_abre, falla: t.mitades_falla, uno: t.mitades_uno, listo: t.mitades_listo })}>
+      <div>
+        <h2>{t.mitades_titulo}</h2>
+        <p>{t.mitades_texto}</p>
+      </div>
+      <div>
+        <div class="teclas" aria-hidden="true">{Array.from({ length: 32 }, () => <i></i>)}</div>
+        <div class="marcador"><p role="status">{t.mitades_listo}</p><button class="plano" data-mitades hidden>{t.mitades_empezar}</button></div>
+      </div>
     </div>
   </section>
 
+  <section class="numeros anochece" id="memoria">
+    <Corte />
+    <div class="ancho">
+      <div class="cabeza">
+        <div>
+          <h2>{t.memoria_titulo}</h2>
+          <p>{t.memoria_texto}</p>
+        </div>
+        <button class="plano" data-correr hidden>{t.correr}</button>
+      </div>
+      <table>
+        <caption>{t.tabla_titulo}</caption>
+        <thead><tr><th scope="col">{t.tabla_launcher}</th><th scope="col">{t.tabla_ventana}</th><th scope="col">{t.tabla_memoria}</th></tr></thead>
+        <tbody>
+          {medidas(t).map(([nombre, s, mb]) => (
+            <tr style={`--s: ${s}s; --largo: ${s / 4.8}`}><th scope="row">{nombre}</th><td><div><i aria-hidden="true"></i><span>{poner(t.segundos, { n: numero(idioma, s, 2) })}</span></div></td><td>{poner(t.megas, { n: numero(idioma, mb) })}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="nota">{t.tabla_nota}</p>
+      <div class="ocupa">
+        <p><strong>{t.ocupa}</strong> {t.ocupa_titulo}</p>
+        <p>{t.ocupa_texto}</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="cielo noche">
+  <Estrellas />
+  <section class="color" id="color" data-skins={`${base}/skins/`}>
+    <Corte />
+    <div class="ancho">
+      <div>
+        <h2>{t.color_titulo}</h2>
+        <p>{t.color_texto}</p>
+        <div class="paleta">{COLORES.map((c, i) => <button style={`--c: ${c}`} data-color={c} aria-pressed={i === 0} aria-label={t.colores[i]}></button>)}</div>
+        <h3>{t.ropa_titulo}</h3>
+        <p>{skins![1]}</p>
+        <div class="ropero">{ROPA.map((r, i) => <button data-ropa={r} aria-pressed={i === 0}><canvas width="16" height="32" aria-hidden="true"></canvas><span>{t.ropa[i]}</span></button>)}</div>
+      </div>
+      <div class="figura" data-figura={t.figura}><div class="luna" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+    </div>
+  </section>
+
+  <section class="resto" id="resto">
+    <div class="ancho">
+      <h2>{t.resto_titulo}</h2>
+      <p>{t.resto_texto}</p>
+      <div class="hace" data-textos={JSON.stringify({ roto: t.dia_roto, vuelta: t.dia_vuelta, falta: t.servidor_falta, listo: t.servidor_listo, mira: t.servidor_mira, mods: t.memoria_mods, da: t.memoria_da, baja: t.loader_baja, loader: t.loader_listo, horas: t.anio_horas, cuenta: t.cuenta_jugas })}>
+        {hace.map(([que, como], i) => (
+          <article>
+            <div><h3>{que}</h3><p>{como}</p></div>
+            {i === 0 && (
+              <div class="volver">
+                <div class="dias">{t.dias.map((d, n) => <button data-dia={n} aria-pressed={n === 4}>{d}</button>)}</div>
+                <div class="iconos" aria-hidden="true">{iconos.map((m) => <img src={m.icon_url} alt="" width="96" height="96" loading="lazy" />)}</div>
+                <p role="status">{t.dia_roto}</p>
+              </div>
+            )}
+            {i === 1 && (
+              <div class="server">
+                <img src={`${base}/demo/escenas/islas-chica.webp`} alt="" width="96" height="96" loading="lazy" />
+                <div><b>{t.servidor}</b><p role="status">{t.servidor_listo}</p></div>
+                <img class="falta" src={voz.icon_url} alt="" width="96" height="96" loading="lazy" />
+                <button class="plano" data-entrar>{t.servidor_entrar}</button>
+              </div>
+            )}
+            {i === 2 && (
+              <div class="ram">
+                <label><output>{poner(t.memoria_mods, { n: '80' })}</output><input type="range" min="0" max="280" step="5" value="80" /></label>
+                <p><b>{poner(t.memoria_da, { n: numero(idioma, 3.75, 2) })}</b><span>{t.memoria_pc}</span></p>
+              </div>
+            )}
+            {i === 3 && (
+              <div class="loaders">
+                {loaders.map((l) => <button data-loader aria-label={l}><img src={`${base}/demo/loaders/${l.toLowerCase()}.svg`} alt="" width="64" height="64" /></button>)}
+                <p role="status">{poner(t.loader_listo, { l: 'Fabric' })}</p>
+              </div>
+            )}
+            {i === 4 && (
+              <div class="anio">
+                <div class="meses" aria-hidden="true">{MESES.map((h, n) => <i style={`--h: ${h / 39}; --n: ${n}`}><span>{t.meses[n]}</span></i>)}</div>
+                <p><b data-horas={MESES.reduce((a, b) => a + b)}>{poner(t.anio_horas, { n: numero(idioma, MESES.reduce((a, b) => a + b)) })}</b></p>
+              </div>
+            )}
+            {i === 5 && (
+              <div class="cuentas">
+                {t.cuentas.map((c, n) => <button data-cuenta={c} aria-pressed={n === 0} style={`--acento: ${[COLORES[4], COLORES[6], COLORES[3]][n]}; --sobre: #141414`}><Logo /><span>{c}</span></button>)}
+                <p role="status">{poner(t.cuenta_jugas, { c: t.cuentas[0]! })}</p>
+              </div>
+            )}
+            {i === 6 && (
+              <div class="gusto">
+                <div class="mini"><img src={`${base}/demo/escenas/valle-chica.webp`} alt="" loading="lazy" /><b>{t.gusto_perfil}</b><i>{t.gusto_jugar}</i></div>
+                <div><label>{t.gusto_esquinas}<input type="range" min="0" max="26" value="4" data-pone="--radio" /></label><label>{t.gusto_tamano}<input type="range" min="80" max="125" value="100" data-pone="--tam" /></label></div>
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="preguntas" id="preguntas">
+    <div class="ancho">
+      <h2>{t.preguntas_titulo}</h2>
+      <div>{lista.map(([p, r], i) => <details open={i === 0}><summary><h3>{p}</h3></summary><p>{r}</p></details>)}</div>
+    </div>
+  </section>
+
+  </div>
+
   <section class="cierre">
-    <img src={`${base}/demo/escenas/aldea.webp`} alt="" width="1920" height="1080" loading="lazy" />
+    <img src={`${base}/demo/escenas/noche.webp`} alt="" width="1920" height="1080" loading="lazy" />
+    <canvas class="bloques noche" data-entra aria-hidden="true"></canvas>
+    <div class="parado" data-figura></div>
     <div class="ancho">
       <h2>{t.cierre}</h2>
+      <p>{t.cierre_texto}</p>
       <Bajar t={t} />
+      <p class="nota"><a href={`${CODIGO}/blob/main/CREDITOS.md`}>{t.creditos}</a></p>
     </div>
   </section>
   <Aviso t={t} />

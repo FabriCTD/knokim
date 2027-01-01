@@ -1,9 +1,12 @@
-import { avisar, llano, uno } from './dom.ts';
+import { elegir } from './dialogo.ts';
+import { avisar, esperar, llano, uno } from './dom.ts';
+import { type Elegido, elegirIcono, verElegido } from './elegir-icono.ts';
+import { compartir } from './compartir.ts';
 import { ponerMotivo } from './crasheo.ts';
 import { Lista } from './lista.ts';
 import { type Catalogo, type Loader, type Tarjeta, explicar, pedir } from './nucleo.ts';
-import { cifra, limpiar, momento, peso, t } from './textos.ts';
-import { NOMBRE_LOADER, opciones, origenes, version } from './vista.ts';
+import { cifra, fecha, hora, limpiar, momento, peso, t } from './textos.ts';
+import { NOMBRE_LOADER, dibujoPerfil, logoLoader, opciones, origenes, tapaDe, tenir, versionConLogo } from './vista.ts';
 
 let catalogo: Catalogo | undefined;
 
@@ -15,13 +18,17 @@ export class PantallaCrear {
   private busca = '';
   private lista: Lista<Catalogo['versions'][number]> | undefined;
   private vuelta = 0;
+  private mirando: Promise<string> = Promise.resolve('');
+  private creando = false;
+  private icono: Elegido = { icono: '', archivo: null };
 
   constructor(private readonly caja: HTMLElement, private readonly creado: (id: string) => Promise<void>) {
     caja.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('button');
       const d = b?.dataset;
       if (!d) return;
-      if ('loader' in d) {
+      if ('icono' in d) void this.cambiarIcono();
+      else if ('loader' in d) {
         this.loader = d['valor'] as Loader;
         this.marcar();
       } else if (d['mc']) {
@@ -47,12 +54,13 @@ export class PantallaCrear {
   async abrir(): Promise<void> {
     this.busca = '';
     this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('nuevo_titulo')}</h1><p>${t('nuevo_texto')}</p>${origenes('cero')}</div>
-      <form class="crear"><div class="columna"><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" autocomplete="off" spellcheck="false"></label>
-      ${opciones(t('loader'), 'data-loader', this.loader, [['vanilla', t('ninguno')], ['fabric', 'Fabric'], ['neoforge', 'NeoForge'], ['forge', 'Forge'], ['quilt', 'Quilt']])}
+      <form class="crear"><div class="columna"><div class="con-icono"><button type="button" class="poner-icono" data-icono aria-label="${t('cambiar_icono')}" data-nombre="${t('cambiar_icono')}"><img src="${limpiar(verElegido(this.icono, this.loader))}" alt=""></button><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" autocomplete="off" spellcheck="false"></label></div>
+      ${opciones(t('loader'), 'data-loader', this.loader, (['vanilla', 'fabric', 'neoforge', 'forge', 'quilt'] as const).map((l) => [l, `${logoLoader(l)}${l === 'vanilla' ? t('ninguno') : NOMBRE_LOADER[l]}`]))}
       <p class="nota" role="status"></p><button class="tecla" type="submit" disabled>${t('crear')}</button></div>
       <div class="columna versiones"><label class="campo"><input type="text" data-busca-version autocomplete="off" spellcheck="false" placeholder="${t('version')}" aria-label="${t('version')}"></label>
       <div class="llaves"><button type="button" role="switch" aria-checked="${this.estables}" data-estables><b>${t('solo_estables')}</b><i></i></button></div><div class="hojas"></div></div></form>`;
     uno('.ops', this.caja).style.setProperty('--c', '3');
+    tenir(this.caja, '.logo-loader[src]:not([src=""])');
     this.lista = new Lista(uno('.hojas', this.caja), 46, (v) => `<button type="button" class="linea" data-mc="${limpiar(v.id)}" aria-pressed="${v.id === this.mc}"><b>${limpiar(v.id)}</b><small>${v.id === catalogo?.latest.release ? t('ultima') : v.releaseTime.slice(0, 4)}</small></button>`);
     this.nota(t('leyendo_versiones'));
     try {
@@ -81,21 +89,43 @@ export class PantallaCrear {
 
   private marcar(): void {
     for (const b of this.caja.querySelectorAll<HTMLElement>('[data-mc]')) b.setAttribute('aria-pressed', String(b.dataset['mc'] === this.mc));
+    this.verIcono();
     for (const b of this.caja.querySelectorAll<HTMLElement>('[data-loader]')) b.setAttribute('aria-pressed', String(b.dataset['valor'] === this.loader));
     uno<HTMLInputElement>('[name=nombre]', this.caja).placeholder = this.nombre;
-    void this.comprobar();
+    this.mirando = this.comprobar();
   }
 
-  /** Avisa antes de crear, no cuando la persona ya apretó Jugar. */
-  private async comprobar(): Promise<void> {
+  private verIcono(): void {
+    const img = uno<HTMLImageElement>('.poner-icono img', this.caja);
+    img.src = verElegido(this.icono, this.loader);
+    img.classList.toggle('bloque', !this.icono.vista);
+  }
+
+  private async cambiarIcono(): Promise<void> {
+    const e = await elegirIcono(this.icono.icono, this.loader);
+    if (!e) return;
+    this.icono = e;
+    this.verIcono();
+  }
+
+  /** Avisa antes de crear, no cuando la persona ya apretó Jugar. Devuelve por qué no se puede, o nada. */
+  private async comprobar(): Promise<string> {
     const boton = uno<HTMLButtonElement>('.crear .tecla', this.caja);
     const esta = ++this.vuelta;
+    const seguir = (disabled: boolean): void => {
+      boton.removeAttribute('aria-busy');
+      boton.disabled = disabled;
+      boton.textContent = t('crear');
+    };
+    this.nota('');
     if (this.loader === 'vanilla') {
-      boton.disabled = !this.mc;
-      this.nota('');
-      return;
+      seguir(!this.mc);
+      return '';
     }
-    boton.disabled = true;
+    // Se puede apretar igual: crea apenas termina de mirar.
+    boton.disabled = false;
+    boton.setAttribute('aria-busy', 'true');
+    boton.textContent = t('buscando_loader', { x: NOMBRE_LOADER[this.loader] });
     let mensaje = '';
     try {
       const v = await pedir('opciones_loader', { loader: this.loader, mc: this.mc });
@@ -104,17 +134,39 @@ export class PantallaCrear {
       const codigo = (e as { codigo?: string }).codigo;
       mensaje = codigo === 'sin_loader' || codigo === 'no_existe' ? t('sin_loader_aca', { loader: NOMBRE_LOADER[this.loader], version: this.mc }) : explicar(e);
     }
-    if (esta !== this.vuelta || !boton.isConnected) return;
-    boton.disabled = !!mensaje;
-    this.nota(mensaje);
+    if (esta !== this.vuelta) return this.mirando;
+    if (boton.isConnected) {
+      seguir(!!mensaje);
+      this.nota(mensaje);
+    }
+    return mensaje;
   }
 
   private async crear(): Promise<void> {
+    if (this.creando) return;
+    this.creando = true;
+    try {
+      if (!(await this.mirando) && this.caja.querySelector('.crear')) await this.hacer();
+    } finally {
+      this.creando = false;
+    }
+  }
+
+  private async hacer(): Promise<void> {
     const nombre = uno<HTMLInputElement>('[name=nombre]', this.caja).value.trim() || this.nombre;
+    const boton = uno<HTMLButtonElement>('.crear .tecla', this.caja);
+    esperar(boton, t('creando'));
     try {
       const p = await pedir('crear_perfil', { nombre, mc: this.mc, loader: this.loader, loaderVersion: '' });
+      // Un perfil sin su dibujo sirve igual: se avisa y se sigue.
+      const { icono, archivo } = this.icono;
+      if (icono || archivo) await pedir('icono_de_perfil', { id: p.id, icono, archivo }).catch((e: unknown) => avisar(explicar(e)));
+      this.icono = { icono: '', archivo: null };
       await this.creado(p.id);
     } catch (e) {
+      boton.removeAttribute('aria-busy');
+      boton.disabled = false;
+      boton.textContent = t('crear');
       this.nota(explicar(e));
     }
   }
@@ -130,13 +182,15 @@ export class PantallaPerfil {
     caja.addEventListener('click', (e) => {
       const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
       if (!d || !this.p || !caja.querySelector('.ajustes')) return;
-      if ('memoriaAuto' in d) {
+      if ('icono' in d) void this.cambiarIcono(this.p);
+      else if ('memoriaAuto' in d) {
         this.p.memoria_mb = this.p.memoria_mb === null ? 4 * GB : null;
         this.pintarMemoria();
         this.guardar();
       } else if ('carpeta' in d) void pedir('abrir_carpeta', { perfil: this.p.id }).catch((x: unknown) => avisar(explicar(x)));
+      else if ('compartir' in d) void compartir(this.p);
       else if ('duplicar' in d) void this.duplicar(this.p);
-      else if (d['punto']) void this.volverA(this.p, d['punto']);
+      else if (d['punto']) void this.volverA(this.p, d['punto'], Number(d['fecha']));
       else if ('borrar' in d) uno('.confirmar', caja).hidden = false;
       else if ('noBorrar' in d) uno('.confirmar', caja).hidden = true;
       else if ('siBorrar' in d) void this.borrar(this.p);
@@ -156,15 +210,27 @@ export class PantallaPerfil {
 
   abrir(p: Tarjeta): void {
     this.p = { ...p };
-    this.caja.innerHTML = `<div class="pagina-alto"><h1>${limpiar(p.nombre)}</h1><p>${version(p)}${p.segundos >= 3600 ? `, ${t('tiempo_jugado', { h: Math.floor(p.segundos / 3600) })}` : ''}</p></div>
-      <form class="ajustes"><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" value="${limpiar(p.nombre)}" autocomplete="off" spellcheck="false"></label>
+    this.caja.innerHTML = `<div class="pagina-alto"><h1>${limpiar(p.nombre)}</h1><p>${versionConLogo(p)}${p.segundos >= 3600 ? `, ${t('tiempo_jugado', { h: Math.floor(p.segundos / 3600) })}` : ''}</p></div>
+      <form class="ajustes"><div class="con-icono"><button type="button" class="poner-icono" data-icono aria-label="${t('cambiar_icono')}" data-nombre="${t('cambiar_icono')}">${dibujoPerfil(p)}</button><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" value="${limpiar(p.nombre)}" autocomplete="off" spellcheck="false"></label></div>
       <fieldset><legend>${t('memoria')}</legend><div class="llaves"><button type="button" role="switch" data-memoria-auto><b>${t('memoria_auto')}</b><i></i></button></div><p class="nota" data-memoria-nota hidden></p>
       <label class="volumen" data-memoria><input type="range" name="memoria" min="1" max="16" step="0.5" aria-label="${t('memoria')}"><output></output></label></fieldset>
       <fieldset hidden data-puntos><legend>${t('volver_atras')}</legend><p class="nota">${t('puntos_nota')}</p><ul></ul></fieldset>
-      <div class="acciones"><button type="button" class="plano gris" data-carpeta>${t('abrir_carpeta')}</button><button type="button" class="plano gris" data-duplicar>${t('duplicar')}</button><button type="button" class="plano gris" data-borrar>${t('borrar')}</button></div>
+      <div class="acciones"><button type="button" class="plano resalta" data-compartir>${t('compartir')}</button><button type="button" class="plano gris" data-carpeta>${t('abrir_carpeta')}</button><button type="button" class="plano gris" data-duplicar>${t('duplicar')}</button><button type="button" class="plano gris" data-borrar>${t('borrar')}</button></div>
       <div class="confirmar" hidden><p>${limpiar(t('borrar_perfil_p', { nombre: p.nombre, n: p.mundos.length }))}</p><div><button type="button" class="plano resalta" data-si-borrar>${t('a_papelera')}</button><button type="button" class="plano" data-no-borrar>${t('cancelar')}</button></div></div></form>`;
     this.pintarMemoria();
     void this.pintarPuntos(p.id);
+  }
+
+  private async cambiarIcono(p: Tarjeta): Promise<void> {
+    const e = await elegirIcono(p.icono, p.loader, tapaDe(p, 160));
+    if (!e) return;
+    try {
+      p.icono = await pedir('icono_de_perfil', { id: p.id, icono: e.icono, archivo: e.archivo });
+      uno('.poner-icono', this.caja).innerHTML = dibujoPerfil(p);
+      await this.cambio();
+    } catch (x) {
+      avisar(explicar(x));
+    }
   }
 
   private async pintarPuntos(id: string): Promise<void> {
@@ -172,13 +238,24 @@ export class PantallaPerfil {
     const caja = this.caja.querySelector<HTMLElement>('[data-puntos]');
     if (!caja || this.p?.id !== id) return;
     caja.hidden = !puntos.length;
+    let dia = '';
     uno('ul', caja).innerHTML = puntos
-      .map((x) => `<li><span><b>${ponerMotivo(x)}</b><small>${momento(x.fecha)}, ${t(x.mods === 1 ? 'un_mod' : 'n_mods', { n: x.mods })}</small></span><button type="button" class="plano gris" data-punto="${limpiar(x.id)}">${t('volver_aca')}</button></li>`)
+      .map((x) => {
+        const este = fecha(x.fecha);
+        const alto = este === dia ? '' : `<li class="dia">${este}</li>`;
+        dia = este;
+        return `${alto}<li><span><b>${ponerMotivo(x)}</b><small>${hora(x.fecha)}, ${t(x.mods === 1 ? 'un_mod' : 'n_mods', { n: x.mods })}</small></span><button type="button" class="plano gris" data-punto="${limpiar(x.id)}" data-fecha="${x.fecha}">${t('volver_aca')}</button></li>`;
+      })
       .join('');
   }
 
-  private async volverA(p: Tarjeta, id: string): Promise<void> {
+  private async volverA(p: Tarjeta, id: string, cuando: number): Promise<void> {
     try {
+      const c = await pedir('mirar_punto', { perfil: p.id, id });
+      const nombres = (l: string[]): string => (l.length > 6 ? `${l.slice(0, 6).join(', ')} ${t('y_mas', { n: l.length - 6 })}` : l.join(', '));
+      const cambia = [c.vuelven.length && t('vuelven', { x: nombres(c.vuelven) }), c.se_van.length && t('se_van', { x: nombres(c.se_van) }), c.config && t('vuelve_config')].filter(Boolean);
+      if (!cambia.length) return avisar(t('ya_estaba_asi'));
+      if (!(await elegir(t('volver_al', { x: momento(cuando) }), `${cambia.join(' ')} ${t('volver_nota')}`, [['si', t('volver_aca')]]))) return;
       await pedir('volver_a_punto', { perfil: p.id, id });
       avisar(t('volvio'));
       await this.cambio();

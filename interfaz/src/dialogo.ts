@@ -71,7 +71,7 @@ function cuerpo(plan: Plan, apagados: string[], marcados: Set<string>, mirando: 
       ${plan.opcionales.length ? `<h3>${t('recomienda_autor')}</h3><ul>${plan.opcionales.map((o) => `<li><label>${dibujo(iconoModrinth(o.icono), o.nombre)}<span><b>${limpiar(o.nombre)}</b><small>${limpiar(o.texto)}</small></span><input type="checkbox" value="${limpiar(o.proyecto)}"${marcados.has(o.proyecto) ? ' checked' : ''}></label></li>`).join('')}</ul>` : ''}
     </div>
     <p class="nota">${t('se_puede_volver')}</p>
-    <div class="dialogo-pie"><button class="plano" value="">${t('cancelar')}</button><button type="button" class="plano ${problemas ? 'gris' : 'resalta'}" data-seguir-plan${mirando ? ' disabled' : ''}>${mirando ? t('mirando') : problemas ? t('instalar_igual') : t('instalar_n', { n: n + marcados.size })}</button></div>`;
+    <div class="dialogo-pie"><button class="plano" value="">${t('cancelar')}</button><button type="button" class="plano ${problemas ? 'gris' : 'resalta'}" data-seguir-plan${mirando ? ' aria-busy="true" disabled' : ''}>${mirando ? t('mirando') : problemas ? t('instalar_igual') : t('instalar_n', { n: n + marcados.size })}</button></div>`;
 }
 
 export interface Gustos {

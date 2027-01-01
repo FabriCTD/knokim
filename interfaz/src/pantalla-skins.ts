@@ -1,5 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { avisar, todos, uno } from './dom.ts';
+import { avisar, esperar, todos, uno } from './dom.ts';
 import { Figura, cargar, retrato } from './figura.ts';
 import { type CuentaVista, type Skin, explicar, imagen, pedir } from './nucleo.ts';
 import { limpiar, t } from './textos.ts';
@@ -229,7 +229,7 @@ export class PantallaSkins {
     if (this.ocupada) return;
     this.ocupada = true;
     const b = this.caja.querySelector<HTMLButtonElement>('[data-poner-skin]');
-    if (b) b.disabled = true;
+    if (b) esperar(b, t('poniendo_skin'));
     try {
       await hacer();
     } catch (e) {

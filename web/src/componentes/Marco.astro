@@ -2,6 +2,8 @@
 import { Font } from 'astro:assets';
 import '../estilos/web.css';
 import { textos, type Idioma } from '../textos/index.ts';
+import { legales } from '../textos/legales.ts';
+import { CODIGO } from '../sitio.ts';
 import Logo from './Logo.astro';
 
 interface Props { idioma: Idioma; titulo: string; descripcion: string; otra: string; inicio?: boolean; oculta?: boolean; datos?: object }
@@ -9,7 +11,6 @@ const { idioma, titulo, descripcion, otra, inicio = false, oculta = false, datos
 const t = textos[idioma];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const casa = idioma === 'es' ? `${base}/` : `${base}/en/`;
-const privacidad = idioma === 'es' ? `${base}/privacidad/` : `${base}/en/privacy/`;
 const contacto = idioma === 'es' ? `${base}/contacto/` : `${base}/en/contact/`;
 const absoluta = (r: string) => new URL(r, Astro.site).href;
 const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${base}${otra}`, Astro.url.pathname];
@@ -58,14 +59,15 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
   </head>
   <body>
     <a class="saltar" href="#contenido">{t.saltar}</a>
-    <header class="barra">
+    <header class:list={['barra', inicio && 'sobre-foto']}>
       <div class="ancho">
         <a class="marca" href={casa}><Logo />Knokim</a>
         {inicio && (
           <nav aria-label={t.menu}>
-            <a href="#mundos">{t.nav_mundos}</a>
+            <a href="#probar">{t.nav_probar}</a>
+            <a href="#traer">{t.nav_traer}</a>
             <a href="#mods">{t.nav_mods}</a>
-            <a href="#memoria">{t.nav_memoria}</a>
+            <a href="#crasheos">{t.nav_crasheos}</a>
             <a href="#preguntas">{t.nav_preguntas}</a>
           </nav>
         )}
@@ -76,10 +78,11 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
     <footer>
       <div class="ancho">
         <p>{t.legal}</p>
+        <p class="apoyo">{t.apoyo} <a href="https://ganyant.com/">ganyant</a></p>
         <div>
-          <a href="https://www.gnu.org/licenses/gpl-3.0.html">{t.licencia}</a>
+          <a href={`${CODIGO}/blob/main/LICENSE`}>{t.licencia}</a>
           <a href={contacto}>{t.cont_titulo}</a>
-          <a href={privacidad}>{t.privacidad}</a>
+          {(['terminos', 'privacidad', 'seguridad', 'derechos'] as const).map((c) => <a href={`${base}${legales[idioma][c].ruta}`}>{legales[idioma][c].nombre}</a>)}
         </div>
       </div>
     </footer>

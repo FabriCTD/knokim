@@ -1,0 +1,8 @@
+---
+/* El borde entre dos horas del día: bloques sueltos del color que viene, cada vez más juntos. Siempre salen iguales. */
+const [COLUMNAS, FILAS] = [64, 6];
+const azar = (i: number, j: number): number => Math.abs(Math.sin(i * 91.7 + j * 47.3) * 9631.17) % 1;
+let d = '';
+for (let j = 0; j < FILAS; j++) for (let i = 0; i < COLUMNAS; i++) if (azar(i, j) < ((j + 1) / (FILAS + 1)) ** 1.3) d += `M${i} ${j}h1v1h-1z`;
+---
+<svg class="corte" viewBox={`0 0 ${COLUMNAS} ${FILAS}`} preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-hidden="true"><path d={d} /></svg>

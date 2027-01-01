@@ -15,6 +15,13 @@ export function traducir(desde: ParentNode = document): void {
   for (const e of todos('[data-tp]', desde)) e.setAttribute('placeholder', t(e.dataset['tp'] as Clave));
 }
 
+/** Un botón gris parece prohibido: mientras trabaja conserva su color, lo dice y se mueve. */
+export function esperar(b: HTMLButtonElement, texto: string): void {
+  b.setAttribute('aria-busy', 'true');
+  b.disabled = true;
+  b.textContent = texto;
+}
+
 const aviso = uno('#aviso');
 let reloj = 0;
 

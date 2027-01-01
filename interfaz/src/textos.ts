@@ -6,7 +6,7 @@ export type Idioma = 'es' | 'en';
 
 // Si falta una frase en inglés, no compila.
 const TODOS: Record<Idioma, Record<Clave, string>> = { es, en };
-let idioma: Idioma = 'es';
+export let idioma: Idioma = 'es';
 
 export function usarIdioma(i: Idioma): void {
   idioma = i;
@@ -30,8 +30,8 @@ export function fecha(segundos: number): string {
   return new Intl.DateTimeFormat(idioma, { day: 'numeric', month: 'short', ...(este ? {} : { year: 'numeric' }) }).format(d);
 }
 
-/** Para puntos del mismo día, que solo se distinguen por la hora. */
-export const momento = (segundos: number): string => `${fecha(segundos)} ${new Intl.DateTimeFormat(idioma, { hour: '2-digit', minute: '2-digit' }).format(segundos * 1000)}`;
+export const hora = (segundos: number): string => new Intl.DateTimeFormat(idioma, { hour: '2-digit', minute: '2-digit' }).format(segundos * 1000);
+export const momento = (segundos: number): string => `${fecha(segundos)} ${hora(segundos)}`;
 
 export function peso(bytes: number): string {
   const [n, unidad] = bytes >= 1e9 ? [bytes / 1073741824, 'GB'] : bytes >= 1e6 ? [bytes / 1048576, 'MB'] : [bytes / 1024, 'KB'];

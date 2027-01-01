@@ -1,4 +1,4 @@
-import { avisar, uno } from './dom.ts';
+import { avisar, esperar, uno } from './dom.ts';
 import { iconoModrinth } from './dialogo.ts';
 import { type Clase, type Completo, type Loader, type Mod, type VersionMod, explicar, imagen, pedir } from './nucleo.ts';
 import { cifra, fecha, limpiar, peso, t } from './textos.ts';
@@ -174,8 +174,7 @@ export class FichaMod {
     } else if ('fijar' in d) void this.fijar();
     else if (d['cambios']) void this.cambios(d['cambios'], b);
     else if (d['poner'] !== undefined && this.datos) {
-      b.disabled = true;
-      b.textContent = t('mirando');
+      esperar(b, t('mirando'));
       void this.hace.instalar(this.datos.proyecto.id, d['poner'] || null).finally(() => this.repintar());
     }
   }

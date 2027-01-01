@@ -4,7 +4,7 @@ import type { Idioma } from './textos.ts';
 
 export type Bloque = 'mundos' | 'servidores' | 'mods';
 
-export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'avisos_version' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas';
+export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'avisos_version' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas' | 'clic_fondo' | 'revisar_servidor';
 
 export interface Config {
   color: string;
@@ -18,6 +18,8 @@ export interface Config {
   fondo: 'perfil' | 'fija' | 'rotan';
   /** `perfil/captura` o `fondo/imagen`. */
   fotos: string[];
+  /** El último fondo que se eligió en cada perfil tocando la portada. */
+  vistas: Record<string, string>;
   tamano: 'franja' | 'completa';
   orden: Bloque[];
   ocultos: Bloque[];
@@ -42,6 +44,8 @@ export interface Config {
   apagados: Llave[];
   /** Dónde se jugó por última vez en cada perfil. */
   ultimos: Record<string, string>;
+  /** Mods que la persona dejó igual en un servidor, por `perfil dirección`. */
+  dejados: Record<string, string[]>;
 }
 
 export const INICIAL: Config = {
@@ -49,10 +53,11 @@ export const INICIAL: Config = {
   colorDeFoto: false,
   icono: 'tecla',
   colorIcono: null,
-  iconoPuesto: 'tecla#ffd60a',
+  iconoPuesto: 'tecla2#ffd60a',
   tono: 'tinte',
   fondo: 'perfil',
   fotos: [],
+  vistas: {},
   tamano: 'franja',
   orden: ['mundos', 'servidores', 'mods'],
   ocultos: [],
@@ -74,6 +79,7 @@ export const INICIAL: Config = {
   esquinas: 'suaves',
   apagados: [],
   ultimos: {},
+  dejados: {},
 };
 
 /** Lo guardado puede ser de una versión vieja: lo que falta sale del diseño original. */
@@ -109,8 +115,36 @@ export function legible(hex: string): string {
   return sale;
 }
 
-/** El tono que más pesa en la foto, llevado a un color vivo. */
-export async function colorDe(src: string): Promise<string> {
+const deIconos = new Map<string, Promise<string>>();
+
+/** El color propio de un ícono: el promedio de lo que más lo pinta, o su gris si no tiene color. */
+export function colorDeIcono(src: string): Promise<string> {
+  let c = deIconos.get(src);
+  if (!c) deIconos.set(src, (c = pixeles(src).then(promedio)));
+  return c;
+}
+
+function promedio(d: Uint8ClampedArray): string {
+  // El último grupo junta los grises.
+  const grupos = Array.from({ length: 13 }, () => [0, 0, 0, 0] as [number, number, number, number]);
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3]! < 128) continue;
+    const [r, v, a] = [d[i]!, d[i + 1]!, d[i + 2]!];
+    const mayor = Math.max(r, v, a);
+    const x = mayor - Math.min(r, v, a);
+    const h = x < 24 ? 12 : (Math.floor((mayor === r ? ((v - a) / x + 6) % 6 : mayor === v ? (a - r) / x + 2 : (r - v) / x + 4) * 2 + 0.5) % 12);
+    const g = grupos[h]!;
+    const peso = x < 24 ? 0.15 : x / 255;
+    g[0] += r * peso;
+    g[1] += v * peso;
+    g[2] += a * peso;
+    g[3] += peso;
+  }
+  const g = grupos.reduce((m, x) => (x[3] > m[3] ? x : m));
+  return legible(`#${g.slice(0, 3).map((v) => Math.round(v / (g[3] || 1)).toString(16).padStart(2, '0')).join('')}`);
+}
+
+async function pixeles(src: string): Promise<Uint8ClampedArray> {
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.src = src;
@@ -119,7 +153,12 @@ export async function colorDe(src: string): Promise<string> {
   c.width = c.height = 32;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(img, 0, 0, 32, 32);
-  const d = g.getImageData(0, 0, 32, 32).data;
+  return g.getImageData(0, 0, 32, 32).data;
+}
+
+/** El tono que más pesa en la foto, llevado a un color vivo. */
+export async function colorDe(src: string): Promise<string> {
+  const d = await pixeles(src);
   const pesos = new Float32Array(24);
   for (let i = 0; i < d.length; i += 4) {
     const [r, v, a] = [d[i]! / 255, d[i + 1]! / 255, d[i + 2]! / 255];
@@ -130,6 +169,7 @@ export async function colorDe(src: string): Promise<string> {
     pesos[Math.floor(h * 4) % 24]! += x * x;
   }
   const tono = pesos.indexOf(Math.max(...pesos)) * 15 + 7;
+  const g = document.createElement('canvas').getContext('2d')!;
   g.fillStyle = `hsl(${tono} 92% 66%)`;
   return g.fillStyle;
 }

@@ -1,5 +1,6 @@
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
+import { confirmarEnlace, pegarEnlace } from './compartir.ts';
 import { iconoModrinth, mostrarAMano } from './dialogo.ts';
 import { FichaMod } from './ficha-mod.ts';
 import { avisar, uno } from './dom.ts';
@@ -12,6 +13,8 @@ interface Cual {
   proyecto?: string;
   version?: string | null;
   archivo?: string;
+  enlace?: string;
+  nombre?: string;
 }
 
 export type Origen = 'paquete' | 'servidor';
@@ -54,7 +57,7 @@ export class PantallaPaquetes {
     this.caja.replaceChildren(this.raiz);
     [this.texto, this.hallazgos, this.ficha] = ['', [], undefined];
     this.raiz.innerHTML = `<div class="pagina-alto"><h1>${t(es ? 'servidores' : 'modpacks')}</h1><p>${t(es ? 'servidores_texto' : 'modpacks_texto')}</p>${origenes(clase)}</div>
-      <div class="mandos"><label class="campo">${ICONOS.buscar}<input type="text" autocomplete="off" spellcheck="false" placeholder="${t(es ? 'buscar_servidores' : 'buscar_modpacks')}" aria-label="${t(es ? 'buscar_servidores' : 'buscar_modpacks')}"></label>${es ? '' : `<button class="plano gris" data-abrir-archivo>${t('desde_archivo')}</button>`}</div>
+      <div class="mandos"><label class="campo">${ICONOS.buscar}<input type="text" autocomplete="off" spellcheck="false" placeholder="${t(es ? 'buscar_servidores' : 'buscar_modpacks')}" aria-label="${t(es ? 'buscar_servidores' : 'buscar_modpacks')}"></label>${es ? '' : `<button class="plano gris" data-abrir-archivo>${t('desde_archivo')}</button><button class="plano gris" data-abrir-enlace>${t('desde_enlace')}</button>`}</div>
       <p class="nota" role="status"></p><div class="hojas"></div>`;
     this.lista = new Lista<Hallazgo>(uno('.hojas', this.raiz), 76, (h) => this.fila(h), () => this.hallazgos.length < this.total && void this.buscar(this.hallazgos.length));
     void this.buscar();
@@ -103,6 +106,7 @@ export class PantallaPaquetes {
     if (d['mirar']) this.verFicha(d['mirar']);
     else if (d['bajar']) void this.traer({ proyecto: d['bajar'] });
     else if ('pararPaquete' in d) void pedir('cancelar_traer', {});
+    else if ('abrirEnlace' in d) void pegarEnlace().then((x) => void (x && this.deEnlace(x)));
     else if ('abrirArchivo' in d) {
       void open({ filters: [{ name: t('modpacks'), extensions: ['mrpack', 'zip'] }] }).then((archivo) => void (archivo && this.traer({ archivo })));
     }
@@ -123,11 +127,17 @@ export class PantallaPaquetes {
     void this.ficha.abrir(proyecto);
   }
 
-  async traer({ proyecto = '', version = null, archivo }: Cual): Promise<void> {
+  async deEnlace(enlace: string): Promise<void> {
+    if (this.trayendo) return avisar(t('falla_ya_trayendo'));
+    const nombre = await confirmarEnlace(enlace);
+    if (nombre !== null) await this.traer({ enlace, nombre });
+  }
+
+  async traer({ proyecto = '', version = null, archivo, enlace, nombre: dado }: Cual): Promise<void> {
     if (this.trayendo) return avisar(t('falla_ya_trayendo'));
     if (!this.raiz.isConnected) this.abrir();
     this.trayendo = true;
-    const nombre = this.hallazgos.find((h) => h.project_id === proyecto)?.title ?? archivo?.split(/[\\/]/).pop() ?? t('modpacks');
+    const nombre = dado || (this.hallazgos.find((h) => h.project_id === proyecto)?.title ?? archivo?.split(/[\\/]/).pop() ?? t('modpacks'));
     const pie = document.createElement('div');
     pie.className = 'paquete-va';
     pie.innerHTML = `<div><b>${limpiar(nombre)}</b><p role="status">${t('leyendo_paquete')}</p><span><i></i></span></div><button class="plano gris" data-parar-paquete>${t('cancelar')}</button>`;
@@ -135,10 +145,11 @@ export class PantallaPaquetes {
     const tapados = [...this.raiz.children].filter((x) => x !== pie && !x.matches('.pagina-alto')) as HTMLElement[];
     for (const x of tapados) x.inert = true;
     try {
-      const r = this.clase === 'servidor' && !archivo ? await pedir('traer_servidor', { proyecto, perfil: this.perfil() }) : await pedir('traer_paquete', { proyecto, version, archivo: archivo ?? null });
+      const servidor = this.clase === 'servidor' && !archivo && !enlace;
+      const r = enlace ? await pedir('traer_enlace', { texto: enlace }) : servidor ? await pedir('traer_servidor', { proyecto, perfil: this.perfil() }) : await pedir('traer_paquete', { proyecto, version, archivo: archivo ?? null });
       this.trayendo = false;
       await this.listo(r.perfil.id);
-      avisar(t(this.clase === 'servidor' && !archivo ? 'servidor_listo' : 'paquete_listo', { x: r.perfil.nombre }));
+      avisar(t(servidor ? 'servidor_listo' : 'paquete_listo', { x: r.perfil.nombre }));
       if (r.a_mano.length) await mostrarAMano(r.perfil, r.a_mano);
     } catch (e) {
       avisar(explicar(e));

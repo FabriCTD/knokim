@@ -1,0 +1,33 @@
+/** Aprieta Jugar en la prueba y guarda la salida cuadro por cuadro en .capturas/abrir.png */
+import { chromium } from 'playwright-core';
+import { servir } from './servir.ts';
+
+const s = await servir('public', 4394);
+const nav = await chromium.launch({ channel: 'msedge' });
+const p = await nav.newPage({ viewport: { width: 1280, height: 780 } });
+p.on('pageerror', (e) => console.log('MAL ', String(e)));
+await p.goto('http://127.0.0.1:4394/demo/index.html?i=es');
+await p.waitForSelector('.launcher');
+await p.waitForTimeout(1800);
+await p.screenshot({ path: '.capturas/abrir-antes.png' });
+const c = await p.context().newCDPSession(p);
+const cuadros: [number, string][] = [];
+c.on('Page.screencastFrame', (f) => { cuadros.push([f.metadata.timestamp!, f.data]); void c.send('Page.screencastFrameAck', { sessionId: f.sessionId }); });
+await p.click('[data-jugar]');
+await p.waitForTimeout(1200);
+await c.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
+await p.waitForSelector('[data-fase=saliendo]', { timeout: 15000 });
+const t0 = Date.now() / 1000;
+await p.waitForSelector('[data-fase=abierto]');
+await p.waitForTimeout(500);
+await c.send('Page.stopScreencast');
+await p.screenshot({ path: '.capturas/abrir-final.png' });
+const { writeFileSync } = await import('node:fs');
+const de = (ms: number): string => cuadros.reduce((a, b) => (Math.abs(b[0] - t0 - ms / 1000) < Math.abs(a[0] - t0 - ms / 1000) ? b : a))[1];
+for (const ms of [-100, 60, 180, 320, 480, 640, 800, 950]) writeFileSync(`.capturas/abrir-${ms}.jpg`, Buffer.from(de(ms), 'base64'));
+console.log('cuadros', cuadros.length, cuadros.filter(([t]) => t > t0 && t < t0 + 0.87).length, 'en la salida');
+await p.click('[data-volver]');
+await p.waitForTimeout(1500);
+await p.screenshot({ path: '.capturas/abrir-vuelta.png' });
+await nav.close();
+s.close();

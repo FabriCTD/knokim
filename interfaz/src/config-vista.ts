@@ -1,7 +1,8 @@
 import type { Config } from './config.ts';
 import type { Espacio, Nueva } from './nucleo.ts';
-import { type Clave, limpiar, peso, t } from './textos.ts';
-import { type Ingreso, PASOS, htmlCuentas, htmlIcono, llaves, opciones } from './vista.ts';
+import { AUTORES } from './escenas.ts';
+import { type Clave, limpiar, peso, t, idioma } from './textos.ts';
+import { type Ingreso, PASOS, deConfig, htmlCuentas, htmlIcono, llaves, opciones } from './vista.ts';
 
 export interface EstadoVersion {
   nueva: Nueva | null;
@@ -17,10 +18,13 @@ export interface Datos {
   espacio: Espacio | undefined;
   /** Memoria de la PC, en GB. */
   ram: number;
+  /** Hay una configuración anterior para recuperar. */
+  deshacer: boolean;
 }
 
 export interface Seccion {
   id: string;
+  grupo: Clave;
   nombre: Clave;
   texto: Clave;
   /** Muestra la portada en chico al lado, para ver el cambio en el momento. */
@@ -41,11 +45,19 @@ const memoria = ({ config: c, ram }: Datos): string => `<fieldset><legend>${t('m
   ${c.memoria === null ? '' : `<label class="volumen"><input type="range" data-campo="memoria" min="1" max="${Math.max(2, Math.floor(ram * 0.75))}" step="0.5" value="${c.memoria}" aria-label="${t('memoria')}"><output>${t('mb_n', { n: c.memoria })}</output></label>`}
   <p class="nota">${c.memoria === null ? t('memoria_auto_nota') : t('memoria_nota', { n: ram })}</p></fieldset>`;
 
-const juego = (d: Datos): string => `${dePaso('paso_juego')(d)}
-  ${opciones(t('ventana_juego'), 'data-clave="ventana"', d.config.ventana, [['normal', t('ventana_normal')], ['medida', t('ventana_medida')], ['completa', t('ventana_completa')]])}
-  ${d.config.ventana === 'medida' ? `<div class="par">${campo('ancho', 'ancho', d.config.ancho, 'inputmode="numeric" maxlength="4"')}${campo('alto', 'alto', d.config.alto, 'inputmode="numeric" maxlength="4"')}</div>` : ''}
-  ${memoria(d)}
-  ${campo('javaExtra', 'java_args', d.config.javaExtra, 'placeholder="-XX:+UseZGC"')}<p class="nota">${t('java_args_nota')}</p>`;
+const juego = ({ config: c }: Datos): string => `${deConfig(c, 'jugar', 'boton_jugar', [['menu', 'jugar_menu'], ['mundo', 'jugar_mundo'], ['servidor', 'jugar_servidor']])}
+  ${deConfig(c, 'alJugar', 'mientras', [['duerme', 'duerme'], ['cierra', 'cierra'], ['queda', 'queda']])}
+  ${deConfig(c, 'ventana', 'ventana_juego', [['normal', 'ventana_normal'], ['medida', 'ventana_medida'], ['completa', 'ventana_completa']])}
+  ${c.ventana === 'medida' ? `<div class="par">${campo('ancho', 'ancho', c.ancho, 'inputmode="numeric" maxlength="4"')}${campo('alto', 'alto', c.alto, 'inputmode="numeric" maxlength="4"')}</div>` : ''}
+  ${llaves(c, 'servidores', ['revisar_servidor'])}`;
+
+const memoriaYJava = (d: Datos): string => `${memoria(d)}
+  <fieldset><legend>Java</legend>${campo('javaExtra', 'java_args', d.config.javaExtra, 'placeholder="-XX:+UseZGC"')}<p class="nota">${t('java_args_nota')}</p></fieldset>`;
+
+const restablecer = ({ deshacer }: Datos): string => `${deshacer ? `<div class="hecho" role="status"><b>${t('ya_restablecido')}</b><button class="plano gris" data-deshacer-config>${t('deshacer')}</button></div>` : ''}
+  <div class="opcion"><div><b>${t('rest_aspecto')}</b><p>${t('rest_aspecto_d')}</p></div><button class="plano gris" data-restablecer="aspecto">${t('restablecer')}</button></div>
+  <div class="opcion"><div><b>${t('rest_todo')}</b><p>${t('rest_todo_d')}</p></div><button class="plano peligro" data-restablecer="todo">${t('restablecer')}</button></div>
+  <p class="nota">${t('rest_no_toca')}</p>`;
 
 const espacio = ({ espacio: e }: Datos): string => {
   if (!e) return `<p class="nota">${t('midiendo')}</p>`;
@@ -56,30 +68,59 @@ const espacio = ({ espacio: e }: Datos): string => {
     <div class="acciones"><button class="plano gris" data-abrir-datos>${t('abrir_carpeta')}</button><button class="plano gris" data-limpiar-temporal${e.temporal ? '' : ' disabled'}>${t('limpiar_temporal')}</button></div>`;
 };
 
+/** El mismo está permitido en `abrir_enlace`. */
+const CORREO = 'contacto@lu1hpf.com';
+
+/** Las mismas direcciones que ORDEN en web/src/textos/legales.ts. */
+const LEGALES = {
+  es: { terminos: 'terminos', privacidad: 'privacidad', seguridad: 'seguridad', derechos: 'derechos' },
+  en: { terminos: 'en/terms', privacidad: 'en/privacy', seguridad: 'en/security', derechos: 'en/copyright' },
+} as const;
+
 const acerca = ({ config: c, version: v }: Datos): string => `<p class="nota">${t('acerca_version', { v: __VERSION__ })}</p>
   ${v.nueva
-    ? `<div class="version-nueva"><b>${t('hay_version', { v: limpiar(v.nueva.version) })}</b>${v.nueva.notas ? `<p>${limpiar(v.nueva.notas)}</p>` : ''}<button class="tecla" data-actualizar${v.paso === 'bajando' ? ' disabled' : ''}><i></i><span>${t(v.paso === 'bajando' ? 'bajando_version' : 'actualizar_ya')}</span></button><small>${t('actualizar_nota')}</small></div>`
-    : `<div class="acciones"><button class="plano gris" data-buscar-version${v.paso === 'buscando' ? ' disabled' : ''}>${t(v.paso === 'buscando' ? 'buscando_version' : 'buscar_version')}</button></div>${v.paso === 'al_dia' ? `<p class="nota" role="status">${t('version_al_dia')}</p>` : ''}`}
+    ? `<div class="version-nueva"><b>${t('hay_version', { v: limpiar(v.nueva.version) })}</b>${v.nueva.notas ? `<p>${limpiar(v.nueva.notas)}</p>` : ''}<button class="tecla" data-actualizar${v.paso === 'bajando' ? ' aria-busy="true" disabled' : ''}><i></i><span>${t(v.paso === 'bajando' ? 'bajando_version' : 'actualizar_ya')}</span></button><small>${t('actualizar_nota')}</small></div>`
+    : `<div class="acciones"><button class="plano gris" data-buscar-version${v.paso === 'buscando' ? ' aria-busy="true" disabled' : ''}>${t(v.paso === 'buscando' ? 'buscando_version' : 'buscar_version')}</button></div>${v.paso === 'al_dia' ? `<p class="nota" role="status">${t('version_al_dia')}</p>` : ''}`}
   ${v.falla ? `<p class="error" role="alert">${limpiar(v.falla)}</p>` : ''}
-  ${llaves(c, 'avisos', ['avisos_version'])}<p class="nota">${t('acerca_legal')}</p>`;
+  ${llaves(c, 'avisos', ['avisos_version'])}
+  <fieldset><legend>${t('hecho_por')}</legend><div class="acciones"><button class="plano gris" data-web="https://github.com/FabriCTD">${t('github_fabri')}</button><button class="plano gris" data-web="https://github.com/FabriCTD/knokim">${t('ver_codigo')}</button><button class="plano gris" data-web="mailto:${CORREO}">${t('escribir_mail')}</button></div><p class="nota correo">${CORREO}</p></fieldset>
+  <fieldset><legend>${t('fotos_de')}</legend><p class="nota">${t('fotos_de_nota')}</p><div class="autores">${AUTORES.map(([s, a, w]) => `<button class="plano gris" data-web="${w}"><b>${s}</b><small>${a}</small></button>`).join('')}</div></fieldset>
+  <fieldset><legend>${t('legales')}</legend><p class="nota">${t('acerca_legal')}</p><div class="acciones">${(['terminos', 'privacidad', 'seguridad', 'derechos'] as const).map((k) => `<button class="plano gris" data-web="https://knok.im/${LEGALES[idioma][k]}/">${t(`legal_${k}`)}</button>`).join('')}</div></fieldset>`;
+
+/** Como en la web: no manda nada, abre el programa de correo con todo escrito. */
+const contacto = (): string => `<form class="contacto" data-correo="${CORREO}">
+    <label>${t('cont_motivo')}<select name="motivo">${(['cont_falla', 'cont_idea', 'cont_otra'] as const).map((m) => `<option>${t(m)}</option>`).join('')}</select></label>
+    <label>${t('cont_mensaje')}<textarea name="mensaje" rows="7" required maxlength="1500"></textarea></label>
+    <div class="acciones"><button class="tecla">${t('cont_abrir')}</button><button type="button" class="plano gris" data-copiar-carta>${t('cont_copiar')}</button></div>
+  </form><p class="nota">${t('cont_directo')}</p><p class="nota correo">${CORREO}</p>`;
 
 export const SECCIONES: Seccion[] = [
-  { id: 'cuentas', nombre: 'tu_cuenta', texto: 'cuentas_texto', html: (d) => htmlCuentas(d.ingreso) },
-  { id: 'juego', nombre: 'paso_juego', texto: 'juego_texto', html: juego },
-  { id: 'mods', nombre: 'mods', texto: 'mods_texto', html: ({ config: c }) => `${opciones(t('dependencias'), 'data-clave="dependencias"', c.dependencias, [['preguntar', t('dep_preguntar'), t('dep_preguntar_d')], ['solas', t('dep_solas'), t('dep_solas_d')]])}${llaves(c, 'avisos', ['avisos_mods', 'opcionales'])}` },
-  { id: 'color', nombre: 'paso_color', texto: 'color_texto', mira: true, html: dePaso('paso_color') },
-  { id: 'icono', nombre: 'icono', texto: 'icono_texto', html: ({ config: c }) => htmlIcono(c) },
-  { id: 'fondo', nombre: 'paso_fondo', texto: 'fondo_texto', mira: true, html: dePaso('paso_fondo') },
-  { id: 'portada', nombre: 'paso_portada', texto: 'portada_texto', mira: true, html: dePaso('paso_portada') },
-  { id: 'movimiento', nombre: 'paso_movimiento', texto: 'mov_texto', mira: true, html: dePaso('paso_movimiento') },
-  { id: 'sonido', nombre: 'paso_sonido', texto: 'son_texto', html: dePaso('paso_sonido') },
-  { id: 'idioma', nombre: 'paso_idioma', texto: 'idioma_texto', html: dePaso('paso_idioma') },
-  { id: 'traer', nombre: 'paso_traer', texto: 'traer_texto', html: () => `<button class="tecla" data-nav="traer">${t('elegir_que_traer')}</button>` },
-  { id: 'espacio', nombre: 'espacio', texto: 'espacio_texto', html: espacio },
-  { id: 'acerca', nombre: 'acerca', texto: 'acerca_texto', html: acerca },
+  { id: 'cuentas', grupo: 'grupo_cuenta', nombre: 'tu_cuenta', texto: 'cuentas_texto', html: (d) => htmlCuentas(d.ingreso) },
+  { id: 'resumen', grupo: 'grupo_cuenta', nombre: 'resumen_anio', texto: 'resumen_texto', html: () => `<button class="tecla" data-anio>${t('ver_resumen')}</button>` },
+  { id: 'color', grupo: 'grupo_aspecto', nombre: 'paso_color', texto: 'color_texto', mira: true, html: dePaso('paso_color') },
+  { id: 'esquinas', grupo: 'grupo_aspecto', nombre: 'esquinas', texto: 'esquinas_d', mira: true, html: ({ config: c }) => deConfig(c, 'esquinas', 'esquinas', [['rectas', 'esq_rectas'], ['suaves', 'esq_suaves'], ['redondas', 'esq_redondas']]) },
+  { id: 'fondo', grupo: 'grupo_aspecto', nombre: 'paso_fondo', texto: 'fondo_texto', mira: true, html: dePaso('paso_fondo') },
+  { id: 'portada', grupo: 'grupo_aspecto', nombre: 'paso_portada', texto: 'portada_texto', mira: true, html: (d) => `${dePaso('paso_portada')(d)}${llaves(d.config, 'servidores', ['ping'])}` },
+  { id: 'movimiento', grupo: 'grupo_aspecto', nombre: 'paso_movimiento', texto: 'mov_texto', mira: true, html: dePaso('paso_movimiento') },
+  { id: 'sonido', grupo: 'grupo_aspecto', nombre: 'paso_sonido', texto: 'son_texto', html: dePaso('paso_sonido') },
+  { id: 'icono', grupo: 'grupo_aspecto', nombre: 'icono', texto: 'icono_texto', html: ({ config: c }) => htmlIcono(c) },
+  { id: 'juego', grupo: 'grupo_minecraft', nombre: 'al_jugar', texto: 'juego_texto', html: juego },
+  { id: 'memoria', grupo: 'grupo_minecraft', nombre: 'memoria_java', texto: 'memoria_java_d', html: memoriaYJava },
+  { id: 'mods', grupo: 'grupo_minecraft', nombre: 'mods', texto: 'mods_texto', html: ({ config: c }) => `${opciones(t('dependencias'), 'data-clave="dependencias"', c.dependencias, [['preguntar', t('dep_preguntar'), t('dep_preguntar_d')], ['solas', t('dep_solas'), t('dep_solas_d')]])}${llaves(c, 'avisos', ['avisos_mods', 'opcionales'])}` },
+  { id: 'traer', grupo: 'grupo_minecraft', nombre: 'traer_otro', texto: 'traer_texto', html: () => `<button class="tecla" data-nav="traer">${t('elegir_que_traer')}</button>` },
+  { id: 'idioma', grupo: 'grupo_knokim', nombre: 'paso_idioma', texto: 'idioma_texto', html: dePaso('paso_idioma') },
+  { id: 'espacio', grupo: 'grupo_knokim', nombre: 'espacio', texto: 'espacio_texto', html: espacio },
+  { id: 'contacto', grupo: 'grupo_knokim', nombre: 'contacto', texto: 'contacto_d', html: contacto },
+  { id: 'acerca', grupo: 'grupo_knokim', nombre: 'acerca', texto: 'acerca_texto', html: acerca },
+  { id: 'restablecer', grupo: 'grupo_knokim', nombre: 'restablecer', texto: 'restablecer_d', html: restablecer },
 ];
 
-export const htmlConfig = (cual: number, d: Datos): string => {
+export const menuConfig = (cual: number): string =>
+  `<h1>${t('configuracion')}</h1>${SECCIONES.map((s, i) => `${s.grupo === SECCIONES[i - 1]?.grupo ? '' : `<h2>${t(s.grupo)}</h2>`}<button data-paso="${i}"${i === cual ? ' aria-current="page"' : ''}>${t(s.nombre)}</button>`).join('')}`;
+
+export const cabezaConfig = (cual: number): string => {
   const s = SECCIONES[cual]!;
-  return `<h2>${t(s.nombre)}</h2><p>${t(s.texto)}</p>${s.html(d)}`;
+  return `<div><h2>${t(s.nombre)}</h2><p>${t(s.texto)}</p></div>${s.mira ? '<i class="config-mira"></i>' : ''}`;
 };
+
+export const htmlConfig = (cual: number, d: Datos): string => SECCIONES[cual]!.html(d);

@@ -1,4 +1,3 @@
-import { paisaje } from './paisaje.ts';
 import mods from './mods.json';
 
 const DIA = 86400;
@@ -12,7 +11,7 @@ export function datos(idioma: 'es' | 'en') {
     id, nombre, mc, loader, loader_version: '', memoria_mb: null as number | null, java_extra: [] as string[], creado: ahora - 90 * DIA, jugado: ahora - hace * DIA, segundos: horas * 3600,
     mundos: [] as ReturnType<typeof mundo>[], servidores: [] as { nombre: string; direccion: string; icono: string }[], fotos: [] as string[], mods: 0,
   });
-  const servidor = (nombre: string, direccion: string) => ({ nombre, direccion, icono: paisaje(direccion, 160).split(',')[1]! });
+  const servidor = (nombre: string, direccion: string) => ({ nombre, direccion, icono: '' });
   const perfiles = [
     { ...perfil('valle-1', n('Valle con amigos', 'Valley with friends'), '1.21.1', 'fabric', 0.1, 41), fotos: ['cerezos', 'valle', 'aldea', 'islas'], mods: 12, mundos: [mundo(n('La casa del lago', 'The lake house'), 128, 0.1), mundo(n('Isla sin árboles', 'Treeless island'), 31, 2), mundo(n('Granja de hierro', 'Iron farm'), 12, 6)], servidores: [servidor(n('Server del barrio', 'Neighbourhood server'), 'mc.example.com'), servidor(n('Skyblock de los pibes', 'Skyblock with the guys'), 'sky.example.com')] },
     { ...perfil('nieve-2', n('Survival de siempre', 'The usual survival'), '26.4.1', 'vanilla', 3, 86), fotos: ['aurora', 'valle', 'cueva'], mundos: [mundo(n('Montaña nevada', 'Snowy peak'), 402, 3, '26.4.1'), mundo(n('Pueblo viejo', 'Old village'), 211, 24, '26.4.1'), mundo(n('Pruebas', 'Testing'), 2, 51, '26.4.1')], servidores: [servidor(n('Survival sin reglas', 'No rules survival'), 'play.example.com')] },

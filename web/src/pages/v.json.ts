@@ -11,6 +11,6 @@ export const GET: APIRoute = async () => {
     publicada: !!v,
     notes: v?.notas ?? '',
     ...(v && { pub_date: v.fecha, size: v.bytes, sha256: v.sha256, virustotal: virustotal(v.sha256) }),
-    platforms: { 'windows-x86_64': { url: v?.url ?? `${CODIGO}/releases`, signature: v?.firma ?? '' } },
+    platforms: { 'windows-x86_64': { url: v?.paquete ?? `${CODIGO}/releases`, signature: v?.firma ?? '' } },
   });
 };

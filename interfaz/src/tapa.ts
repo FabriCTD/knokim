@@ -5,14 +5,14 @@ in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 const FRAGMENTO = `#version 300 es
 precision highp float;
 uniform sampler2D tA,tB;
-uniform vec2 uM,uTa,uTb,uDesde,uMira,uPunta;
+uniform vec2 uM,uO,uS,uTa,uTb,uDesde,uMira,uPunta;
 uniform float uCerca;
 uniform float uL,uCambio,uApaga,uCarga,uSale,uT;
-uniform vec3 uG[4];
+uniform vec3 uG[4],uFondo;
 out vec4 color;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec2 encajar(vec2 f,vec2 t){
-  vec2 u=f/uM-.5;float am=uM.x/uM.y,at=t.x/t.y;
+  vec2 u=(f-uO)/uS-.5;float am=uS.x/uS.y,at=t.x/t.y;
   if(am>at)u.y*=at/am;else u.x*=am/at;
   u*=.965-.3*uSale*uSale;
   u+=uMira*vec2(.012,-.01);
@@ -23,8 +23,8 @@ vec3 leer(sampler2D s,vec2 t,vec2 f,float k){
   if(k>=1.)return texture(s,encajar(f,t)).rgb;
   float l=uL*exp2(-floor(k*5.));
   vec2 c=(floor(f/l)+.5)*l;
-  float escala=max(t.y/uM.y,t.x/uM.x);
-  return textureLod(s,encajar(c,t),max(0.,log2(l*min(escala,t.x/uM.x*1.2)))).rgb;
+  float escala=max(t.y/uS.y,t.x/uS.x);
+  return textureLod(s,encajar(c,t),max(0.,log2(l*min(escala,t.x/uS.x*1.2)))).rgb;
 }
 void main(){
   vec2 f=gl_FragCoord.xy,b=floor(f/uL),c=(b+.5)*uL;
@@ -53,7 +53,7 @@ void main(){
   }
   v+=brillo*(.35+v);
   float cierra=step(r*.7+.3*(1.-distance(c,uM*.5)/uM.x),uSale*1.05);
-  color=vec4(mix(v,vec3(.078),cierra*step(.001,uSale)),1.);
+  color=vec4(mix(v,uFondo,cierra*step(.001,uSale)),1.);
 }`;
 
 interface Imagen {
@@ -92,10 +92,16 @@ export class Tapa {
   private antes = 0;
   private pendiente = 0;
   private cambio = 1;
+  /** Llegó otra con la ola a medio camino: la ola se apura y recién ahí entra, sin saltos. */
+  private sigue: { imagen: Imagen; desde: [number, number] } | undefined;
   private desde: [number, number] = [0, 0];
   private apaga = 0;
   private sale = 0;
   private saliendo = false;
+  /** Dónde estaba la foto al empezar a salir, en píxeles del lienzo ya agrandado. */
+  private caja: [x: number, y: number, ancho: number, alto: number] | undefined;
+  private fondo: [number, number, number] = [0.078, 0.078, 0.078];
+  private lado = 12;
   private mira = { x: 0, y: 0 };
   private destino = { x: 0, y: 0 };
   private carga = 0;
@@ -150,8 +156,9 @@ export class Tapa {
         gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, chica ? gl.NEAREST : gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        // Al crecer a toda la ventana se ve un instante más allá de la foto: en espejo no se nota.
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT);
         return { textura, ancho: img.naturalWidth, alto: img.naturalHeight };
       })();
       this.imagenes.set(src, p);
@@ -167,7 +174,7 @@ export class Tapa {
       if (this.imagenes.size <= 6) return;
       if (src === reciente || src === this.pedida) continue;
       this.imagenes.delete(src);
-      void p.then((i) => i !== this.vieja && i !== this.nueva && this.gl.deleteTexture(i.textura), () => undefined);
+      void p.then((i) => i !== this.vieja && i !== this.nueva && i !== this.sigue?.imagen && this.gl.deleteTexture(i.textura), () => undefined);
     }
   }
 
@@ -176,9 +183,18 @@ export class Tapa {
     this.pedida = src;
     const imagen = await this.cargar(src);
     if (this.pedida !== src) return;
+    if (this.cambio < 1 && !this.quieto) {
+      this.sigue = { imagen, desde: [x, 1 - y] };
+      return;
+    }
+    this.entrar(imagen, [x, 1 - y]);
+  }
+
+  private entrar(imagen: Imagen, desde: [number, number]): void {
+    this.sigue = undefined;
     this.vieja = this.nueva;
     this.nueva = imagen;
-    this.desde = [x, 1 - y];
+    this.desde = desde;
     this.cambio = this.quieto ? 1 : 0;
     this.pedirCuadro();
   }
@@ -209,14 +225,23 @@ export class Tapa {
     this.pedirCuadro();
   }
 
-  salir(): void {
+  /** La foto se deshace sobre el fondo. Si el lienzo acaba de crecer, `antes` es dónde estaba y crece desde ahí. */
+  salir(antes?: DOMRect, fondo?: [number, number, number]): void {
     this.saliendo = true;
+    if (fondo) this.fondo = fondo;
+    for (const g of this.golpes) g[2] = VACIA;
+    this.medir();
+    const r = this.lienzo.getBoundingClientRect();
+    const e = this.lienzo.width / (r.width || 1);
+    if (antes) this.caja = [(antes.left - r.left) * e, (r.bottom - antes.bottom) * e, antes.width * e, antes.height * e];
     this.pedirCuadro();
   }
 
   volver(): void {
     this.saliendo = false;
     this.sale = this.apaga = 0;
+    this.caja = undefined;
+    this.medir();
     this.avance = undefined;
     this.vieja = this.nueva;
     this.desde = [0.2, 0.2];
@@ -229,6 +254,7 @@ export class Tapa {
     const [w, h] = [Math.round(this.lienzo.clientWidth * e), Math.round(this.lienzo.clientHeight * e)];
     if (!w || (this.lienzo.width === w && this.lienzo.height === h)) return;
     [this.lienzo.width, this.lienzo.height] = [w, h];
+    if (!this.saliendo) this.lado = Math.max(12, Math.round(h / 28 / 4) * 4);
     this.gl.viewport(0, 0, w, h);
     this.dibujar();
   }
@@ -244,10 +270,11 @@ export class Tapa {
     const dt = Math.min(0.05, Math.max(0, (ahora - this.antes) / 1000));
     this.antes = ahora;
     this.t += dt;
-    this.cambio = Math.min(1, this.cambio + dt / 0.95);
+    this.cambio = Math.min(1, this.cambio + dt / (this.sigue ? 0.25 : 0.95));
+    if (this.cambio === 1 && this.sigue) this.entrar(this.sigue.imagen, this.sigue.desde);
     const cargando = this.avance !== undefined || this.saliendo;
     this.apaga = this.quieto ? 0 : Math.max(0, Math.min(1, this.apaga + (cargando ? dt / 0.28 : -dt / 0.35)));
-    this.sale = this.saliendo ? Math.min(1, this.sale + dt / (this.quieto ? 0.01 : 0.7)) : 0;
+    this.sale = this.saliendo ? Math.min(1, this.sale + dt / (this.quieto ? 0.01 : 0.85)) : 0;
     const k = 1 - Math.exp(-dt * 6);
     this.mira.x += (this.destino.x - this.mira.x) * k;
     this.mira.y += (this.destino.y - this.mira.y) * k;
@@ -276,11 +303,16 @@ export class Tapa {
       gl.uniform2f(this.u(i ? 'uTb' : 'uTa'), img.ancho, img.alto);
     });
     gl.uniform2f(this.u('uM'), w, h);
+    const [x, y, ancho, alto] = this.caja ?? [0, 0, w, h];
+    const falta = (1 - this.sale) ** 3;
+    gl.uniform2f(this.u('uO'), x * falta, y * falta);
+    gl.uniform2f(this.u('uS'), w + (ancho - w) * falta, h + (alto - h) * falta);
+    gl.uniform3fv(this.u('uFondo'), this.fondo);
     gl.uniform2f(this.u('uDesde'), this.desde[0] * w, this.desde[1] * h);
     gl.uniform2f(this.u('uPunta'), this.punta.x * w, (1 - this.punta.y) * h);
     gl.uniform1f(this.u('uCerca'), this.cerca);
     gl.uniform2f(this.u('uMira'), this.mira.x, this.mira.y);
-    const valores = { uL: Math.max(16, Math.round(h / 8 / 16) * 16), uCambio: this.cambio, uApaga: this.apaga, uCarga: this.carga, uSale: this.sale, uT: this.t };
+    const valores = { uL: this.lado, uCambio: this.cambio, uApaga: this.apaga, uCarga: this.carga, uSale: this.sale, uT: this.t };
     for (const [n, v] of Object.entries(valores)) gl.uniform1f(this.u(n), v);
     gl.uniform3fv(this.u('uG'), this.golpes.flat());
     gl.drawArrays(gl.TRIANGLES, 0, 3);

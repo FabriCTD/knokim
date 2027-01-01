@@ -1,0 +1,9 @@
+---
+const azar = (n: number): number => Math.abs(Math.sin(n * 78.233) * 43758.5453) % 1;
+// Arriba van en todo el cielo. Más abajo, solo en los márgenes, para no ensuciar las letras.
+const lugar = (i: number): { x: number; y: string } => (i < 45 ? { x: azar(i + 1) * 100, y: `calc(var(--aire) * ${azar(i + 401).toFixed(2)})` } : { x: azar(i + 1) * 4.5 + (i % 2 ? 95.5 : 0), y: `${(azar(i + 401) * 100).toFixed(1)}%` });
+const estrellas = Array.from({ length: 130 }, (_, i) => ({ ...lugar(i), lado: azar(i + 801) > 0.82 ? 5 : 3, titila: i % 6 === 0 ? azar(i + 1201) * 4 : undefined }));
+---
+<div class="estrellas" aria-hidden="true">
+  {estrellas.map((e) => <i style={`left:${e.x.toFixed(1)}%;top:${e.y};width:${e.lado}px;height:${e.lado}px${e.titila === undefined ? '' : `;animation:titila 4s ${e.titila.toFixed(1)}s infinite`}`}></i>)}
+</div>
