@@ -1,7 +1,7 @@
 import type { Config } from './config.ts';
 import type { Espacio, Nueva } from './nucleo.ts';
 import { type Clave, limpiar, peso, t } from './textos.ts';
-import { type Ingreso, PASOS, htmlCuentas, llaves, opciones } from './vista.ts';
+import { type Ingreso, PASOS, htmlCuentas, htmlIcono, llaves, opciones } from './vista.ts';
 
 export interface EstadoVersion {
   nueva: Nueva | null;
@@ -39,7 +39,7 @@ const campo = (clave: string, titulo: Clave, valor: string | number, extra = '')
 const memoria = ({ config: c, ram }: Datos): string => `<fieldset><legend>${t('memoria_todos')}</legend>
   <div class="llaves"><button type="button" role="switch" data-memoria-general aria-checked="${c.memoria === null}"><b>${t('memoria_auto')}</b><i></i></button></div>
   ${c.memoria === null ? '' : `<label class="volumen"><input type="range" data-campo="memoria" min="1" max="${Math.max(2, Math.floor(ram * 0.75))}" step="0.5" value="${c.memoria}" aria-label="${t('memoria')}"><output>${t('mb_n', { n: c.memoria })}</output></label>`}
-  <p class="nota">${t('memoria_nota', { n: ram })}</p></fieldset>`;
+  <p class="nota">${c.memoria === null ? t('memoria_auto_nota') : t('memoria_nota', { n: ram })}</p></fieldset>`;
 
 const juego = (d: Datos): string => `${dePaso('paso_juego')(d)}
   ${opciones(t('ventana_juego'), 'data-clave="ventana"', d.config.ventana, [['normal', t('ventana_normal')], ['medida', t('ventana_medida')], ['completa', t('ventana_completa')]])}
@@ -68,6 +68,7 @@ export const SECCIONES: Seccion[] = [
   { id: 'juego', nombre: 'paso_juego', texto: 'juego_texto', html: juego },
   { id: 'mods', nombre: 'mods', texto: 'mods_texto', html: ({ config: c }) => `${opciones(t('dependencias'), 'data-clave="dependencias"', c.dependencias, [['preguntar', t('dep_preguntar'), t('dep_preguntar_d')], ['solas', t('dep_solas'), t('dep_solas_d')]])}${llaves(c, 'avisos', ['avisos_mods', 'opcionales'])}` },
   { id: 'color', nombre: 'paso_color', texto: 'color_texto', mira: true, html: dePaso('paso_color') },
+  { id: 'icono', nombre: 'icono', texto: 'icono_texto', html: ({ config: c }) => htmlIcono(c) },
   { id: 'fondo', nombre: 'paso_fondo', texto: 'fondo_texto', mira: true, html: dePaso('paso_fondo') },
   { id: 'portada', nombre: 'paso_portada', texto: 'portada_texto', mira: true, html: dePaso('paso_portada') },
   { id: 'movimiento', nombre: 'paso_movimiento', texto: 'mov_texto', mira: true, html: dePaso('paso_movimiento') },

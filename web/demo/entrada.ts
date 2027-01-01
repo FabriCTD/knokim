@@ -118,6 +118,8 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
   },
   novedades: () => [],
   listar_puntos: () => [],
+  poner_icono: () => null,
+  memoria_de: () => ({ mb: 4096, ideal_mb: 4096, total_mb: 16384, carga: { mods: 42, mods_mb: 96, texturas_mb: 0, distancia: 12, sumada_mb: 0 } }),
   soltar: () => ({ puestos: 0, paquete: null, sin_mundo: false }),
   listar_contenido: (d) => ({ piezas: puestas[d['clase'] as Cual], falta: null }),
   instalar_contenido: async (d) => {

@@ -2143,6 +2143,7 @@ dependencies = [
 name = "knokim"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "image",
  "knokim-nucleo",
  "serde",
@@ -2154,6 +2155,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tokio",
+ "windows",
 ]
 
 [[package]]

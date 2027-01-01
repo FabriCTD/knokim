@@ -39,3 +39,6 @@
 | 01/01/2027 | Si el error no nombra a nadie, se busca por mitades con partidas que abren en el menú | Entrar a un mundo con mods de menos le borra los bloques |
 | 01/01/2027 | Una búsqueda a medias se termina sola antes de una partida normal | Por lo mismo |
 | 01/01/2027 | Los textos del launcher y de la web no llevan dos puntos | Lo pidió Fabri, quedan a texto de IA. Solo se usan en horas y direcciones |
+| 01/01/2027 | La memoria automática mira los mods activos, cuánto pesan, las texturas puestas, la distancia y la memoria libre. Si una partida quedó justa, la próxima suma 1 GB | Lo pidió Fabri. Los pesos de cada cosa son una estimación, comprobada contra sus tres perfiles reales. Reemplaza a la que solo contaba mods |
+| 01/01/2027 | Cada persona elige el diseño y el color del ícono. El de la tecla con la K queda por defecto | Lo pidió Fabri, como en Discord |
+| 01/01/2027 | El ícono también se cambia en los accesos directos, pero solo en los que abren este mismo programa | Si no, el Escritorio seguiría con el viejo |

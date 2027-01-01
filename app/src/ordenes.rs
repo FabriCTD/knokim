@@ -1,4 +1,5 @@
 use crate::{Knokim, partida};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use knokim_nucleo::{
     Falla, Res, arreglos,
     contenido::{self, Contenido},
@@ -283,6 +284,25 @@ pub async fn dejar_de_buscar(k: K<'_>, perfil: String) -> Res<()> {
     k.libre(&perfil)?;
     let r = k.rutas.clone();
     aparte(move || mitades::terminar(&r, &perfil)).await
+}
+
+/// Los dibujos llegan en base64, de menor a mayor. Sin ninguno vuelve el ícono original.
+#[tauri::command]
+pub async fn poner_icono(app: AppHandle, pngs: Vec<String>) -> Res<()> {
+    if pngs.len() > 12 || pngs.iter().any(|p| p.len() > 400_000) {
+        return Err(Falla::nueva("interno"));
+    }
+    aparte(move || {
+        let pngs: Vec<_> = pngs.iter().map(|p| STANDARD.decode(p).map_err(|e| Falla::nueva("interno").por(e))).collect::<Res<_>>()?;
+        crate::icono::cambiar(&app, &pngs)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memoria_de(k: K<'_>, perfil: String) -> Res<rendimiento::Memoria> {
+    let r = k.rutas.clone();
+    aparte(move || rendimiento::memoria_para(&r, &perfil)).await
 }
 
 #[tauri::command]

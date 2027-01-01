@@ -2,7 +2,7 @@ import { avisar, llano, uno } from './dom.ts';
 import { ponerMotivo } from './crasheo.ts';
 import { Lista } from './lista.ts';
 import { type Catalogo, type Loader, type Tarjeta, explicar, pedir } from './nucleo.ts';
-import { limpiar, momento, t } from './textos.ts';
+import { cifra, limpiar, momento, peso, t } from './textos.ts';
 import { NOMBRE_LOADER, opciones, origenes, version } from './vista.ts';
 
 let catalogo: Catalogo | undefined;
@@ -126,7 +126,7 @@ export class PantallaPerfil {
   private p: Tarjeta | undefined;
   private reloj = 0;
 
-  constructor(private readonly caja: HTMLElement, private readonly cambio: (id?: string) => Promise<void>, private readonly salir: () => void) {
+  constructor(private readonly caja: HTMLElement, private readonly cambio: (id?: string) => Promise<void>, private readonly salir: () => void, private readonly memoriaGeneral: () => number | null) {
     caja.addEventListener('click', (e) => {
       const d = (e.target as Element).closest<HTMLElement>('button')?.dataset;
       if (!d || !this.p || !caja.querySelector('.ajustes')) return;
@@ -158,7 +158,7 @@ export class PantallaPerfil {
     this.p = { ...p };
     this.caja.innerHTML = `<div class="pagina-alto"><h1>${limpiar(p.nombre)}</h1><p>${version(p)}${p.segundos >= 3600 ? `, ${t('tiempo_jugado', { h: Math.floor(p.segundos / 3600) })}` : ''}</p></div>
       <form class="ajustes"><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" value="${limpiar(p.nombre)}" autocomplete="off" spellcheck="false"></label>
-      <fieldset><legend>${t('memoria')}</legend><div class="llaves"><button type="button" role="switch" data-memoria-auto><b>${t('memoria_auto')}</b><i></i></button></div>
+      <fieldset><legend>${t('memoria')}</legend><div class="llaves"><button type="button" role="switch" data-memoria-auto><b>${t('memoria_auto')}</b><i></i></button></div><p class="nota" data-memoria-nota hidden></p>
       <label class="volumen" data-memoria><input type="range" name="memoria" min="1" max="16" step="0.5" aria-label="${t('memoria')}"><output></output></label></fieldset>
       <fieldset hidden data-puntos><legend>${t('volver_atras')}</legend><p class="nota">${t('puntos_nota')}</p><ul></ul></fieldset>
       <div class="acciones"><button type="button" class="plano gris" data-carpeta>${t('abrir_carpeta')}</button><button type="button" class="plano gris" data-duplicar>${t('duplicar')}</button><button type="button" class="plano gris" data-borrar>${t('borrar')}</button></div>
@@ -193,9 +193,27 @@ export class PantallaPerfil {
     uno('[data-memoria-auto]', this.caja).setAttribute('aria-checked', String(m === null));
     const fila = uno('[data-memoria]', this.caja);
     fila.hidden = m === null;
-    if (m === null) return;
+    const nota = uno('[data-memoria-nota]', this.caja);
+    nota.hidden = m !== null;
+    if (m === null) return void this.contarMemoria(nota, this.p!.id);
     uno<HTMLInputElement>('input', fila).value = String(m / GB);
     uno('output', fila).textContent = t('mb_n', { n: m / GB });
+  }
+
+  private async contarMemoria(nota: HTMLElement, perfil: string): Promise<void> {
+    const general = this.memoriaGeneral();
+    if (general) return void (nota.textContent = t('memoria_general', { gb: cifra(general) }));
+    const m = await pedir('memoria_de', { perfil }).catch(() => undefined);
+    if (!m) return void (nota.hidden = true);
+    const gb = (mb: number): string => cifra(mb / GB);
+    const { mods, mods_mb, texturas_mb, sumada_mb } = m.carga;
+    nota.textContent = [
+      t('memoria_toca', { gb: gb(m.mb), total: Math.round(m.total_mb / GB) }),
+      mods ? t(mods === 1 ? 'memoria_mod' : 'memoria_mods', { mods, peso: peso(mods_mb * 1048576 || 1024) }) : '',
+      texturas_mb >= 20 ? t('memoria_texturas') : '',
+      sumada_mb ? t('memoria_sumada', { gb: gb(sumada_mb) }) : '',
+      m.mb < m.ideal_mb ? t('memoria_ocupada', { gb: gb(m.ideal_mb) }) : '',
+    ].filter(Boolean).join(' ');
   }
 
   private guardar(): void {

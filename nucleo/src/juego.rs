@@ -57,6 +57,7 @@ pub enum Ventana {
 }
 
 pub struct Abierto {
+    pub memoria_mb: u32,
     pub proceso: tokio::process::Child,
     pub salida: PathBuf,
 }
@@ -124,6 +125,10 @@ pub fn argumentos(p: &Preparada, q: &Pedido<'_>) -> Res<Vec<String>> {
     };
 
     let mut a = vec![format!("-Xmx{}M", q.memoria_mb), format!("-Xms{}M", q.memoria_mb.min(1024))];
+    // Java 8 no conoce esta opción y no abriría.
+    if v.java_version.as_ref().is_some_and(|j| j.major_version >= 9) {
+        a.push(format!("-Xlog:gc:file={}:none:filecount=0", crate::rendimiento::REGISTRO_MEMORIA));
+    }
     a.extend(q.java_extra.iter().cloned());
     a.extend(p.registro.clone());
     let nuevos = v.arguments.clone().unwrap_or_default();
@@ -194,7 +199,7 @@ pub fn abrir(p: &Preparada, q: &Pedido<'_>) -> Res<Abierto> {
         .creation_flags(SIN_CONSOLA)
         .spawn()
         .map_err(|e| Falla::nueva("java_no_abre").por(e))?;
-    Ok(Abierto { proceso, salida })
+    Ok(Abierto { memoria_mb: q.memoria_mb, proceso, salida })
 }
 
 fn copiar_faltantes(de: &Path, a: &Path) -> Res<()> {

@@ -262,6 +262,13 @@ export interface Busqueda {
   culpables: { archivo: string; nombre: string }[];
 }
 
+export interface Memoria {
+  mb: number;
+  ideal_mb: number;
+  total_mb: number;
+  carga: { mods: number; mods_mb: number; texturas_mb: number; distancia: number; sumada_mb: number };
+}
+
 export interface Punto {
   id: string;
   motivo: string;
@@ -286,6 +293,8 @@ interface Ordenes {
   buscar_culpable: [{ perfil: string; anduvo: boolean | null }, Busqueda];
   dejar_de_buscar: [{ perfil: string }, null];
   listar_puntos: [{ perfil: string }, Punto[]];
+  poner_icono: [{ pngs: string[] }, null];
+  memoria_de: [{ perfil: string }, Memoria];
   volver_a_punto: [{ perfil: string; id: string }, null];
   buscar_version: [Record<string, never>, Nueva | null];
   actualizar: [Record<string, never>, null];

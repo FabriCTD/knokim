@@ -23,6 +23,9 @@ pub struct Perfil {
     pub loader_version: String,
     #[serde(default)]
     pub memoria_mb: Option<u32>,
+    /// Lo que se le agregó a la automática porque no alcanzó.
+    #[serde(default)]
+    pub memoria_sumada: u32,
     #[serde(default)]
     pub java_extra: Vec<String>,
     pub creado: u64,
@@ -98,6 +101,7 @@ pub fn crear(r: &Rutas, nombre: &str, mc: &str, loader: Loader, loader_version: 
         loader,
         loader_version: loader_version.into(),
         memoria_mb: None,
+        memoria_sumada: 0,
         java_extra: vec![],
         creado: ahora(),
         jugado: None,
@@ -112,6 +116,7 @@ pub fn duplicar(r: &Rutas, id: &str, nombre: &str) -> Res<Perfil> {
     let viejo = leer(r, id)?;
     let mut nuevo = crear(r, nombre, &viejo.mc, viejo.loader, &viejo.loader_version)?;
     nuevo.memoria_mb = viejo.memoria_mb;
+    nuevo.memoria_sumada = viejo.memoria_sumada;
     nuevo.java_extra = viejo.java_extra;
     guardar(r, &nuevo)?;
     copiar(&carpeta_juego(r, id)?, &carpeta_juego(r, &nuevo.id)?)?;

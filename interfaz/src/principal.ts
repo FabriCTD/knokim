@@ -6,6 +6,7 @@ import { type Bloque, type Config, type Llave, INICIAL, colorDe, completar, enci
 import { avisar, llano, todos, traducir, uno } from './dom.ts';
 import { type Avance, type Falla, type Final, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { type Gustos, instalarConPlan } from './dialogo.ts';
+import { type Diseno, dibujarIcono, enPng } from './icono.ts';
 import { type Sigue, mostrarBusqueda, mostrarCrasheo } from './crasheo.ts';
 import { type Cual, PantallaContenido } from './pantalla-contenido.ts';
 import { PantallaMods } from './pantalla-mods.ts';
@@ -91,7 +92,10 @@ function guardar(): void {
 
 /* Color y fondo */
 
+let colorVivo = '';
+
 function pintarColor(color: string): void {
+  colorVivo = color;
   for (const [n, v] of Object.entries({ '--acento': color, '--sobre': encima(color), '--claro': legible(color) })) app.style.setProperty(n, v);
 }
 
@@ -378,7 +382,7 @@ const pantallaPaquetes = new PantallaPaquetes(pagina, async (id) => {
   await recargar(id);
   ir('inicio');
 }, () => actual()?.id ?? '');
-const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'));
+const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'), () => config.memoria);
 
 const pantallaTraer = new PantallaTraer(
   pagina,
@@ -564,8 +568,34 @@ void listen<Final>('juego', (e) => {
 
 /* Configuración */
 
+const colorIcono = (): string => config.colorIcono ?? config.color;
+let relojIcono = 0;
+
+function pintarLogo(): void {
+  const svg = dibujarIcono(config.icono, legible(config.colorIcono ?? colorVivo));
+  for (const l of todos('.logo')) if (l.dataset['es'] !== svg) l.innerHTML = l.dataset['es'] = svg;
+}
+
+/** El logo de la ventana cambia en el momento. El de Windows, cuando se deja de elegir. */
+function pintarIcono(): void {
+  pintarLogo();
+  const clave = `${config.icono}${colorIcono()}`;
+  clearTimeout(relojIcono);
+  if (clave === config.iconoPuesto) return;
+  relojIcono = window.setTimeout(async () => {
+    try {
+      await pedir('poner_icono', { pngs: clave === INICIAL.iconoPuesto ? [] : await enPng(config.icono, colorIcono()) });
+      config.iconoPuesto = clave;
+      guardar();
+    } catch (e) {
+      avisar(explicar(e));
+    }
+  }, 600);
+}
+
 function aplicar(): void {
   pintarColor(config.color);
+  pintarIcono();
   Object.assign(app.dataset, { tono: config.tono, tamano: config.tamano, menu: config.menu, lista: config.lista, mov: config.movimiento });
   tapa.quieto = quieto();
   app.dataset['esquinas'] = config.esquinas;
@@ -633,21 +663,24 @@ let estadoVersion: EstadoVersion = { nueva: null, paso: 'quieto', falla: '' };
 function conectarSelector(caja: HTMLElement): void {
   const s = caja.querySelector<HTMLElement>('.selector');
   if (!s) return;
+  const deIcono = !!caja.querySelector('.iconos');
   prepararSelector(
     s,
     (c) => {
       // Arrastrando no hay transición ni guardado: medio segundo por cada paso trababa toda la ventana.
       app.toggleAttribute('data-eligiendo', true);
-      pintarColor(c);
+      if (!deIcono) pintarColor(c);
+      else caja.querySelectorAll<HTMLElement>('[data-icono]').forEach((b) => (b.querySelector('svg')!.outerHTML = dibujarIcono(b.dataset['icono'] as Diseno, c)));
       const b = caja.querySelector<HTMLElement>('[data-otro-color]');
       b?.style.setProperty('--h', c);
       b?.style.setProperty('color', encima(c));
     },
     (c) => {
       app.toggleAttribute('data-eligiendo', false);
-      config = { ...config, color: c, colorDeFoto: false };
+      config = { ...config, ...(deIcono ? { colorIcono: c } : { color: c, colorDeFoto: false }) };
+      pintarIcono();
       guardar();
-      caja.querySelectorAll('[data-color]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      caja.querySelectorAll('[data-color], [data-color-icono]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
       caja.querySelector('[data-otro-color]')?.setAttribute('aria-pressed', 'true');
     },
   );
@@ -1008,6 +1041,17 @@ document.addEventListener('click', (e) => {
   } else if ('otroColor' in d) {
     selectorAbierto.si = !selectorAbierto.si;
     pintarPaso(false);
+  } else if (d['icono']) {
+    cambiar({ icono: d['icono'] as Diseno });
+    pintarPaso(false);
+  } else if ('iconoIgual' in d) {
+    selectorAbierto.si = false;
+    cambiar({ colorIcono: config.colorIcono === null ? config.color : null });
+    pintarPaso(false);
+  } else if (d['colorIcono']) {
+    selectorAbierto.si = false;
+    cambiar({ colorIcono: d['colorIcono'] });
+    pintarPaso(false);
   } else if (d['color']) {
     selectorAbierto.si = false;
     cambiar({ color: d['color'], colorDeFoto: false });
@@ -1022,6 +1066,7 @@ document.addEventListener('click', (e) => {
     pintarMods();
     pintarPaso(false);
   } else if (d['paso']) {
+    selectorAbierto.si = false;
     paso = Number(d['paso']);
     pintarPaso();
   } else if ('seguir' in d) {
@@ -1031,7 +1076,7 @@ document.addEventListener('click', (e) => {
   } else if ('atras' in d) {
     if (modo === 'ajustes') {
       // El idioma, la memoria y los últimos servidores no son diseño.
-      cambiar({ ...structuredClone(INICIAL), idioma: config.idioma, ultimos: config.ultimos, memoria: config.memoria, javaExtra: config.javaExtra });
+      cambiar({ ...structuredClone(INICIAL), idioma: config.idioma, ultimos: config.ultimos, memoria: config.memoria, javaExtra: config.javaExtra, iconoPuesto: config.iconoPuesto });
       pintarPerfil();
       pintarPaso(false);
     } else if (paso) {

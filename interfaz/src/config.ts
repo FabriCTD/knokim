@@ -1,3 +1,4 @@
+import type { Diseno } from './icono.ts';
 import type { Tecla } from './sonido.ts';
 import type { Idioma } from './textos.ts';
 
@@ -8,6 +9,11 @@ export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fo
 export interface Config {
   color: string;
   colorDeFoto: boolean;
+  icono: Diseno;
+  /** null es el mismo que usa Knokim. */
+  colorIcono: string | null;
+  /** El que ya tiene Windows, para no rehacerlo en cada arranque. */
+  iconoPuesto: string;
   tono: 'negro' | 'tinte' | 'grafito';
   fondo: 'perfil' | 'fija' | 'rotan';
   /** `perfil/captura` o `fondo/imagen`. */
@@ -41,6 +47,9 @@ export interface Config {
 export const INICIAL: Config = {
   color: '#ffd60a',
   colorDeFoto: false,
+  icono: 'tecla',
+  colorIcono: null,
+  iconoPuesto: 'tecla#ffd60a',
   tono: 'tinte',
   fondo: 'perfil',
   fotos: [],

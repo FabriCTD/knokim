@@ -1,4 +1,5 @@
 import { type Bloque, type Config, type Llave, encima } from './config.ts';
+import { DISENOS, dibujarIcono } from './icono.ts';
 import { type CuentaVista, type EstadoServidor, type Mundo, type Servidor, type Tarjeta, imagen } from './nucleo.ts';
 import { paisaje } from './paisaje.ts';
 import { htmlSelector } from './selector-color.ts';
@@ -25,9 +26,7 @@ export const ICONOS = {
   jugar: '<svg class="ico lleno" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15L19.5 12z"/></svg>',
 };
 
-// La K va corrida 1 a la derecha del centro: el palo pesa más y centrada por los bordes se ve torcida.
-const LOGO =
-  '<svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path class="pata" d="M7.5 0h17a7.5 7.5 0 0 1 7.5 7.5v13a7.5 7.5 0 0 1-7.5 7.5h-17a7.5 7.5 0 0 1-7.5-7.5v-13a7.5 7.5 0 0 1 7.5-7.5zM8.2 5v18h5v-7l6 7h6.5l-8-9.2L25.2 5h-6.3l-5.7 6.8V5z" fill-rule="evenodd"/><path opacity=".55" d="M0 20.5v4a7.5 7.5 0 0 0 7.5 7.5h17a7.5 7.5 0 0 0 7.5-7.5v-4a7.5 7.5 0 0 1-7.5 7.5h-17a7.5 7.5 0 0 1-7.5-7.5z"/></svg>';
+const LOGO = '<span class="logo"></span>';
 
 const BLOQUES: Bloque[] = ['mundos', 'servidores', 'mods'];
 const boton = (nav: string, icono: string, clave: Clave): string => `<button data-nav="${nav}" data-ta="${clave}">${icono}<span data-t="${clave}"></span></button>`;
@@ -182,6 +181,19 @@ export const htmlCuentas = ({ cuentas, entrando, falla }: Ingreso): string => `$
 }<button class="tecla entrar" data-entrar-cuenta>${t(entrando ? 'abrir_de_nuevo' : cuentas.length ? 'sumar_cuenta' : 'entrar_microsoft')}</button>
   <p class="nota${falla ? ' mal' : ''}" role="status">${entrando ? t('segui_en_navegador') : limpiar(falla) || t('cuenta_nota')}</p>`;
 
+const colores = (actual: string, para: 'color' | 'icono', ninguno = false): string => {
+  const propio = !COLORES.includes(actual);
+  return `<div class="colores">${COLORES.map((h) => `<button data-${para === 'icono' ? 'color-icono' : 'color'}="${h}" style="--h:${h}" aria-label="${t('color_n', { c: h })}" aria-pressed="${!ninguno && actual === h}"></button>`).join('')}<button class="otro" data-otro-color aria-pressed="${!ninguno && propio}" style="--h:${propio ? actual : 'var(--alto)'}; color:${propio ? encima(actual) : 'inherit'}">${t('otro')}</button></div>`;
+};
+
+export const htmlIcono = (c: Config): string => {
+  const color = c.colorIcono ?? c.color;
+  return `<div class="iconos" role="group" aria-label="${t('icono_diseno')}">${DISENOS.map((d) => `<button data-icono="${d}" aria-pressed="${c.icono === d}">${dibujarIcono(d, color)}<small>${t(`icono_${d}`)}</small></button>`).join('')}</div>
+    <div class="llaves"><button role="switch" aria-checked="${c.colorIcono === null}" data-icono-igual><b>${t('icono_igual')}</b><i></i></button></div>
+    ${c.colorIcono === null ? '' : `${colores(c.colorIcono, 'icono')}${selectorAbierto.si ? htmlSelector(c.colorIcono) : ''}`}
+    <p class="nota">${t('icono_nota')}</p>`;
+};
+
 export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Config, fotos: string[], i: Ingreso) => string }[] = [
   {
     nombre: 'paso_idioma',
@@ -203,7 +215,7 @@ export const PASOS: { nombre: Clave; titulo: Clave; texto: Clave; html: (c: Conf
     titulo: 'color_titulo',
     texto: 'color_texto',
     html: (c) =>
-      `<div class="colores">${COLORES.map((h) => `<button data-color="${h}" style="--h:${h}" aria-label="${t('color_n', { c: h })}" aria-pressed="${!c.colorDeFoto && c.color === h}"></button>`).join('')}<button class="otro" data-otro-color aria-pressed="${!c.colorDeFoto && !COLORES.includes(c.color)}" style="--h:${COLORES.includes(c.color) ? 'var(--alto)' : c.color}; color:${COLORES.includes(c.color) ? 'inherit' : encima(c.color)}">${t('otro')}</button></div>
+      `${colores(c.color, 'color', c.colorDeFoto)}
       ${selectorAbierto.si ? htmlSelector(c.color) : ''}
       <div class="llaves"><button role="switch" aria-checked="${c.colorDeFoto}" data-clave="colorDeFoto" data-valor="${!c.colorDeFoto}"><b>${t('color_foto')}</b><i></i></button></div>
       ${deConfig(c, 'tono', 'tono', [['tinte', 'tono_tinte'], ['negro', 'tono_negro'], ['grafito', 'tono_grafito']])}

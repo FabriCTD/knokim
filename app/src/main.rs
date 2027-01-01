@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizar;
+mod icono;
 mod imagenes;
 mod ordenes;
 mod partida;
@@ -123,6 +124,8 @@ fn main() {
             ordenes::buscar_culpable,
             ordenes::dejar_de_buscar,
             ordenes::listar_puntos,
+            ordenes::memoria_de,
+            ordenes::poner_icono,
             ordenes::volver_a_punto,
             ordenes::abrir_enlace,
             ordenes::novedades,
@@ -156,6 +159,7 @@ fn main() {
                 t = t.icon(i.clone());
             }
             t.build(app)?.set_visible(false)?;
+            icono::poner(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!());

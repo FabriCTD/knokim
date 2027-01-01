@@ -28,7 +28,7 @@ pub async fn aplicar(d: &Descargador, r: &Rutas, perfil: &str, a: &Arreglo, avan
         Arreglo::Memoria { mas } => {
             let mut p = perfiles::leer(r, perfil)?;
             let total = rendimiento::memoria_total_mb();
-            let sugerida = rendimiento::memoria_sugerida(total, mods::leer_indice(&carpeta).len());
+            let sugerida = rendimiento::memoria_para(r, perfil)?.ideal_mb;
             let hoy = p.memoria_mb.unwrap_or(sugerida);
             p.memoria_mb = Some(if *mas { (hoy + 2048).min(total * 3 / 4) } else { (hoy / 2).min(sugerida).max(1024) });
             perfiles::guardar(r, &p)?;

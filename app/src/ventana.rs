@@ -34,9 +34,12 @@ pub fn mostrar(app: &AppHandle) {
         .initialization_script(guion)
         .on_navigation(|u| u.host_str().is_some_and(|h| h == "tauri.localhost" || (cfg!(debug_assertions) && h == "localhost")))
         .build();
-    if let Err(e) = v {
-        eprintln!("no se pudo abrir la ventana: {e}");
-        app.exit(1);
+    match v {
+        Ok(_) => crate::icono::poner(app),
+        Err(e) => {
+            eprintln!("no se pudo abrir la ventana: {e}");
+            app.exit(1);
+        }
     }
 }
 

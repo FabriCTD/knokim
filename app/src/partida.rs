@@ -128,12 +128,12 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
             return Err(e);
         }
     };
-    let cuantos = std::fs::read_dir(perfiles::carpeta_juego(&k.rutas, perfil)?.join("mods")).map_or(0, |l| l.count());
+    let justa = rendimiento::memoria_para(&k.rutas, perfil)?.mb;
     let general = {
         let c = k.config.lock().unwrap();
         let n = |x: &str| c[x].as_u64().unwrap_or(0) as u32;
         General {
-            memoria_mb: c["memoria"].as_f64().map_or_else(|| rendimiento::memoria_sugerida(rendimiento::memoria_total_mb(), cuantos), |g| ((g * 1024.0) as u32).max(512)),
+            memoria_mb: c["memoria"].as_f64().map_or(justa, |g| ((g * 1024.0) as u32).max(512)),
             java_extra: c["javaExtra"].as_str().unwrap_or_default().split_whitespace().filter(|a| a.starts_with('-')).map(String::from).collect(),
             ventana: match c["ventana"].as_str() {
                 Some("completa") => Ventana::Completa,
@@ -210,6 +210,9 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
     if let Ok(mut p) = perfiles::leer(&k.rutas, perfil) {
         p.segundos += inicio.elapsed().as_secs();
         perfiles::guardar(&k.rutas, &p)?;
+    }
+    if k.config.lock().unwrap()["memoria"].is_null() {
+        let _ = rendimiento::aprender(&k.rutas, perfil, g.memoria_mb);
     }
     Ok(Fin { codigo: Some(fin.code().unwrap_or(-1)), desde })
 }
