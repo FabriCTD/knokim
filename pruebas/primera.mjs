@@ -17,6 +17,9 @@ try {
   await p.click('[data-clave=idioma][data-valor=es]');
   await p.click('[data-paso="7"]');
   await p.click('[data-seguir]');
+  // Con otros launchers en la compu, primero pregunta qué traer.
+  await p.waitForSelector('.linea, .origen', { timeout: 20000 });
+  if (await p.locator('.origen').count()) { await foto('2-traer'); await p.getByRole('button', { name: 'Empezar de cero' }).click(); }
   await p.waitForSelector('.linea', { timeout: 20000 });
   await p.click('[data-loader][data-valor=fabric]');
   await p.waitForSelector('.crear .tecla:not([disabled])', { timeout: 20000 });
@@ -42,6 +45,7 @@ try {
   await p.fill('[data-filtro]', 'mod menu');
   await p.waitForTimeout(1500);
   await p.click('[data-instalar]');
+  await p.click('[data-seguir-plan]:not([disabled])', { timeout: 20000 });
   await p.waitForSelector('[data-instalar]:has-text("Instalado")', { timeout: 30000 });
   await p.click('[data-lado=instalados]');
   await p.waitForTimeout(700);

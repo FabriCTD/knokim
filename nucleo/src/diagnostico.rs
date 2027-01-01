@@ -218,6 +218,10 @@ pub fn explicar(texto: &str, lista: &[Mod]) -> Diagnostico {
     if texto.contains("UnsupportedClassVersionError") {
         sumar(simple("otro_java", Certeza::Seguro, vec![]));
     }
+    // Hasta la 1.12.2 el juego le pregunta a xrandr las medidas de la pantalla, y sin él se cierra.
+    if texto.contains("LinuxDisplay.getAvailableDisplayModes") {
+        sumar(simple("sin_xrandr", Certeza::Seguro, vec![]));
+    }
     if texto.contains("does not appear to support OpenGL") || texto.contains("GLFW error 65542") || texto.contains("GLFW error 65543") {
         sumar(simple("video", Certeza::Seguro, vec![]));
     }
@@ -365,6 +369,12 @@ mod pruebas {
         let d = explicar(t, &[m("waystones", "21.1.48")]);
         assert_eq!(d.problemas[0].codigo, "falta_mod");
         assert_eq!(d.problemas[0].arreglos[0], Arreglo::Instalar { id: "balm".into(), rango: "*".into() });
+    }
+
+    #[test]
+    fn explica_que_falta_xrandr() {
+        let t = "java.lang.ExceptionInInitializerError\nCaused by: java.lang.ArrayIndexOutOfBoundsException: 0\n\tat org.lwjgl.opengl.LinuxDisplay.getAvailableDisplayModes(LinuxDisplay.java:951)";
+        assert_eq!(explicar(t, &[]).problemas[0].codigo, "sin_xrandr");
     }
 
     #[test]

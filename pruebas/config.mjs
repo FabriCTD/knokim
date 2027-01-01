@@ -35,13 +35,15 @@ try {
   await p.click('.guiado [data-atras]');
   await p.waitForTimeout(1800);
   await p.keyboard.press('Escape');
-  await p.click('aside [data-nav=configurar]');
+  await p.click('aside [data-nav=configurar]', { position: { x: 20, y: 20 } });
   await p.waitForTimeout(900);
   const n = await p.$$eval('.config nav [data-paso]', (x) => x.length);
   for (let i = 0; i < n; i++) {
     await p.click(`.config nav [data-paso="${i}"]`);
-    if (i === 1) { await p.click('[data-clave=ventana][data-valor=medida]'); await p.click('[data-memoria-general]'); }
-    if (i === 3) { await p.click('.config [data-otro-color]'); await arrastrar('.config'); }
+    const es = await p.textContent('.config-cabeza h2');
+    if (await p.locator('.config [data-clave=ventana]').count()) await p.click('[data-clave=ventana][data-valor=medida]');
+    if (await p.locator('[data-memoria-general]').count()) await p.click('[data-memoria-general]');
+    if (es === 'Color') { await p.click('.config [data-otro-color]'); await arrastrar('.config'); }
     await p.waitForTimeout(650);
     await foto(`c${i + 1}`);
   }

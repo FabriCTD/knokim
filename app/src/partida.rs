@@ -3,15 +3,17 @@ use crate::{Knokim, ventana};
 use knokim_nucleo::{
     Falla, Res,
     descargas::Avance,
-    diagnostico,
-    juego::{self, Entrada, Ventana},
+    diagnostico, historial,
+    juego::{Entrada, Ventana},
+    loaders::Loader,
     mitades,
-    perfiles::{self, General}, rendimiento,
+    perfiles::{self, General}, puntos, rendimiento, revision,
     rutas::escribir,
+    sistema,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{os::windows::fs::OpenOptionsExt, path::PathBuf, sync::Arc, time::{Duration, Instant, SystemTime}};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::{Duration, Instant, SystemTime}};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct Partida {
@@ -27,6 +29,12 @@ struct Pendiente {
     tipo: String,
     valor: String,
     desde: SystemTime,
+    /// El proceso del juego, para saber si sigue abierto.
+    #[serde(default)]
+    pid: u32,
+    /// Estadísticas de los mundos al empezar.
+    #[serde(default)]
+    hazanas: BTreeMap<String, u64>,
 }
 
 /// Cómo cerró el juego. `None` en el código es que hubo que cerrarlo porque quedó trabado en un cartel de error.
@@ -56,7 +64,7 @@ pub fn empezar(app: AppHandle, perfil: String, tipo: &str, valor: String) -> Res
     }
     tauri::async_runtime::spawn(async move {
         let tipo_de = tipo.clone();
-        let pedido = Pendiente { perfil: perfil.clone(), tipo, valor, desde: SystemTime::now() };
+        let pedido = Pendiente { perfil: perfil.clone(), tipo, valor, desde: SystemTime::now(), pid: 0, hazanas: BTreeMap::new() };
         let r = correr(&app, &k, &pedido, entrada, &avance).await;
         *k.partida.lock().unwrap() = None;
         ventana::mostrar(&app);
@@ -80,6 +88,10 @@ fn explicar(k: &Knokim, p: &Pendiente, codigo: Option<i32>) -> Value {
     let Ok(carpeta) = perfiles::carpeta(&k.rutas, &p.perfil) else { return v };
     let fallo = codigo != Some(0) || diagnostico::hubo_falla(&carpeta.join("juego"), p.desde);
     v["fallo"] = fallo.into();
+    if p.tipo != PRUEBA {
+        // No dejar entrar no es un cierre malo: el juego sigue abierto y la persona lo cierra.
+        v["rechazo"] = json!(revision::aprender(&carpeta, p.desde).ok().flatten());
+    }
     if p.tipo == PRUEBA {
         v["busqueda"] = json!(mitades::ver(&k.rutas, &p.perfil).ok().flatten());
     } else if fallo {
@@ -96,13 +108,21 @@ fn pendiente(k: &Knokim) -> PathBuf {
 pub fn la_que_quedo(k: &Knokim) -> Option<Value> {
     let p: Pendiente = serde_json::from_slice(&std::fs::read(pendiente(k)).ok()?).ok()?;
     let juego = perfiles::carpeta_juego(&k.rutas, &p.perfil).ok()?;
-    // El juego tiene tomado su registro mientras está abierto.
-    let salida = juego.join("logs/knokim-salida.log");
-    if salida.exists() && std::fs::OpenOptions::new().read(true).share_mode(0).open(salida).is_err() {
+    if sistema::en_uso(&juego.join("logs/knokim-salida.log"), p.pid) {
         return None;
     }
     let _ = std::fs::remove_file(pendiente(k));
-    diagnostico::hubo_falla(&juego, p.desde).then(|| explicar(k, &p, None))
+    if let (Ok(n), Ok(mut x)) = (historial::anotar(&k.rutas, &p.perfil, &p.hazanas, p.desde), perfiles::leer(&k.rutas, &p.perfil)) {
+        x.segundos += n;
+        let _ = perfiles::guardar(&k.rutas, &x);
+    }
+    let fallo = diagnostico::hubo_falla(&juego, p.desde);
+    let v = explicar(k, &p, None);
+    if fallo {
+        return Some(v);
+    }
+    // Sin código de salida `explicar` supone que falló.
+    v["rechazo"].is_string().then(|| json!({ "estado": "cerrado", "perfil": p.perfil, "tipo": p.tipo, "valor": p.valor, "rechazo": v["rechazo"] }))
 }
 
 async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrada, avance: &Arc<Avance>) -> Res<Fin> {
@@ -127,6 +147,18 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
             reloj.abort();
             return Err(e);
         }
+    };
+    let antes = {
+        let (r, id) = (k.rutas.clone(), perfil.to_owned());
+        crate::ordenes::aparte(move || {
+            let p = perfiles::leer(&r, &id)?;
+            // Guardar el día es una red de seguridad: si falla no impide jugar.
+            if !prueba && p.loader != Loader::Vanilla && let Err(e) = puntos::del_dia(&r, &id, &historial::ahora_local().0) {
+                eprintln!("punto del día: {e}");
+            }
+            Ok(historial::hazanas(&perfiles::carpeta_juego(&r, &id)?))
+        })
+        .await?
     };
     let justa = rendimiento::memoria_para(&k.rutas, perfil)?.mb;
     let general = {
@@ -164,8 +196,8 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
             reloj.abort();
             return Err(Falla::nueva("cancelado"));
         }
-        if juego::tiene_ventana(pid) {
-            juego::firmar_ventanas(pid);
+        if sistema::tiene_ventana(pid, &g.salida) {
+            sistema::firmar_ventanas(pid);
             break None;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -187,7 +219,7 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
             match k.config("alJugar").as_deref() {
                 // Buscando un culpable hace falta quedarse para ver cómo termina.
                 Some("cierra") if !prueba => {
-                    escribir(&pendiente(k), &serde_json::to_vec(&json!({ "perfil": perfil, "tipo": pedido.tipo, "valor": pedido.valor, "desde": desde }))?)?;
+                    escribir(&pendiente(k), &serde_json::to_vec(&json!({ "perfil": perfil, "tipo": pedido.tipo, "valor": pedido.valor, "desde": desde, "pid": pid, "hazanas": antes }))?)?;
                     app.exit(0);
                 }
                 Some("queda") => {}
@@ -197,7 +229,7 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
                 tokio::select! {
                     s = g.proceso.wait() => break s?,
                     () = tokio::time::sleep(Duration::from_secs(1)) => {
-                        juego::firmar_ventanas(pid);
+                        sistema::firmar_ventanas(pid);
                         if trabado() {
                             g.proceso.kill().await?;
                             return Ok(Fin { codigo: None, desde });
@@ -210,6 +242,13 @@ async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrad
     if let Ok(mut p) = perfiles::leer(&k.rutas, perfil) {
         p.segundos += inicio.elapsed().as_secs();
         perfiles::guardar(&k.rutas, &p)?;
+    }
+    if !prueba {
+        let (r, id) = (k.rutas.clone(), perfil.to_owned());
+        // El resumen del año no puede convertir una partida que anduvo en un error.
+        if let Err(e) = crate::ordenes::aparte(move || historial::anotar(&r, &id, &antes, desde)).await {
+            eprintln!("historial: {e}");
+        }
     }
     if k.config.lock().unwrap()["memoria"].is_null() {
         let _ = rendimiento::aprender(&k.rutas, perfil, g.memoria_mb);

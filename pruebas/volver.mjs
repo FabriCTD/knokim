@@ -60,6 +60,7 @@ try {
   await p.waitForTimeout(500);
   await p.screenshot({ path: 'datos/volver-3.png' });
   await p.locator('[data-punto]').first().click();
+  await p.click('dialog button[value=si]');
   await p.waitForTimeout(1200);
   console.log('volver atrás:', mods(), '| igual que antes:', mods() === antes);
   console.log('404:', [...new Set(rotos)].join(' '));

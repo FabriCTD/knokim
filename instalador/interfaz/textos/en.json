@@ -1,0 +1,19 @@
+{
+  "bajada": "Minecraft Java launcher, free and open source.",
+  "instalar": "Install", "actualizar": "Update", "reinstalar": "Install again", "abrir": "Open Knokim", "reintentar": "Try again", "comun": "Use the standard installer",
+  "version": "Version {v}", "mirando": "Looking for the latest version",
+  "actualiza": "Goes from {de} to {a}. Your profiles, worlds and settings stay as they are.",
+  "ya_esta": "You have Knokim", "ya_esta_p": "It's {v}. There is nothing to install.", "ya_esta_mas_nueva": "You have {v}, newer than the one in this installer.",
+  "donde": "Installs to {x}", "cambiar": "Change folder", "elegir": "Choose where to install Knokim", "escritorio": "Add a desktop shortcut",
+  "baja": "Downloading {v}", "incluida": "Couldn't download the latest. Installing the one that came with this file, and Knokim will update itself later.", "instala": "Installing", "armando": "Putting it together",
+  "listo": "Done", "listo_p": "Knokim {v} is on your PC.",
+  "contacto": "Contact", "cerrar": "Close", "minimizar": "Minimize", "sonido": "Sound", "idioma": "Language",
+  "no_pude": "Couldn't install",
+  "falla_sin_internet": "No connection. This installer needs internet to download Knokim.",
+  "falla_firma_mala": "The file I downloaded is not the one Knokim published, so I didn't install it. Try again in a while.",
+  "falla_carpeta_mala": "I can't write to that folder. Pick another one, such as one inside your user folder.",
+  "falla_no_instala": "Windows didn't let the install finish. It may be the antivirus. Try again or use the standard installer.",
+  "falla_no_quedo": "The install finished but Knokim is not there. The antivirus may have removed it.",
+  "falla_no_abre": "Knokim is installed but didn't open. Look for it in the Start menu.",
+  "falla_en_curso": "It is already installing."
+}

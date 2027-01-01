@@ -108,7 +108,7 @@ fn nombre(v: &Value, archivo: &Path) -> String {
     n.chars().take(60).collect()
 }
 
-fn cerrar(r: &Rutas, p: Perfil, hecho: Res<Vec<AMano>>) -> Res<Abierto> {
+pub(crate) fn cerrar(r: &Rutas, p: Perfil, hecho: Res<Vec<AMano>>) -> Res<Abierto> {
     match hecho {
         Ok(a_mano) => Ok(Abierto { perfil: p, a_mano }),
         Err(e) => {
@@ -185,7 +185,7 @@ async fn armar_modrinth(d: &Descargador, r: &Rutas, p: &Perfil, i: &Value, z: &m
         });
     }
     let total: u64 = lista.iter().filter_map(|a| a.tam).sum();
-    if crate::rendimiento::espacio_libre(&r.base).is_some_and(|l| l < total + (1 << 30)) {
+    if crate::sistema::espacio_libre(&r.base).is_some_and(|l| l < total + (1 << 30)) {
         return Err(Falla::nueva("disco_lleno"));
     }
     avance.etapa("mods", "");
@@ -231,15 +231,16 @@ pub async fn exportar(d: &Descargador, r: &Rutas, perfil: &str, a: &Path) -> Res
             faltan.push(m.ficha.nombre);
             continue;
         };
-        let ruta = mods::ruta(&base, &m.archivo)?;
-        let mut enlace = url::Url::parse("https://cdn.modrinth.com").map_err(|e| Falla::nueva("interno").por(e))?;
-        enlace.path_segments_mut().map_err(|()| Falla::nueva("interno"))?.extend(["data", &o.proyecto, "versions", &o.version, &m.archivo]);
-        archivos.push(json!({
-            "path": format!("mods/{}", m.archivo),
-            "hashes": { "sha1": resumen::<Sha1>(&ruta)?, "sha512": resumen::<Sha512>(&ruta)? },
-            "downloads": [enlace.as_str()],
-            "fileSize": m.tam,
-        }));
+        archivos.push(referencia(&mods::ruta(&base, &m.archivo)?, "mods", &m.archivo, &o.proyecto, &o.version)?);
+    }
+    contenido::reconocer(d, r, perfil).await?;
+    for (c, carpeta) in [(modrinth::Clase::Recurso, "resourcepacks"), (modrinth::Clase::Shader, "shaderpacks")] {
+        for x in contenido::listar(r, perfil, c, "")?.piezas.into_iter().filter(|x| x.activo) {
+            match x.origen {
+                Some(o) => archivos.push(referencia(&base.join("juego").join(carpeta).join(&x.archivo), carpeta, &x.archivo, &o.proyecto, &o.version)?),
+                None => faltan.push(x.nombre),
+            }
+        }
     }
     let mut deps = json!({ "minecraft": p.mc });
     let clave = match p.loader {
@@ -258,11 +259,26 @@ pub async fn exportar(d: &Descargador, r: &Rutas, perfil: &str, a: &Path) -> Res
     z.start_file("modrinth.index.json", o)?;
     z.write_all(&serde_json::to_vec_pretty(&indice)?)?;
     let juego = base.join("juego");
-    for c in ["config", "options.txt"] {
-        meter(&mut z, &juego.join(c), &format!("overrides/{c}"), o)?;
+    meter(&mut z, &juego.join("config"), "overrides/config", o)?;
+    if let Ok(t) = std::fs::read_to_string(juego.join("options.txt")) {
+        // Ahí queda anotado el último servidor al que entró la persona.
+        let t: String = t.lines().filter(|l| !l.starts_with("lastServer:")).flat_map(|l| [l, "\n"]).collect();
+        z.start_file("overrides/options.txt", o)?;
+        z.write_all(t.as_bytes())?;
     }
     z.finish()?;
     Ok(faltan)
+}
+
+fn referencia(de: &Path, carpeta: &str, archivo: &str, proyecto: &str, version: &str) -> Res<Value> {
+    let mut enlace = url::Url::parse("https://cdn.modrinth.com").map_err(|e| Falla::nueva("interno").por(e))?;
+    enlace.path_segments_mut().map_err(|()| Falla::nueva("interno"))?.extend(["data", proyecto, "versions", version, archivo]);
+    Ok(json!({
+        "path": format!("{carpeta}/{archivo}"),
+        "hashes": { "sha1": resumen::<Sha1>(de)?, "sha512": resumen::<Sha512>(de)? },
+        "downloads": [enlace.as_str()],
+        "fileSize": std::fs::metadata(de)?.len(),
+    }))
 }
 
 fn meter(z: &mut zip::ZipWriter<File>, de: &Path, n: &str, o: zip::write::SimpleFileOptions) -> Res<()> {

@@ -111,16 +111,28 @@ fn partir(d: &str) -> Res<(String, u16)> {
 }
 
 pub async fn consultar(direccion: &str) -> Res<Estado> {
-    let (host, puerto) = partir(direccion)?;
-    timeout(Duration::from_secs(5), preguntar(host, puerto)).await.map_err(|_| Falla::nueva("servidor_apagado"))?
+    let (v, ping_ms) = interrogar(direccion, -1).await?;
+    Ok(Estado {
+        gente: v["players"]["online"].as_i64().unwrap_or(0),
+        tope: v["players"]["max"].as_i64().unwrap_or(0),
+        version: sin_colores(v["version"]["name"].as_str().unwrap_or_default()),
+        ping_ms,
+        icono: v["favicon"].as_str().and_then(|f| f.strip_prefix("data:image/png;base64,")).unwrap_or_default().replace('\n', ""),
+    })
 }
 
-async fn preguntar(host: String, puerto: u16) -> Res<Estado> {
+/// La respuesta entera y el ping. Con el protocolo propio, un servidor que acepta varias versiones contesta con esa.
+pub(crate) async fn interrogar(direccion: &str, protocolo: i64) -> Res<(serde_json::Value, u64)> {
+    let (host, puerto) = partir(direccion)?;
+    timeout(Duration::from_secs(5), preguntar(host, puerto, protocolo as i32)).await.map_err(|_| Falla::nueva("servidor_apagado"))?
+}
+
+async fn preguntar(host: String, puerto: u16, protocolo: i32) -> Res<(serde_json::Value, u64)> {
     let apagado = |e: std::io::Error| Falla::nueva("servidor_apagado").por(e);
     let (destino, puerto) = if puerto == PUERTO { srv(&host).await.unwrap_or((host.clone(), puerto)) } else { (host.clone(), puerto) };
     let mut s = TcpStream::connect((destino.as_str(), puerto)).await.map_err(apagado)?;
     let mut cuerpo = vec![0x00];
-    varint(&mut cuerpo, -1);
+    varint(&mut cuerpo, protocolo);
     varint(&mut cuerpo, host.len() as i32);
     cuerpo.extend(host.as_bytes());
     cuerpo.extend(puerto.to_be_bytes());
@@ -143,13 +155,7 @@ async fn preguntar(host: String, puerto: u16) -> Res<Estado> {
     s.write_all(&[9, 1, 0, 0, 0, 0, 0, 0, 0, 0]).await.map_err(apagado)?;
     let mut vuelta = [0; 10];
     s.read_exact(&mut vuelta).await.map_err(apagado)?;
-    Ok(Estado {
-        gente: v["players"]["online"].as_i64().unwrap_or(0),
-        tope: v["players"]["max"].as_i64().unwrap_or(0),
-        version: sin_colores(v["version"]["name"].as_str().unwrap_or_default()),
-        ping_ms: t.elapsed().as_millis() as u64,
-        icono: v["favicon"].as_str().and_then(|f| f.strip_prefix("data:image/png;base64,")).unwrap_or_default().replace('\n', ""),
-    })
+    Ok((v, t.elapsed().as_millis() as u64))
 }
 
 async fn srv(host: &str) -> Option<(String, u16)> {

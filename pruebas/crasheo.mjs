@@ -12,7 +12,7 @@ const mods = `${perfil}/juego/mods`;
 const neo = caso === 'neoforge';
 rmSync(perfil, { recursive: true, force: true });
 mkdirSync(mods, { recursive: true });
-writeFileSync(`${perfil}/perfil.json`, JSON.stringify({ id, nombre: `Falla ${caso}`, mc: '1.21.1', loader: neo ? 'neoforge' : 'fabric', loader_version: neo ? '21.1.269' : '0.20.1', memoria_mb: caso === 'memoria' ? 900000 : 2048, java_extra: caso === 'memoria' ? ['-Xms900000m'] : [], creado: 1, jugado: Math.floor(Date.now() / 1000) + 9, segundos: 0 }));
+writeFileSync(`${perfil}/perfil.json`, JSON.stringify({ id, nombre: caso === 'fabric' ? (idioma === 'es' ? 'Valle con amigos' : 'Valley with friends') : `Falla ${caso}`, mc: '1.21.1', loader: neo ? 'neoforge' : 'fabric', loader_version: neo ? '21.1.269' : '0.20.1', memoria_mb: caso === 'memoria' ? 900000 : 2048, java_extra: caso === 'memoria' ? ['-Xms900000m'] : [], creado: 1, jugado: Math.floor(Date.now() / 1000) + 9, segundos: 0 }));
 
 function jar(nombre, archivos) {
   const c = `${datos}/temporal/jar-${nombre}`;
@@ -56,7 +56,7 @@ if (caso === 'culpable') {
 const antes = readdirSync(mods).sort().join();
 
 const config = JSON.parse(readFileSync(`${datos}/config.json`, 'utf8'));
-writeFileSync(`${datos}/config.json`, JSON.stringify({ ...config, idioma }));
+writeFileSync(`${datos}/config.json`, JSON.stringify({ ...config, idioma, color: '#ffd60a', colorDeFoto: false, tono: 'tinte' }));
 const k = await abrir({ datos });
 let p = k.pagina;
 const errores = [...k.errores];
@@ -99,6 +99,13 @@ try {
   await dialogo();
   console.log(`explicado a los ${((Date.now() - t) / 1000).toFixed(0)} s:`, await leer());
   await foto(1);
+  if (caso === 'fabric') {
+    // La que va en la web: solo el aviso y al doble de tamaño.
+    const c = await p.context().newCDPSession(p);
+    const r = await p.locator('dialog[open]').boundingBox();
+    const { data } = await c.send('Page.captureScreenshot', { clip: { ...r, scale: 2 }, captureBeyondViewport: false });
+    writeFileSync(`web/src/imagenes/crasheo-${idioma}.png`, Buffer.from(data, 'base64'));
+  }
   if (caso === 'culpable') {
     await p.click('[data-culpable]');
     await p.waitForTimeout(400);

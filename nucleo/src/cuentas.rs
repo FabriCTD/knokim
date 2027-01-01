@@ -1,15 +1,11 @@
-//! Cuentas de Microsoft. La contraseña se escribe en el navegador: acá solo llegan los permisos, y se guardan cifrados con Windows.
-use crate::{Falla, Res, juego::Sesion, perfiles::ahora, rutas::{Rutas, escribir}};
+//! Cuentas de Microsoft. La contraseña se escribe en el navegador: acá solo llegan los permisos, y se guardan cifrados.
+use crate::{Falla, Res, juego::Sesion, perfiles::ahora, rutas::{Rutas, escribir}, sistema};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{path::PathBuf, time::Duration};
 use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, sync::Mutex};
-use windows_sys::Win32::{
-    Foundation::LocalFree,
-    Security::Cryptography::{CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData},
-};
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Cuenta {
@@ -95,11 +91,11 @@ impl Cuentas {
             Err(e) => return Err(e.into()),
         };
         // Otro usuario de Windows u otra PC: no se puede descifrar y hay que volver a entrar.
-        Ok(cifrar(&b, false).and_then(|b| Ok(serde_json::from_slice(&b)?)).unwrap_or_default())
+        Ok(sistema::cifrar(&self.archivo, &b, false).and_then(|b| Ok(serde_json::from_slice(&b)?)).unwrap_or_default())
     }
 
     fn guardar(&self, g: &Guardadas) -> Res<()> {
-        escribir(&self.archivo, &cifrar(&serde_json::to_vec(g)?, true)?)
+        escribir(&self.archivo, &sistema::cifrar(&self.archivo, &serde_json::to_vec(g)?, true)?)
     }
 
     pub fn ver(&self) -> Res<Vec<Vista>> {
@@ -124,8 +120,8 @@ impl Cuentas {
         self.guardar(&g)
     }
 
-    /// `abrir` recibe la dirección para el navegador; `listo` es lo que se lee ahí al terminar.
-    pub async fn entrar(&self, abrir: impl FnOnce(&str) -> Res<()>, listo: &str) -> Res<()> {
+    /// `abrir` recibe la dirección para el navegador; `pagina` arma lo que se ve ahí al volver, según si entró o canceló.
+    pub async fn entrar(&self, abrir: impl FnOnce(&str) -> Res<()>, pagina: impl Fn(bool) -> String) -> Res<()> {
         if !self.se_puede() {
             return Err(Falla::nueva("falta_registro"));
         }
@@ -139,7 +135,7 @@ impl Cuentas {
         )
         .map_err(|e| Falla::nueva("interno").por(e))?;
         abrir(u.as_str())?;
-        let codigo = tokio::time::timeout(Duration::from_secs(300), esperar(puerta, &estado, listo)).await.map_err(|_| Falla::nueva("cancelado"))??;
+        let codigo = tokio::time::timeout(Duration::from_secs(300), esperar(puerta, &estado, pagina)).await.map_err(|_| Falla::nueva("cancelado"))??;
         let p = self.pedir_permiso(&[("grant_type", "authorization_code"), ("code", &codigo), ("redirect_uri", &vuelta), ("code_verifier", &prueba)]).await?;
         let c = self.completar(p).await?;
         let _turno = self.turno.lock().await;
@@ -302,7 +298,7 @@ fn poner_perfil(c: &mut Cuenta, v: &Value) -> Res<()> {
     Ok(())
 }
 
-async fn esperar(puerta: TcpListener, estado: &str, listo: &str) -> Res<String> {
+async fn esperar(puerta: TcpListener, estado: &str, pagina: impl Fn(bool) -> String) -> Res<String> {
     loop {
         let (mut s, _) = puerta.accept().await?;
         let mut b = vec![0; 8192];
@@ -316,9 +312,14 @@ async fn esperar(puerta: TcpListener, estado: &str, listo: &str) -> Res<String> 
             let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
             continue;
         }
-        let limpio: String = listo.chars().filter(|c| !matches!(c, '<' | '>' | '&')).collect();
-        let h = format!("<!doctype html><meta charset=utf-8><title>Knokim</title><style>body{{background:#141414;color:#f2f2f0;font:700 32px Bahnschrift,sans-serif;display:grid;place-items:center;height:90vh}}</style><p>{limpio}");
-        let _ = s.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{h}", h.len()).as_bytes()).await;
+        let h = pagina(campo("code").is_some());
+        let cabeza = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'\r\nConnection: close\r\n\r\n",
+            h.len()
+        );
+        let _ = s.write_all(cabeza.as_bytes()).await;
+        let _ = s.write_all(h.as_bytes()).await;
+        let _ = s.shutdown().await;
         return campo("code").ok_or_else(|| Falla::nueva("cancelado"));
     }
 }
@@ -327,26 +328,6 @@ fn al_azar() -> Res<String> {
     let mut b = [0; 32];
     getrandom::fill(&mut b).map_err(|e| Falla::nueva("interno").por(e))?;
     Ok(URL_SAFE_NO_PAD.encode(b))
-}
-
-fn cifrar(datos: &[u8], ida: bool) -> Res<Vec<u8>> {
-    let entra = CRYPT_INTEGER_BLOB { cbData: datos.len() as u32, pbData: datos.as_ptr().cast_mut() };
-    let mut sale = CRYPT_INTEGER_BLOB::default();
-    let nada = std::ptr::null();
-    // SAFETY: `entra` apunta a datos vivos; Windows reserva `sale` y se libera después de copiarla.
-    unsafe {
-        let ok = if ida {
-            CryptProtectData(&entra, nada, nada.cast(), nada.cast(), nada.cast(), CRYPTPROTECT_UI_FORBIDDEN, &mut sale)
-        } else {
-            CryptUnprotectData(&entra, std::ptr::null_mut(), nada.cast(), nada.cast(), nada.cast(), CRYPTPROTECT_UI_FORBIDDEN, &mut sale)
-        };
-        if ok == 0 {
-            return Err(Falla::nueva("no_descifra"));
-        }
-        let v = std::slice::from_raw_parts(sale.pbData, sale.cbData as usize).to_vec();
-        LocalFree(sale.pbData.cast());
-        Ok(v)
-    }
 }
 
 #[cfg(test)]
@@ -419,7 +400,7 @@ mod pruebas {
         .await;
         let c = cuentas(t.path(), &u);
         assert!(sin_jugar(&c).await);
-        c.entrar(navegador, "listo").await.unwrap();
+        c.entrar(navegador, |_| "listo".into()).await.unwrap();
         let v = visto.lock().unwrap().clone();
         assert!(v[0].contains("code=bueno") && v[0].contains("code_verifier=") && v[1].contains("d=MS") && v[3].contains("XBL3.0 x=abc;XSTS"));
         let s = c.sesion().await.unwrap();
@@ -463,7 +444,7 @@ mod pruebas {
             (vec![ms(), x(), x(), (200, r#"{"access_token":"M"}"#.into()), (404, "{}".into())], "sin_el_juego"),
         ] {
             let (u, _) = falso(r).await;
-            assert_eq!(cuentas(t.path(), &u).entrar(navegador, "x").await.unwrap_err().codigo, codigo);
+            assert_eq!(cuentas(t.path(), &u).entrar(navegador, |_| String::new()).await.unwrap_err().codigo, codigo);
         }
     }
 }

@@ -3,13 +3,13 @@ use crate::{
     descargas::{Archivo, Avance, Descargador},
     java,
     rutas::{Rutas, dentro, escribir},
-    versiones,
+    sistema, versiones,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{io::Read, process::Stdio};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Loader {
     Vanilla,
@@ -185,9 +185,9 @@ async fn con_instalador(d: &Descargador, r: &Rutas, loader: Loader, mc: &str, ve
             escribir(&perfiles, br#"{"profiles":{}}"#)?;
         }
         let orden = if loader == Loader::Forge { "--installClient" } else { "--install-client" };
-        let mut c = tokio::process::Command::new(javaw.with_file_name("java.exe"));
+        let mut c = tokio::process::Command::new(javaw.with_file_name(sistema::JAVA_CON_TEXTO));
         c.arg("-jar").arg(&jar).arg(orden).arg(r.juego()).current_dir(r.temporal()).stdin(Stdio::null()).kill_on_drop(true);
-        c.creation_flags(crate::juego::SIN_CONSOLA);
+        sistema::sin_consola(&mut c);
         let salida = c.output().await?;
         if !salida.status.success() {
             let t = String::from_utf8_lossy(&salida.stdout);

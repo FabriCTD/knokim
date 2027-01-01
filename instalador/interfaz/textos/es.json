@@ -1,0 +1,19 @@
+{
+  "bajada": "Launcher de Minecraft Java, gratis y de código abierto.",
+  "instalar": "Instalar", "actualizar": "Actualizar", "reinstalar": "Instalar de nuevo", "abrir": "Abrir Knokim", "reintentar": "Probar de nuevo", "comun": "Usar el instalador común",
+  "version": "Versión {v}", "mirando": "Buscando la última versión",
+  "actualiza": "Pasa de la {de} a la {a}. Tus perfiles, mundos y configuración quedan como están.",
+  "ya_esta": "Ya tenés Knokim", "ya_esta_p": "Es la {v}. No hace falta instalar nada.", "ya_esta_mas_nueva": "Tenés la {v}, más nueva que la de este instalador.",
+  "donde": "Se instala en {x}", "cambiar": "Cambiar carpeta", "elegir": "Elegí dónde instalar Knokim", "escritorio": "Dejar un acceso en el escritorio",
+  "baja": "Bajando la {v}", "incluida": "No pude bajar la última. Pongo la que vino con este instalador y Knokim se actualiza solo después.", "instala": "Instalando", "armando": "Armando todo",
+  "listo": "Listo", "listo_p": "Knokim {v} ya está en tu compu.",
+  "contacto": "Contacto", "cerrar": "Cerrar", "minimizar": "Minimizar", "sonido": "Sonido", "idioma": "Idioma",
+  "no_pude": "No se pudo instalar",
+  "falla_sin_internet": "No hay conexión. Este instalador necesita internet para bajar Knokim.",
+  "falla_firma_mala": "El archivo que bajé no es el que publicó Knokim, así que no lo instalé. Probá de nuevo en un rato.",
+  "falla_carpeta_mala": "No puedo escribir en esa carpeta. Elegí otra, por ejemplo una dentro de tu usuario.",
+  "falla_no_instala": "Windows no dejó terminar la instalación. Puede ser el antivirus. Probá de nuevo o usá el instalador común.",
+  "falla_no_quedo": "La instalación terminó pero Knokim no aparece. Puede que el antivirus lo haya sacado.",
+  "falla_no_abre": "Knokim está instalado pero no abrió. Buscalo en el menú Inicio.",
+  "falla_en_curso": "Ya se está instalando."
+}

@@ -27,12 +27,12 @@ import { comprobar } from './servidor.ts';
 import { Figura, cargar, tenir } from './figura.ts';
 import { Sonido } from './sonido.ts';
 import { armarTapa } from './tapa.ts';
-import { type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
+import { type Idioma, existe, fecha, limpiar, t, usarIdioma, usarLinux } from './textos.ts';
 import { type Estado, HTML, ICONOS, type Ingreso, PASOS, selectorAbierto, dibujo, dibujoPerfil, elegirFotos, filaPerfil, filasMundos, filasServidores, formularioServidor, tapaDe, urlFoto, version } from './vista.ts';
 
 declare global {
   interface Window {
-    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number; cuentas: CuentaVista[]; demo: boolean; soloPortada?: boolean };
+    __KNOKIM__: { config: Partial<Config> | null; panorama: Panorama | null; idioma: Idioma; ram: number; cuentas: CuentaVista[]; demo: boolean; linux?: boolean; soloPortada?: boolean };
   }
 }
 
@@ -45,6 +45,7 @@ type Pagina = 'inicio' | 'mods' | 'skins' | 'album' | 'crear' | 'perfil' | 'trae
 
 const SUAVE = 'cubic-bezier(.16,1,.3,1)';
 const llegada = window.__KNOKIM__;
+usarLinux(llegada.linux === true);
 let config = completar(llegada.config);
 let { perfiles, fondos, jugando } = llegada.panorama ?? { perfiles: [], fondos: [], jugando: null };
 hayBloques(llegada.panorama?.bloques ?? []);

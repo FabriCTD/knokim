@@ -7,17 +7,25 @@ export type Idioma = 'es' | 'en';
 // Si falta una frase en inglés, no compila.
 const TODOS: Record<Idioma, Record<Clave, string>> = { es, en };
 export let idioma: Idioma = 'es';
+export let enLinux = false;
 
 export function usarIdioma(i: Idioma): void {
   idioma = i;
   document.documentElement.lang = i;
 }
 
+export function usarLinux(si: boolean): void {
+  enLinux = si;
+}
+
 export const limpiar = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Frase lista para mostrar, en singular si `n` es 1 y existe. Los datos no se limpian: quien arma HTML los limpia antes. */
+/** La frase con ese final, si existe. */
+const variante = (clave: Clave, fin: string, va: boolean): Clave => (va && existe(`${clave}${fin}`) ? (`${clave}${fin}` as Clave) : clave);
+
+/** Frase lista para mostrar, en singular si `n` es 1 y existe, y sin nombrar a Windows en Linux. Los datos no se limpian: quien arma HTML los limpia antes. */
 export const t = (clave: Clave, datos: Record<string, string | number> = {}): string =>
-  TODOS[idioma][datos.n === 1 && existe(`${clave}_uno`) ? (`${clave}_uno` as Clave) : clave].replace(/\{(\w+)\}/g, (todo, k: string) => String(datos[k] ?? todo));
+  TODOS[idioma][variante(variante(clave, '_linux', enLinux), '_uno', datos.n === 1)].replace(/\{(\w+)\}/g, (todo, k: string) => String(datos[k] ?? todo));
 
 export const existe = (clave: string): clave is Clave => clave in es;
 

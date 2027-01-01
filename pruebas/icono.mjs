@@ -36,7 +36,9 @@ try {
   await p.waitForTimeout(1200);
   await p.screenshot({ path: `datos/icono-${idioma}-3.png` });
   console.log('color propio', JSON.parse(readFileSync(`${datos}/config.json`, 'utf8')).iconoPuesto, icos().join(' '));
-  await tocar('.original');
+  await p.locator('.config nav button', { hasText: idioma === 'es' ? 'Restablecer' : 'Reset' }).click();
+  await tocar('[data-restablecer=aspecto]');
+  await p.locator('dialog [value=si]').click();
   await p.waitForTimeout(1200);
   console.log('diseño original', JSON.parse(readFileSync(`${datos}/config.json`, 'utf8')).iconoPuesto, 'archivos', icos().length);
 } catch (e) {

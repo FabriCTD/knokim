@@ -1,11 +1,12 @@
 // Abre el Knokim de verdad y lo maneja por el puerto de depuración de WebView2.
 import { spawn } from 'node:child_process';
+import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
 
-export async function abrir({ datos, exe = process.env.KNOKIM_EXE ?? 'target/debug/knokim.exe', puerto = 9333 }) {
+export async function abrir({ datos, exe = process.env.KNOKIM_EXE ?? 'target/debug/knokim.exe', puerto = Number(process.env.PUERTO ?? 9333), argumentos = [], varias = true }) {
   const inicio = performance.now();
-  const proceso = spawn(exe, [], {
-    env: { ...process.env, KNOKIM_DATOS: datos, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto}` },
+  const proceso = spawn(exe, argumentos, {
+    env: { ...process.env, KNOKIM_DATOS: datos, ...(varias && { KNOKIM_VARIAS: '1', WEBVIEW2_USER_DATA_FOLDER: resolve(datos, 'navegador') }), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion,msWebOOUI,msPdfOOUI` },
     stdio: 'inherit',
   });
   const conectar = async () => {

@@ -20,9 +20,16 @@ pub fn mostrar(app: &AppHandle) {
         "idioma": k.idioma,
         "cuentas": k.cuentas.ver().unwrap_or_default(),
         "demo": cfg!(feature = "demo"),
+        "linux": cfg!(target_os = "linux"),
         "ram": (f64::from(knokim_nucleo::rendimiento::memoria_total_mb()) / 1024.0).round(),
     });
     let guion = format!("window.__KNOKIM__={}", datos.to_string().replace("</", "<\\/"));
+    // Lo que se ve antes del primer cuadro, para que el tema claro no abra con un destello oscuro.
+    let fondo = match k.config.lock().unwrap()["tema"].as_str() {
+        Some("claro") => Color(236, 236, 232, 255),
+        Some("oled") => Color(0, 0, 0, 255),
+        _ => Color(20, 20, 20, 255),
+    };
     let v = WebviewWindowBuilder::new(app, NOMBRE, WebviewUrl::default())
         .title("Knokim")
         .inner_size(1280.0, 780.0)
@@ -30,9 +37,9 @@ pub fn mostrar(app: &AppHandle) {
         .center()
         .decorations(false)
         .shadow(true)
-        .background_color(Color(20, 20, 20, 255))
+        .background_color(fondo)
         .initialization_script(guion)
-        .on_navigation(|u| u.host_str().is_some_and(|h| h == "tauri.localhost" || (cfg!(debug_assertions) && h == "localhost")))
+        .on_navigation(|u| u.host_str().is_some_and(|h| h == "tauri.localhost" || (h == "localhost" && (u.scheme() == "tauri" || cfg!(debug_assertions)))))
         .build();
     match v {
         Ok(_) => crate::icono::poner(app),

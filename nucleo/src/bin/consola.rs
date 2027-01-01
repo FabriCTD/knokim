@@ -7,7 +7,7 @@ use knokim_nucleo::{
     loaders::{self, Loader},
     plan,
     rutas::Rutas,
-    versiones,
+    sistema, versiones,
 };
 use std::{sync::Arc, time::{Duration, Instant}};
 
@@ -43,14 +43,14 @@ async fn correr(a: &[String]) -> Res<()> {
                     println!("se cerró solo a los {:.0} s con {s}", t.elapsed().as_secs_f32());
                     return Ok(());
                 }
-                juego::firmar_ventanas(pid);
-                if let Some(x) = juego::titulo(pid).filter(|x| *x != titulo) {
+                sistema::firmar_ventanas(pid);
+                if let Some(x) = sistema::titulo(pid).filter(|x| *x != titulo) {
                     println!("{:.0} s: {x}", t.elapsed().as_secs_f32());
                     titulo = x;
                 }
                 if std::fs::read_to_string(&g.salida).unwrap_or_default().contains("Sound engine started") {
                     tokio::time::sleep(Duration::from_secs(4)).await;
-                    println!("menú a los {:.0} s, título {:?}", t.elapsed().as_secs_f32(), juego::titulo(pid));
+                    println!("menú a los {:.0} s, título {:?}", t.elapsed().as_secs_f32(), sistema::titulo(pid));
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(500)).await;
@@ -133,7 +133,7 @@ async fn correr(a: &[String]) -> Res<()> {
                     println!("{id}: se cerró solo a los {:.1} s con {s}", t.elapsed().as_secs_f32());
                     return Ok(());
                 }
-                if ventana.is_none() && juego::tiene_ventana(pid) {
+                if ventana.is_none() && sistema::tiene_ventana(pid, &g.salida) {
                     ventana = Some(t.elapsed().as_secs_f32());
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
@@ -161,8 +161,8 @@ async fn correr(a: &[String]) -> Res<()> {
             println!("{} mundos, servidores {}", m.len(), knokim_nucleo::servidores::listar(base)?.len());
         }
         "importar" => {
-            use knokim_nucleo::{importar, rendimiento};
-            println!("{:?}", rendimiento::mirar_pc());
+            use knokim_nucleo::importar;
+            println!("{:?}", sistema::mirar_pc());
             let t = Instant::now();
             let v = importar::buscar("26.4.1");
             for p in &v {
@@ -183,13 +183,13 @@ let n = |t| p.piezas.iter().filter(|x| x.tipo == t).count();
             }
         }
         "compartir" => {
-            use knokim_nucleo::{compartir, modrinth, paquetes, perfiles};
-            let x = compartir::receta(&r, arg(1))?;
-            let e = compartir::enlazar(&x)?;
-            println!("{e}");
-            let y = compartir::leer(&e)?;
-            let p = perfiles::crear(&r, "Copia de amigo", &y.mc, y.loader, &y.loader_version)?;
-            println!("{:?}", modrinth::instalar_lista(&d, &r, &p.id, &y.mods, &avance).await?);
+            use knokim_nucleo::{compartir, paquetes};
+            let (x, e) = compartir::compartir(&d, &r, arg(1)).await?;
+            println!("{e}\n{x:?}");
+            let v = compartir::mirar(&d, &e).await?;
+            println!("{} piezas, {} bytes, {} perdidas", v.piezas.len(), v.tam, v.perdidas);
+            let p = compartir::traer(&d, &r, &e, &avance).await?.perfil;
+            println!("igual: {}", compartir::receta(&r, &p.id)? == x);
             let f = r.temporal().join("prueba.mrpack");
             println!("faltan {:?}", paquetes::exportar(&d, &r, arg(1), &f).await?);
             println!("{:?}", paquetes::abrir(&d, &r, &f, &avance).await?.perfil.id);

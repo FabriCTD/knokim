@@ -1,5 +1,5 @@
 use crate::{
-    Falla, Res,
+    Falla, Res, sistema,
     versiones::{Argumento, Preparada, Valor, cumple},
 };
 use std::{
@@ -7,12 +7,6 @@ use std::{
     path::{Path, PathBuf},
     process::Stdio,
 };
-use windows_sys::Win32::{
-    Foundation::{HWND, LPARAM},
-    UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SetWindowTextW},
-};
-
-pub const SIN_CONSOLA: u32 = 0x0800_0000;
 
 #[derive(Clone)]
 pub struct Sesion {
@@ -70,7 +64,7 @@ pub fn argumentos(p: &Preparada, q: &Pedido<'_>) -> Res<Vec<String>> {
         return Err(Falla::nueva("hace_falta_cuenta").con("version", &v.id));
     }
     let ruta = |x: &Path| x.to_string_lossy().into_owned();
-    let clases = p.camino_clases.iter().map(|x| ruta(x)).collect::<Vec<_>>().join(";");
+    let clases = p.camino_clases.iter().map(|x| ruta(x)).collect::<Vec<_>>().join(sistema::ENTRE_CLASES);
     let base = p.camino_clases.last().and_then(|j| j.ancestors().nth(3)).ok_or_else(|| Falla::nueva("interno"))?;
     let quick = q.carpeta.join("quickPlay").join("knokim.json");
     let (mundo, servidor) = match &q.entrada {
@@ -95,7 +89,7 @@ pub fn argumentos(p: &Preparada, q: &Pedido<'_>) -> Res<Vec<String>> {
         ("assets_index_name", v.asset_index.as_ref().and_then(|a| a.id.clone()).or(v.assets.clone()).unwrap_or_default()),
         ("natives_directory", ruta(&p.nativas)),
         ("library_directory", ruta(&base.join("libraries"))),
-        ("classpath_separator", ";".into()),
+        ("classpath_separator", sistema::ENTRE_CLASES.into()),
         ("classpath", clases),
         ("launcher_name", "Knokim".into()),
         ("launcher_version", env!("CARGO_PKG_VERSION").into()),
@@ -190,13 +184,14 @@ pub fn abrir(p: &Preparada, q: &Pedido<'_>) -> Res<Abierto> {
     let args = argumentos(p, q)?;
     let salida = q.carpeta.join("logs").join("knokim-salida.log");
     let f = std::fs::File::create(&salida)?;
-    let proceso = tokio::process::Command::new(q.java)
+    let mut orden = tokio::process::Command::new(q.java);
+    sistema::sin_consola(&mut orden);
+    let proceso = orden
         .args(&args)
         .current_dir(q.carpeta)
         .stdin(Stdio::null())
         .stdout(f.try_clone()?)
         .stderr(f)
-        .creation_flags(SIN_CONSOLA)
         .spawn()
         .map_err(|e| Falla::nueva("java_no_abre").por(e))?;
     Ok(Abierto { memoria_mb: q.memoria_mb, proceso, salida })
@@ -214,72 +209,4 @@ fn copiar_faltantes(de: &Path, a: &Path) -> Res<()> {
         }
     }
     Ok(())
-}
-
-const FIRMA: &str = " - Knokim";
-
-/// Agrega el nombre al título de las ventanas del juego. Minecraft lo reescribe al entrar a un mundo: hay que repetirlo.
-pub fn firmar_ventanas(pid: u32) {
-    unsafe extern "system" fn firmar(v: HWND, pid: LPARAM) -> i32 {
-        let mut suyo = 0;
-        // SAFETY: `suyo` vive toda la llamada y una ventana que ya no existe solo devuelve error.
-        unsafe { GetWindowThreadProcessId(v, &mut suyo) };
-        if suyo as LPARAM != pid || unsafe { IsWindowVisible(v) } == 0 {
-            return 1;
-        }
-        let mut b = [0u16; 512];
-        // SAFETY: se pasa el largo real del espacio reservado.
-        let n = unsafe { GetWindowTextW(v, b.as_mut_ptr(), b.len() as i32) };
-        let titulo = String::from_utf16_lossy(&b[..n.max(0) as usize]);
-        if !titulo.trim().is_empty() && !titulo.ends_with(FIRMA) {
-            let nuevo: Vec<u16> = format!("{titulo}{FIRMA}").encode_utf16().chain([0]).collect();
-            // SAFETY: el texto termina en cero y vive toda la llamada.
-            unsafe { SetWindowTextW(v, nuevo.as_ptr()) };
-        }
-        1
-    }
-    // SAFETY: la función es válida durante toda la llamada y `pid` viaja como número.
-    unsafe { EnumWindows(Some(firmar), pid as LPARAM) };
-}
-
-/// El título de la ventana del juego, para comprobarlo en las pruebas.
-#[cfg(feature = "demo")]
-pub fn titulo(pid: u32) -> Option<String> {
-    unsafe extern "system" fn mirar(v: HWND, dato: LPARAM) -> i32 {
-        // SAFETY: `dato` apunta a la dupla de abajo, que vive mientras dura EnumWindows.
-        let b = unsafe { &mut *(dato as *mut (u32, Option<String>)) };
-        let (mut suyo, mut t) = (0, [0u16; 512]);
-        unsafe { GetWindowThreadProcessId(v, &mut suyo) };
-        if suyo == b.0 && unsafe { IsWindowVisible(v) } != 0 {
-            let n = unsafe { GetWindowTextW(v, t.as_mut_ptr(), t.len() as i32) };
-            b.1 = Some(String::from_utf16_lossy(&t[..n.max(0) as usize])).filter(|x| !x.is_empty());
-        }
-        i32::from(b.1.is_none())
-    }
-    let mut b = (pid, None);
-    // SAFETY: la función y el puntero son válidos durante toda la llamada.
-    unsafe { EnumWindows(Some(mirar), &mut b as *mut (u32, Option<String>) as LPARAM) };
-    b.1
-}
-
-/// Dice si el proceso ya mostró una ventana.
-pub fn tiene_ventana(pid: u32) -> bool {
-    struct Busca {
-        pid: u32,
-        esta: bool,
-    }
-    unsafe extern "system" fn mirar(v: HWND, dato: LPARAM) -> i32 {
-        // SAFETY: `dato` apunta a `Busca`, que vive mientras dura EnumWindows.
-        let b = unsafe { &mut *(dato as *mut Busca) };
-        let mut suyo = 0;
-        unsafe { GetWindowThreadProcessId(v, &mut suyo) };
-        if suyo == b.pid && unsafe { IsWindowVisible(v) } != 0 {
-            b.esta = true;
-        }
-        1
-    }
-    let mut b = Busca { pid, esta: false };
-    // SAFETY: la función y el puntero son válidos durante toda la llamada.
-    unsafe { EnumWindows(Some(mirar), &mut b as *mut Busca as LPARAM) };
-    b.esta
 }

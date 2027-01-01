@@ -1,4 +1,4 @@
-//! Trae lo que ya hay en el launcher oficial y en Prism. Solo lee los originales y copia de verdad, sin enlaces.
+//! Trae lo que ya hay en otros launchers. Solo lee los originales y copia de verdad, sin enlaces.
 use crate::{
     Falla, Res,
     descargas::Avance,
@@ -7,7 +7,7 @@ use crate::{
     perfiles::{self, Perfil},
     rangos,
     rutas::Rutas,
-    servidores,
+    servidores, sistema, sqlite,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -59,11 +59,60 @@ pub struct Eleccion {
     pub piezas: Vec<usize>,
 }
 
+/// Dónde guarda las cosas cada launcher si nadie lo cambió de lugar.
+fn conocidos() -> Vec<PathBuf> {
+    let mut v = vec![];
+    for d in sistema::datos_de_otros() {
+        v.extend(["PrismLauncher", "ModrinthApp", "ATLauncher"].map(|c| d.join(c)));
+        // GDLauncher anota acá si movieron sus cosas de disco.
+        let gd = d.join("gdlauncher_carbon");
+        let movido = std::fs::read_to_string(gd.join("runtime_path_override")).ok().filter(|t| !t.trim().is_empty());
+        v.push(movido.map_or_else(|| gd.join("data"), |t| PathBuf::from(t.trim())));
+    }
+    v.extend(sistema::curseforge());
+    v
+}
+
 pub fn buscar(ultima: &str) -> Vec<Propuesta> {
-    let Some(datos) = std::env::var_os("APPDATA").map(PathBuf::from) else { return vec![] };
-    let mut v = oficial(&datos.join(".minecraft"), ultima);
-    v.extend(prism(&datos.join("PrismLauncher").join("instances")));
+    let mut v: Vec<_> = sistema::minecraft_oficial().iter().flat_map(|c| oficial(c, ultima)).collect();
+    v.extend(conocidos().iter().flat_map(|c| launcher(c)));
     completar(&mut v);
+    v
+}
+
+/// CurseForge la escribe con mayúscula, y en Linux son dos carpetas distintas.
+fn en_instancias(base: &Path) -> PathBuf {
+    let v = ["instances", "Instances"].map(|n| base.join(n));
+    v.iter().find(|c| c.is_dir()).unwrap_or(&v[0]).clone()
+}
+
+/// Una carpeta elegida a mano: la de un launcher portable, la que se movió de disco o la de un solo perfil.
+pub fn buscar_en(carpeta: &Path, ultima: &str) -> Vec<Propuesta> {
+    let mut v: Vec<_> = instancia(carpeta).into_iter().collect();
+    if v.is_empty() {
+        v = oficial(carpeta, ultima);
+    }
+    if v.is_empty() {
+        // También vale haber elegido la carpeta de afuera o la de los perfiles de Modrinth.
+        v = [carpeta.to_owned(), carpeta.join("data"), carpeta.join("minecraft")].iter().chain(carpeta.parent().map(Path::to_owned).filter(|_| carpeta.ends_with("profiles")).iter()).flat_map(|c| launcher(c)).collect();
+    }
+    completar(&mut v);
+    v
+}
+
+/// Carpetas de juego de otros launchers, para leer cuánto se jugó.
+pub fn carpetas() -> Vec<PathBuf> {
+    let mut v = sistema::minecraft_oficial();
+    for lista in v.clone().iter().flat_map(|b| ["launcher_profiles.json", "launcher_profiles_microsoft_store.json"].map(|l| b.join(l))) {
+        v.extend(json(&lista).unwrap_or_default()["profiles"].as_object().into_iter().flatten().filter_map(|(_, p)| p["gameDir"].as_str().map(PathBuf::from)));
+    }
+    for c in conocidos() {
+        v.extend(modrinth(&c).into_iter().map(|p| p.origen));
+        v.extend(hijas(&c).into_iter().filter_map(|h| Some(reconocer(&h)?.origen)));
+    }
+    v.retain(|c| c.join("logs").is_dir());
+    v.sort();
+    v.dedup();
     v
 }
 
@@ -240,27 +289,114 @@ fn de_mod(m: &mods::Mod) -> Pieza {
     Pieza { detalle: m.ficha.version.clone(), ..pieza(Tipo::Mod, format!("mods/{}", m.archivo), m.ficha.nombre.clone()) }
 }
 
-pub fn prism(instancias: &Path) -> Vec<Propuesta> {
-    let mut v = vec![];
-    for e in std::fs::read_dir(instancias).into_iter().flatten().flatten() {
-        let Some(pack) = json(&e.path().join("mmc-pack.json")) else { continue };
-        let version = |uid: &str| pack["components"].as_array()?.iter().find(|c| c["uid"] == uid)?["version"].as_str().map(String::from);
-        let Some(mc) = version("net.minecraft") else { continue };
-        let (loader, loader_version) = [("net.neoforged", Loader::Neoforge), ("net.fabricmc.fabric-loader", Loader::Fabric), ("org.quiltmc.quilt-loader", Loader::Quilt), ("net.minecraftforge", Loader::Forge)]
-            .into_iter()
-            .find_map(|(u, l)| Some((l, version(u)?)))
-            .unwrap_or((Loader::Vanilla, String::new()));
-        let origen = [".minecraft", "minecraft"].iter().map(|c| e.path().join(c)).find(|c| c.exists()).unwrap_or_else(|| e.path().join(".minecraft"));
-        let cfg = std::fs::read_to_string(e.path().join("instance.cfg")).unwrap_or_default();
-        let nombre = cfg.lines().find_map(|l| l.strip_prefix("name=")).map_or_else(|| e.file_name().to_string_lossy().into_owned(), String::from);
-        let piezas = mundos::listar(&origen).into_iter().map(de_mundo).chain(mods::leer_carpeta(&origen.join("mods")).iter().map(de_mod)).collect();
-        v.push(Propuesta { nombre, mc, loader, loader_version, de: "prism", piezas, origen });
-    }
+/// Las carpetas que pueden ser un perfil, según dónde las pone cada launcher.
+fn hijas(base: &Path) -> Vec<PathBuf> {
+    let movida = ["prismlauncher.cfg", "multimc.cfg"].iter().find_map(|c| {
+        let cfg = std::fs::read_to_string(base.join(c)).ok()?;
+        Some(base.join(cfg.lines().find_map(|l| l.strip_prefix("InstanceDir="))?.trim_matches('"')))
+    });
+    let dentro = |c: &Path| std::fs::read_dir(c).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect::<Vec<_>>();
+    let mut v = dentro(base);
+    v.extend(dentro(&movida.unwrap_or_else(|| en_instancias(base))));
     v
 }
 
+fn launcher(base: &Path) -> Vec<Propuesta> {
+    let mut v = modrinth(base);
+    for p in &mut v {
+        llenar(p);
+    }
+    v.extend(hijas(base).iter().filter_map(|c| instancia(c)));
+    v
+}
+
+fn instancia(c: &Path) -> Option<Propuesta> {
+    let mut p = reconocer(c)?;
+    llenar(&mut p);
+    Some(p)
+}
+
+fn llenar(p: &mut Propuesta) {
+    p.piezas = mundos::listar(&p.origen).into_iter().map(de_mundo).chain(mods::leer_carpeta(&p.origen.join("mods")).iter().map(de_mod)).collect();
+}
+
+fn que_loader(nombre: &str) -> Option<Loader> {
+    Some(match nombre.to_lowercase().as_str() {
+        "" | "vanilla" => Loader::Vanilla,
+        "fabric" => Loader::Fabric,
+        "quilt" => Loader::Quilt,
+        "forge" => Loader::Forge,
+        "neoforge" => Loader::Neoforge,
+        _ => return None,
+    })
+}
+
+/// Algunos guardan `1.20.1-47.4.0` y otros `47.4.0`. Un nombre sin números, como `latest`, queda vacío y se usa la recomendada.
+fn pelada(version: &str, mc: &str) -> String {
+    let v = version.strip_prefix(mc).and_then(|v| v.strip_prefix('-')).unwrap_or(version);
+    let v = v.strip_suffix(mc).and_then(|v| v.strip_suffix('-')).unwrap_or(v);
+    if v.bytes().any(|b| b.is_ascii_digit()) { v.to_owned() } else { String::new() }
+}
+
+fn propuesta(de: &'static str, origen: PathBuf, nombre: &str, mc: &str, loader: &str, version: &str) -> Option<Propuesta> {
+    let loader = que_loader(loader)?;
+    if mc.is_empty() {
+        return None;
+    }
+    let nombre = if nombre.trim().is_empty() { titulo(loader, mc) } else { nombre.trim().to_owned() };
+    let loader_version = if loader == Loader::Vanilla { String::new() } else { pelada(version, mc) };
+    Some(Propuesta { nombre, mc: mc.into(), loader, loader_version, origen, de, piezas: vec![] })
+}
+
+/// De qué launcher es la carpeta de un perfil, por el archivo que deja cada uno.
+fn reconocer(c: &Path) -> Option<Propuesta> {
+    if let Some(pack) = json(&c.join("mmc-pack.json")) {
+        return mmc(c, &pack);
+    }
+    if let Some(j) = json(&c.join("minecraftinstance.json")) {
+        // `forge-47.4.0`, `fabric-0.19.3-1.21.1` o nada si es sin mods.
+        let (loader, version) = j["baseModLoader"]["name"].as_str().unwrap_or_default().split_once('-').unwrap_or_default();
+        return propuesta("curseforge", c.into(), j["name"].as_str().unwrap_or_default(), j["gameVersion"].as_str()?, loader, version);
+    }
+    let j = json(&c.join("instance.json"))?;
+    if j["launcher"].is_object() {
+        let l = &j["launcher"];
+        let de = |k: &str| l["loaderVersion"][k].as_str().unwrap_or_default();
+        return propuesta("atlauncher", c.into(), l["name"].as_str().unwrap_or_default(), j["id"].as_str()?, de("type"), de("version"));
+    }
+    let v = &j["game_configuration"]["version"];
+    let l = &v["modloaders"][0];
+    propuesta("gdlauncher", c.join("instance"), j["name"].as_str().unwrap_or_default(), v["release"].as_str()?, l["type"].as_str().unwrap_or_default(), l["version"].as_str().unwrap_or_default())
+}
+
+fn mmc(c: &Path, pack: &Value) -> Option<Propuesta> {
+    let version = |uid: &str| pack["components"].as_array()?.iter().find(|c| c["uid"] == uid)?["version"].as_str().map(String::from);
+    let mc = version("net.minecraft")?;
+    let (loader, v) = [("net.neoforged", "neoforge"), ("net.fabricmc.fabric-loader", "fabric"), ("org.quiltmc.quilt-loader", "quilt"), ("net.minecraftforge", "forge")]
+        .into_iter()
+        .find_map(|(u, l)| Some((l, version(u)?)))
+        .unwrap_or_default();
+    let origen = [".minecraft", "minecraft"].iter().map(|j| c.join(j)).find(|j| j.exists()).unwrap_or_else(|| c.join(".minecraft"));
+    let cfg = std::fs::read_to_string(c.join("instance.cfg")).unwrap_or_default();
+    let nombre = cfg.lines().find_map(|l| l.strip_prefix("name=")).map_or_else(|| c.file_name().unwrap_or_default().to_string_lossy().into_owned(), String::from);
+    let de = if c.ancestors().take(3).any(|a| a.join("multimc.cfg").exists()) { "multimc" } else { "prism" };
+    propuesta(de, origen, &nombre, &mc, loader, &v)
+}
+
+/// Modrinth App guarda la lista en una base. En junio de 2026 cambió las tablas, y quien no actualizó tiene las viejas.
+fn modrinth(base: &Path) -> Vec<Propuesta> {
+    let Some(b) = Some(base.join("app.db")).filter(|p| p.is_file()).and_then(|p| sqlite::Base::abrir(&p)) else { return vec![] };
+    let filas = b
+        .filas("SELECT i.path, i.name, s.game_version, s.loader, s.loader_version FROM instances i JOIN instance_content_sets s ON s.id = i.applied_content_set_id ORDER BY i.last_played DESC")
+        .or_else(|| b.filas("SELECT path, name, game_version, mod_loader, mod_loader_version FROM profiles ORDER BY last_played DESC"))
+        .unwrap_or_default();
+    let movida = b.filas("SELECT custom_dir FROM settings").and_then(|f| f.into_iter().flatten().find(|d| !d.is_empty()));
+    let perfiles = movida.map_or_else(|| base.to_owned(), PathBuf::from).join("profiles");
+    filas.iter().filter_map(|f| propuesta("modrinth", perfiles.join(&f[0]), &f[1], &f[2], &f[3], &f[4])).collect()
+}
+
 pub fn peso(p: &Path) -> u64 {
-    let Ok(m) = p.symlink_metadata() else { return 0 };
+    let Ok(m) = (if p.is_file() { p.metadata() } else { p.symlink_metadata() }) else { return 0 };
     if m.is_file() {
         return m.len();
     }
@@ -282,7 +418,7 @@ pub fn traer(r: &Rutas, propuestas: &[Propuesta], elegidas: &[Eleccion], avance:
     let total: u64 = lista.iter().flat_map(|(_, _, z)| z).map(|x| x.tam).sum();
     std::fs::create_dir_all(&r.base)?;
     // Mejor avisar antes que llenar el disco y fallar en el 90 %.
-    if crate::rendimiento::espacio_libre(&r.base).is_some_and(|l| l < total + (1 << 30)) {
+    if crate::sistema::espacio_libre(&r.base).is_some_and(|l| l < total + (1 << 30)) {
         return Err(Falla::nueva("disco_lleno"));
     }
     avance.esperar_bytes(total);
@@ -327,7 +463,11 @@ fn copiar_servidores(origen: &Path, destino: &Path, piezas: &[&Pieza]) -> Res<()
 
 fn copiar(de: &Path, a: &Path, avance: &Avance) -> Res<()> {
     avance.seguir()?;
-    let t = de.symlink_metadata()?;
+    let mut t = de.symlink_metadata()?;
+    // Si un mod es un enlace a otra carpeta, se copia el archivo de verdad.
+    if t.is_symlink() && de.is_file() {
+        t = de.metadata()?;
+    }
     if t.is_dir() {
         std::fs::create_dir_all(a)?;
         for e in std::fs::read_dir(de)? {
@@ -380,5 +520,62 @@ mod pruebas {
         assert_eq!(servidores::listar(&j).unwrap().iter().map(|s| s.nombre.as_str()).collect::<Vec<_>>(), ["Si"]);
         assert_eq!(servidores::listar(&o).unwrap().len(), 2);
         assert!(o.join("saves/uno/level.dat").exists());
+    }
+
+    fn escribir(base: &Path, archivos: &[(&str, &str)]) {
+        for (a, c) in archivos {
+            let p = base.join(a);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, c).unwrap();
+        }
+    }
+
+    fn resumen(v: &[Propuesta]) -> Vec<(&str, &str, &str, Loader, &str, usize)> {
+        v.iter().map(|p| (p.de, p.nombre.as_str(), p.mc.as_str(), p.loader, p.loader_version.as_str(), p.piezas.iter().filter(|x| x.tipo == Tipo::Mod).count())).collect()
+    }
+
+    #[test]
+    fn lee_modrinth_con_las_tablas_nuevas_y_las_viejas() {
+        let t = tempfile::tempdir().unwrap();
+        let (nueva, vieja, movida) = (t.path().join("nueva"), t.path().join("vieja"), t.path().join("otro disco"));
+        escribir(&nueva, &[("profiles/Uno/mods/a.jar", "a"), ("profiles/Vacio/options.txt", "")]);
+        sqlite::crear(&nueva.join("app.db"), "CREATE TABLE settings (custom_dir TEXT); INSERT INTO settings VALUES (NULL);
+            CREATE TABLE instances (id TEXT, path TEXT, applied_content_set_id TEXT, name TEXT, last_played INTEGER);
+            CREATE TABLE instance_content_sets (id TEXT, game_version TEXT, loader TEXT, loader_version TEXT);
+            INSERT INTO instances VALUES ('1','Uno','s1','Mi modpack ñ',5),('2','Vacio','s2','Vacío',9);
+            INSERT INTO instance_content_sets VALUES ('s1','1.20.1','forge','1.20.1-47.4.0'),('s2','1.21.1','vanilla',NULL);");
+        assert_eq!(resumen(&buscar_en(&nueva, "")), [("modrinth", "Mi modpack ñ", "1.20.1", Loader::Forge, "47.4.0", 1)]);
+        assert_eq!(buscar_en(&nueva.join("profiles"), "").len(), 1);
+
+        escribir(&movida, &[("profiles/Dos/mods/b.jar", "b")]);
+        std::fs::create_dir_all(&vieja).unwrap();
+        sqlite::crear(&vieja.join("app.db"), &format!("CREATE TABLE settings (custom_dir TEXT); INSERT INTO settings VALUES ('{}');
+            CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT, mod_loader_version TEXT, last_played INTEGER);
+            INSERT INTO profiles VALUES ('Dos','Dos','1.21.1','neoforge','21.1.200',1);", movida.display()));
+        assert_eq!(resumen(&buscar_en(&vieja, "")), [("modrinth", "Dos", "1.21.1", Loader::Neoforge, "21.1.200", 1)]);
+    }
+
+    #[test]
+    fn reconoce_cada_launcher_por_su_archivo() {
+        let t = tempfile::tempdir().unwrap();
+        escribir(t.path(), &[
+            ("cf/Instances/A/minecraftinstance.json", r#"{"name":"Cf","gameVersion":"1.21.1","baseModLoader":{"name":"fabric-0.19.3-1.21.1"}}"#),
+            ("cf/Instances/A/mods/a.jar", "a"),
+            ("at/instances/B/instance.json", r#"{"id":"1.20.1","launcher":{"name":"At","loaderVersion":{"type":"Forge","version":"47.4.0"}}}"#),
+            ("at/instances/B/mods/b.jar", "b"),
+            ("gd/data/instances/C/instance.json", r#"{"name":"Gd","game_configuration":{"version":{"release":"1.21.1","modloaders":[{"type":"Neoforge","version":"21.1.200"}]}}}"#),
+            ("gd/data/instances/C/instance/mods/c.jar", "c"),
+            ("mmc/multimc.cfg", "InstanceDir=cosas\n"),
+            ("mmc/cosas/D/mmc-pack.json", r#"{"components":[{"uid":"net.minecraft","version":"1.21.1"},{"uid":"org.quiltmc.quilt-loader","version":"0.29.2"}]}"#),
+            ("mmc/cosas/D/instance.cfg", "name=Mmc\n"),
+            ("mmc/cosas/D/.minecraft/mods/d.jar", "d"),
+        ]);
+        let ver = |c: &str| buscar_en(&t.path().join(c), "");
+        assert_eq!(resumen(&ver("cf")), [("curseforge", "Cf", "1.21.1", Loader::Fabric, "0.19.3", 1)]);
+        assert_eq!(resumen(&ver("at")), [("atlauncher", "At", "1.20.1", Loader::Forge, "47.4.0", 1)]);
+        assert_eq!(resumen(&ver("gd")), [("gdlauncher", "Gd", "1.21.1", Loader::Neoforge, "21.1.200", 1)]);
+        assert_eq!(resumen(&ver("mmc")), [("multimc", "Mmc", "1.21.1", Loader::Quilt, "0.29.2", 1)]);
+        assert_eq!(resumen(&ver("gd/data/instances/C")).len(), 1);
+        assert!(ver("no existe").is_empty());
     }
 }

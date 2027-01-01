@@ -2,6 +2,7 @@ use crate::{
     Falla, Res,
     descargas::{Archivo, Avance, Descargador},
     rutas::{Rutas, dentro},
+    sistema,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -166,7 +167,7 @@ pub fn cumple(reglas: &[Regla], opciones: &BTreeMap<&str, bool>) -> bool {
     let mut va = false;
     for r in reglas {
         let sistema = r.os.as_ref().is_none_or(|o| {
-            o.name.as_deref().is_none_or(|n| n == "windows")
+            o.name.as_deref().is_none_or(|n| n == sistema::MOJANG)
                 && o.arch.as_deref().is_none_or(|a| a == "x86_64" || a == "amd64")
                 // La única regla por número de Windows pide el 10, que es lo mínimo que soporta Knokim.
                 && o.version.as_deref().is_none_or(|v| v.contains("10"))
@@ -270,7 +271,7 @@ pub async fn preparar(d: &Descargador, r: &Rutas, id: &str, avance: &Avance) -> 
 
     for l in v.libraries.iter().filter(|l| cumple(&l.rules, &sin)) {
         let des = l.downloads.clone().unwrap_or_default();
-        if let Some(c) = l.natives.get("windows") {
+        if let Some(c) = l.natives.get(sistema::MOJANG) {
             let c = c.replace("${arch}", "64");
             if let Some(a) = des.classifiers.get(&c) {
                 let destino = dentro(&r.librerias(), a.path.as_deref().unwrap_or(&ruta_maven(&format!("{}:{c}", l.name))?))?;
@@ -324,7 +325,7 @@ fn sacar_nativas(jar: &std::path::Path, destino: &std::path::Path) -> Res<()> {
     for i in 0..z.len() {
         let mut f = z.by_index(i)?;
         let nombre = f.name()?.rsplit('/').next().unwrap_or_default().to_owned();
-        if !nombre.to_lowercase().ends_with(".dll") {
+        if !nombre.to_lowercase().ends_with(sistema::NATIVA) {
             continue;
         }
         let a = dentro(destino, &nombre)?;
@@ -377,6 +378,25 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn saca_las_librerias_de_este_sistema() {
+        use std::io::Write;
+        let c = std::env::temp_dir().join(format!("knokim-nativas-{}", std::process::id()));
+        std::fs::create_dir_all(&c).unwrap();
+        let jar = c.join("n.jar");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        for n in ["META-INF/MANIFEST.MF", "liblwjgl64.so", "lwjgl64.dll"] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"x").unwrap();
+        }
+        z.finish().unwrap();
+        sacar_nativas(&jar, &c).unwrap();
+        assert_eq!(c.join("liblwjgl64.so").exists(), cfg!(target_os = "linux"));
+        assert_eq!(c.join("lwjgl64.dll").exists(), cfg!(windows));
+        assert!(!c.join("MANIFEST.MF").exists());
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
     fn arma_rutas_de_librerias() {
         assert_eq!(ruta_maven("org.ow2.asm:asm:9.8").unwrap(), "org/ow2/asm/asm/9.8/asm-9.8.jar");
         assert_eq!(ruta_maven("a.b:c:1:natives-windows@zip").unwrap(), "a/b/c/1/c-1-natives-windows.zip");
@@ -384,7 +404,7 @@ mod pruebas {
     }
 
     #[test]
-    fn las_reglas_eligen_windows() {
+    fn las_reglas_eligen_este_sistema() {
         let r: Vec<Regla> = serde_json::from_str(r#"[{"action":"allow"},{"action":"disallow","os":{"name":"osx"}}]"#).unwrap();
         assert!(cumple(&r, &BTreeMap::new()));
         let r: Vec<Regla> = serde_json::from_str(r#"[{"action":"allow","features":{"is_demo_user":true}}]"#).unwrap();

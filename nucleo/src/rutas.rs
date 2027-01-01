@@ -1,4 +1,4 @@
-use crate::{Falla, Res};
+use crate::{Falla, Res, sistema};
 use std::path::{Component, Path, PathBuf};
 
 /// Carpetas de Knokim. `juego` tiene la misma forma que un `.minecraft`, así los instaladores oficiales de Forge y NeoForge andan sin trucos.
@@ -18,8 +18,8 @@ impl Rutas {
             // Java arranca parado en la carpeta del perfil: una ruta relativa ahí apuntaría a otro lado.
             return Ok(Self::nuevas(std::path::absolute(p)?));
         }
-        let datos = std::env::var_os("APPDATA").ok_or_else(|| Falla::nueva("sin_carpeta"))?;
-        Ok(Self::nuevas(Path::new(&datos).join("Knokim")))
+        let datos = sistema::datos().ok_or_else(|| Falla::nueva("sin_carpeta"))?;
+        Ok(Self::nuevas(datos.join("Knokim")))
     }
 
     pub fn juego(&self) -> PathBuf {
@@ -47,7 +47,9 @@ impl Rutas {
 
 /// Une una ruta que vino de afuera y rechaza las que intentan salir de la carpeta.
 pub fn dentro(base: &Path, relativa: &str) -> Res<PathBuf> {
-    let r = Path::new(relativa);
+    // En Linux la barra invertida es una letra más, y un archivo armado en Windows la usa para separar.
+    let relativa = relativa.replace('\\', "/");
+    let r = Path::new(&relativa);
     let sana = !relativa.is_empty()
         && !relativa.contains(':')
         && r.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir));

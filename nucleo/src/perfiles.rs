@@ -21,6 +21,9 @@ pub struct Perfil {
     pub loader: Loader,
     #[serde(default)]
     pub loader_version: String,
+    /// `bloque/tnt`, `foto`, `loader` o `propio/<cuándo>`. Vacío elige la interfaz.
+    #[serde(default)]
+    pub icono: String,
     #[serde(default)]
     pub memoria_mb: Option<u32>,
     /// Lo que se le agregó a la automática porque no alcanzó.
@@ -100,6 +103,7 @@ pub fn crear(r: &Rutas, nombre: &str, mc: &str, loader: Loader, loader_version: 
         mc: mc.into(),
         loader,
         loader_version: loader_version.into(),
+        icono: String::new(),
         memoria_mb: None,
         memoria_sumada: 0,
         java_extra: vec![],
@@ -118,9 +122,10 @@ pub fn duplicar(r: &Rutas, id: &str, nombre: &str) -> Res<Perfil> {
     nuevo.memoria_mb = viejo.memoria_mb;
     nuevo.memoria_sumada = viejo.memoria_sumada;
     nuevo.java_extra = viejo.java_extra;
+    nuevo.icono = viejo.icono;
     guardar(r, &nuevo)?;
     copiar(&carpeta_juego(r, id)?, &carpeta_juego(r, &nuevo.id)?)?;
-    for n in ["mods.json", "contenido.json"] {
+    for n in ["mods.json", "contenido.json", "icono.png"] {
         let indice = carpeta(r, id)?.join(n);
         if indice.exists() {
             std::fs::copy(indice, carpeta(r, &nuevo.id)?.join(n))?;

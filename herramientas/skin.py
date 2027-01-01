@@ -1,6 +1,6 @@
 """Dibuja las skins de Knokim: la tecla del logo de cabeza y varios conjuntos de ropa. Uso: python herramientas/skin.py
 
-La web cambia los cuatro amarillos por el color elegido, así que no se usan para otra cosa.
+El launcher y la web cambian los cuatro amarillos por el color elegido, así que no se usan para otra cosa.
 """
 from collections.abc import Callable
 from pathlib import Path
@@ -132,7 +132,7 @@ def verano(s: Skin) -> None:
 
 
 ROPA: dict[str, Callable[[Skin], None]] = {"knokim": buzo, "astronauta": astronauta, "traje": traje, "verano": verano}
-destino = Path(__file__).parent.parent / "web/public/skins"
+destino = Path(__file__).parent.parent / "interfaz/public/skins"
 destino.mkdir(exist_ok=True)
 for nombre, vestir in ROPA.items():
     skin = Skin()

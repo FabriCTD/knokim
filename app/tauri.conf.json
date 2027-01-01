@@ -12,7 +12,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' http://imagen.localhost data: blob: https://cdn.modrinth.com; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost http://imagen.localhost; font-src 'self'"
+      "csp": "default-src 'self'; img-src 'self' imagen: http://imagen.localhost data: blob: https://cdn.modrinth.com; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost imagen: http://imagen.localhost; font-src 'self'"
     }
   },
   "bundle": {
@@ -22,9 +22,10 @@
     "windows": { "nsis": { "installMode": "currentUser", "languages": ["Spanish", "English"], "displayLanguageSelector": false } }
   },
   "plugins": {
+    "deep-link": { "desktop": { "schemes": ["knokim"] } },
     "updater": {
-      "pubkey": "",
-      "endpoints": ["https://fabrictd.github.io/knokim/v.json", "https://github.com/FabriCTD/knokim/releases/latest/download/v.json"],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZGRTI1MkE3QUM4NzNFMTAKUldRUVBvZXNwMUxpLzhaM2k3cCsrM1NjTjA4aDRiSW12K2FWYWVPMmNLRVYzVk5BdW5qL1o2Y3cK",
+      "endpoints": ["https://knok.im/v.json", "https://github.com/FabriCTD/knokim/releases/latest/download/v.json"],
       "requireSignedVersion": true,
       "windows": { "installMode": "passive" }
     }

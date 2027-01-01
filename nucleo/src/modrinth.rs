@@ -123,8 +123,40 @@ impl Clase {
     }
 }
 
+/// Solo letras y números, sin el artículo: "The Twilight Forest" y "twilightforest" son el mismo.
+fn pegado(s: &str) -> String {
+    let b = s.to_lowercase();
+    let b = b.strip_prefix("the ").or(b.strip_prefix("the-")).unwrap_or(&b);
+    b.chars().filter(char::is_ascii_alphanumeric).collect()
+}
+
+/// Busca por el nombre interno. El buscador de Modrinth no separa palabras pegadas, así que "farmersdelight" no da con
+/// Farmer's Delight: se compara contra los mil mods más bajados para esa versión. Es un parecido; falta mirar el archivo.
+pub(crate) async fn por_nombre_interno(d: &Descargador, p: &Perfil, id: &str) -> Res<Option<Hallazgo>> {
+    type Listas = std::collections::HashMap<(String, Loader), std::sync::Arc<Vec<Hallazgo>>>;
+    static YA: tokio::sync::Mutex<Option<Listas>> = tokio::sync::Mutex::const_new(None);
+    let mut ya = YA.lock().await;
+    let clave = (p.mc.clone(), p.loader);
+    let guardada = ya.get_or_insert_default().get(&clave).cloned();
+    let lista = match guardada {
+        Some(l) => l,
+        None => {
+            let partes = futures_util::future::try_join_all((0..10).map(|i| buscar_de_a(d, "", Clase::Mod, Some(p), i * 100, 100))).await?;
+            let l = std::sync::Arc::new(partes.into_iter().flat_map(|h| h.hits).collect::<Vec<_>>());
+            ya.get_or_insert_default().insert(clave, l.clone());
+            l
+        }
+    };
+    let id = pegado(id);
+    Ok(lista.iter().find(|h| pegado(&h.slug) == id || pegado(&h.title) == id).cloned())
+}
+
 /// Sin perfil busca para cualquier versión: un modpack trae la suya.
 pub async fn buscar(d: &Descargador, texto: &str, clase: Clase, p: Option<&Perfil>, desde: u32) -> Res<Hallazgos> {
+    buscar_de_a(d, texto, clase, p, desde, 30).await
+}
+
+async fn buscar_de_a(d: &Descargador, texto: &str, clase: Clase, p: Option<&Perfil>, desde: u32, cuantos: u32) -> Res<Hallazgos> {
     let mut filtros = vec![vec![format!("project_type:{}", clase.tipo())]];
     // Las texturas no llevan loader en la búsqueda.
     if matches!(clase, Clase::Mod | Clase::Shader) {
@@ -137,7 +169,7 @@ pub async fn buscar(d: &Descargador, texto: &str, clase: Clase, p: Option<&Perfi
     let r = d
         .cliente
         .get(format!("{API}/search"))
-        .query(&[("query", texto), ("facets", &filtros), ("limit", "30"), ("offset", &desde.to_string()), ("index", if texto.trim().is_empty() { "downloads" } else { "relevance" })])
+        .query(&[("query", texto), ("facets", &filtros), ("limit", &cuantos.to_string()), ("offset", &desde.to_string()), ("index", if texto.trim().is_empty() { "downloads" } else { "relevance" })])
         .send()
         .await?
         .error_for_status()?;
@@ -221,14 +253,20 @@ pub async fn instalar(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str, 
 }
 
 /// Versiones exactas, sin buscar dependencias: así un perfil compartido queda igual al original.
-pub async fn instalar_lista(d: &Descargador, r: &Rutas, perfil: &str, ids: &[String], avance: &Avance) -> Res<Vec<String>> {
-    let carpeta = perfiles::carpeta(r, perfil)?;
-    avance.etapa("mods", "");
-    let mut v: Vec<VersionMod> = vec![];
+/// Las que siguen publicadas: Modrinth saltea las borradas sin avisar.
+pub async fn por_ids(d: &Descargador, ids: &[String]) -> Res<Vec<VersionMod>> {
+    let mut v = vec![];
     for parte in ids.chunks(100) {
         let q = d.cliente.get(format!("{API}/versions")).query(&[("ids", serde_json::to_string(parte)?)]).send().await?.error_for_status()?;
         v.extend(serde_json::from_slice::<Vec<VersionMod>>(&q.bytes().await?)?);
     }
+    Ok(v)
+}
+
+pub async fn instalar_lista(d: &Descargador, r: &Rutas, perfil: &str, ids: &[String], avance: &Avance) -> Res<Vec<String>> {
+    let carpeta = perfiles::carpeta(r, perfil)?;
+    avance.etapa("mods", "");
+    let v = por_ids(d, ids).await?;
     poner(d, r, &carpeta, mods::leer_indice(&carpeta), &v, avance).await
 }
 
@@ -285,8 +323,20 @@ pub async fn instalar_por_id(d: &Descargador, r: &Rutas, perfil: &str, id: &str,
     candidatos.extend([id.to_owned(), id.replace('_', "-")]);
     candidatos.extend(buscar(d, &id.replace('_', " "), Clase::Mod, Some(&p), 0).await?.hits.into_iter().take(4).map(|h| h.project_id));
     let mut vistos = HashSet::new();
+    let mut candidatos = std::collections::VecDeque::from(candidatos);
+    let mut falta_mirar = true;
     let sirve = |n: &str| n.split(['+', '-', '_']).chain([n]).any(|x| rangos::cumple(rango, x) == Some(true));
-    for c in candidatos.into_iter().filter(|c| vistos.insert(c.clone())) {
+    loop {
+        let Some(c) = candidatos.pop_front() else {
+            if !std::mem::take(&mut falta_mirar) {
+                break;
+            }
+            candidatos.extend(por_nombre_interno(d, &p, id).await?.map(|h| h.project_id));
+            continue;
+        };
+        if !vistos.insert(c.clone()) {
+            continue;
+        }
         let v = match versiones(d, &c, Clase::Mod, Some(&p)).await {
             Ok(v) => v,
             Err(e) if e.codigo == "sin_internet" => return Err(e),

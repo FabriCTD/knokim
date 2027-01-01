@@ -1,6 +1,6 @@
-//! `http://imagen.localhost/<tipo>/<perfil>/<archivo>?ancho=n`: lo único del disco que la interfaz puede ver.
+//! `http://imagen.localhost/<tipo>/<perfil>/<archivo>?ancho=n`, o `imagen://localhost/…` en Linux: lo único del disco que la interfaz puede ver.
 use crate::Knokim;
-use knokim_nucleo::{Res, Falla, contenido, mods, perfiles, rutas::{Rutas, dentro, escribir}};
+use knokim_nucleo::{Res, Falla, bloques, contenido, mods, perfiles, rutas::{Rutas, dentro, escribir}};
 use std::path::{Path, PathBuf};
 use tauri::http::{Response, StatusCode, Uri};
 
@@ -49,6 +49,8 @@ fn buscar(k: &Knokim, uri: &Uri) -> Res<Vec<u8>> {
         ["mundo", perfil, mundo] => Ok(std::fs::read(dentro(&perfiles::carpeta_juego(r, perfil)?.join("saves"), mundo)?.join("icon.png"))?),
         ["foto", perfil, archivo] => chica(r, &dentro(&perfiles::carpeta_juego(r, perfil)?.join("screenshots"), archivo)?, ancho),
         ["fondo", archivo] => chica(r, &dentro(&r.base.join("fondos"), archivo)?, ancho),
+        ["icono", perfil, _] => Ok(std::fs::read(perfiles::carpeta(r, perfil)?.join("icono.png"))?),
+        ["bloque", cual] => Ok(std::fs::read(bloques::ruta(r, cual)?)?),
         ["skin", archivo] => Ok(std::fs::read(dentro(&r.base.join("skins"), archivo)?)?),
         ["recurso", perfil, archivo] => {
             let ruta = dentro(&perfiles::carpeta_juego(r, perfil)?.join("resourcepacks"), archivo)?;
@@ -94,7 +96,7 @@ fn chica(r: &Rutas, ruta: &Path, ancho: Option<u32>) -> Res<Vec<u8>> {
     Ok(b)
 }
 
-fn achicar(b: &[u8], ancho: u32) -> Option<Vec<u8>> {
+pub fn achicar(b: &[u8], ancho: u32) -> Option<Vec<u8>> {
     let mut lector = image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok()?;
     let mut topes = image::Limits::default();
     topes.max_image_width = Some(16_384);
