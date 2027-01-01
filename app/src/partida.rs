@@ -3,11 +3,15 @@ use crate::{Knokim, ventana};
 use knokim_nucleo::{
     Falla, Res,
     descargas::Avance,
+    diagnostico,
     juego::{self, Entrada, Ventana},
+    mitades,
     perfiles::{self, General}, rendimiento,
+    rutas::escribir,
 };
-use serde_json::json;
-use std::{sync::Arc, time::{Duration, Instant}};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{os::windows::fs::OpenOptionsExt, path::PathBuf, sync::Arc, time::{Duration, Instant, SystemTime}};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct Partida {
@@ -16,11 +20,30 @@ pub struct Partida {
     pub abierta: bool,
 }
 
+/// Lo que hace falta para revisar una partida que siguió con Knokim cerrado.
+#[derive(Serialize, Deserialize)]
+struct Pendiente {
+    perfil: String,
+    tipo: String,
+    valor: String,
+    desde: SystemTime,
+}
+
+/// Cómo cerró el juego. `None` en el código es que hubo que cerrarlo porque quedó trabado en un cartel de error.
+struct Fin {
+    codigo: Option<i32>,
+    desde: SystemTime,
+}
+
+/// "prueba" es una partida de la búsqueda por mitades: abre en el menú, para no tocar mundos con mods de menos.
+const PRUEBA: &str = "prueba";
+
 pub fn empezar(app: AppHandle, perfil: String, tipo: &str, valor: String) -> Res<()> {
     let k = app.state::<Knokim>().inner().clone();
-    let entrada = match tipo {
-        "mundo" => Entrada::Mundo(valor),
-        "servidor" => Entrada::Servidor(valor),
+    let tipo = tipo.to_owned();
+    let entrada = match tipo.as_str() {
+        "mundo" => Entrada::Mundo(valor.clone()),
+        "servidor" => Entrada::Servidor(valor.clone()),
         _ => Entrada::Menu,
     };
     let avance = Arc::new(Avance::default());
@@ -32,12 +55,18 @@ pub fn empezar(app: AppHandle, perfil: String, tipo: &str, valor: String) -> Res
         *p = Some(Partida { perfil: perfil.clone(), avance: avance.clone(), abierta: false });
     }
     tauri::async_runtime::spawn(async move {
-        let r = correr(&app, &k, &perfil, entrada, &avance).await;
+        let tipo_de = tipo.clone();
+        let pedido = Pendiente { perfil: perfil.clone(), tipo, valor, desde: SystemTime::now() };
+        let r = correr(&app, &k, &pedido, entrada, &avance).await;
         *k.partida.lock().unwrap() = None;
         ventana::mostrar(&app);
         let aviso = match r {
-            Ok(codigo) => json!({ "estado": "cerrado", "perfil": perfil, "codigo": codigo }),
-            Err(falla) => json!({ "estado": "fallo", "perfil": perfil, "falla": falla }),
+            Ok(fin) => {
+                let k = k.clone();
+                let codigo = fin.codigo;
+                crate::ordenes::aparte(move || Ok(explicar(&k, &Pendiente { desde: fin.desde, ..pedido }, codigo))).await.unwrap_or_else(|_| json!({ "estado": "cerrado", "perfil": perfil, "codigo": codigo }))
+            }
+            Err(falla) => json!({ "estado": "fallo", "perfil": perfil, "tipo": tipo_de, "falla": falla }),
         };
         // La ventana puede estar recién creada y todavía sin escuchar: también queda guardado.
         *k.ultimo_final.lock().unwrap() = Some(aviso.clone());
@@ -46,7 +75,43 @@ pub fn empezar(app: AppHandle, perfil: String, tipo: &str, valor: String) -> Res
     Ok(())
 }
 
-async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, avance: &Arc<Avance>) -> Res<i32> {
+fn explicar(k: &Knokim, p: &Pendiente, codigo: Option<i32>) -> Value {
+    let mut v = json!({ "estado": "cerrado", "perfil": p.perfil, "codigo": codigo, "tipo": p.tipo, "valor": p.valor });
+    let Ok(carpeta) = perfiles::carpeta(&k.rutas, &p.perfil) else { return v };
+    let fallo = codigo != Some(0) || diagnostico::hubo_falla(&carpeta.join("juego"), p.desde);
+    v["fallo"] = fallo.into();
+    if p.tipo == PRUEBA {
+        v["busqueda"] = json!(mitades::ver(&k.rutas, &p.perfil).ok().flatten());
+    } else if fallo {
+        v["diagnostico"] = json!(diagnostico::revisar(&carpeta, p.desde).ok());
+    }
+    v
+}
+
+fn pendiente(k: &Knokim) -> PathBuf {
+    k.rutas.base.join("partida.json")
+}
+
+/// Una partida que terminó con Knokim cerrado. Solo avisa si falló.
+pub fn la_que_quedo(k: &Knokim) -> Option<Value> {
+    let p: Pendiente = serde_json::from_slice(&std::fs::read(pendiente(k)).ok()?).ok()?;
+    let juego = perfiles::carpeta_juego(&k.rutas, &p.perfil).ok()?;
+    // El juego tiene tomado su registro mientras está abierto.
+    let salida = juego.join("logs/knokim-salida.log");
+    if salida.exists() && std::fs::OpenOptions::new().read(true).share_mode(0).open(salida).is_err() {
+        return None;
+    }
+    let _ = std::fs::remove_file(pendiente(k));
+    diagnostico::hubo_falla(&juego, p.desde).then(|| explicar(k, &p, None))
+}
+
+async fn correr(app: &AppHandle, k: &Knokim, pedido: &Pendiente, entrada: Entrada, avance: &Arc<Avance>) -> Res<Fin> {
+    let perfil = pedido.perfil.as_str();
+    let prueba = pedido.tipo == PRUEBA;
+    if !prueba && mitades::ver(&k.rutas, perfil)?.is_some() {
+        // Quedó una búsqueda a medias: entrar así a un mundo le borraría los bloques de los mods apagados.
+        mitades::terminar(&k.rutas, perfil)?;
+    }
     let reloj = {
         let (app, avance) = (app.clone(), avance.clone());
         tauri::async_runtime::spawn(async move {
@@ -86,6 +151,9 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
         }
     };
     let inicio = Instant::now();
+    let desde = SystemTime::now() - Duration::from_secs(2);
+    let carpeta = perfiles::carpeta_juego(&k.rutas, perfil)?;
+    let trabado = || inicio.elapsed() < Duration::from_secs(300) && diagnostico::trabado(&carpeta, desde);
     let pid = g.proceso.id().unwrap_or_default();
     let fin = loop {
         if let Some(s) = g.proceso.try_wait()? {
@@ -105,6 +173,10 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
     reloj.abort();
     let fin = match fin {
         Some(s) => s,
+        None if trabado() => {
+            g.proceso.kill().await?;
+            return Ok(Fin { codigo: None, desde });
+        }
         None => {
             if let Some(p) = k.partida.lock().unwrap().as_mut() {
                 p.abierta = true;
@@ -113,14 +185,24 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
             // Tiempo para que se vea la salida antes de irse.
             tokio::time::sleep(Duration::from_millis(1600)).await;
             match k.config("alJugar").as_deref() {
-                Some("cierra") => app.exit(0),
+                // Buscando un culpable hace falta quedarse para ver cómo termina.
+                Some("cierra") if !prueba => {
+                    escribir(&pendiente(k), &serde_json::to_vec(&json!({ "perfil": perfil, "tipo": pedido.tipo, "valor": pedido.valor, "desde": desde }))?)?;
+                    app.exit(0);
+                }
                 Some("queda") => {}
                 _ => ventana::dormir(app),
             }
             loop {
                 tokio::select! {
                     s = g.proceso.wait() => break s?,
-                    () = tokio::time::sleep(Duration::from_secs(1)) => juego::firmar_ventanas(pid),
+                    () = tokio::time::sleep(Duration::from_secs(1)) => {
+                        juego::firmar_ventanas(pid);
+                        if trabado() {
+                            g.proceso.kill().await?;
+                            return Ok(Fin { codigo: None, desde });
+                        }
+                    }
                 }
             }
         }
@@ -129,5 +211,5 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
         p.segundos += inicio.elapsed().as_secs();
         perfiles::guardar(&k.rutas, &p)?;
     }
-    Ok(fin.code().unwrap_or(-1))
+    Ok(Fin { codigo: Some(fin.code().unwrap_or(-1)), desde })
 }

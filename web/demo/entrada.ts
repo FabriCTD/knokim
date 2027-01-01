@@ -117,6 +117,7 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
     return [m.title];
   },
   novedades: () => [],
+  listar_puntos: () => [],
   soltar: () => ({ puestos: 0, paquete: null, sin_mundo: false }),
   listar_contenido: (d) => ({ piezas: puestas[d['clase'] as Cual], falta: null }),
   instalar_contenido: async (d) => {

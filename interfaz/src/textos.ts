@@ -15,9 +15,9 @@ export function usarIdioma(i: Idioma): void {
 
 export const limpiar = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Frase lista para mostrar. Los datos no se limpian: quien arma HTML los limpia antes. */
+/** Frase lista para mostrar, en singular si `n` es 1 y existe. Los datos no se limpian: quien arma HTML los limpia antes. */
 export const t = (clave: Clave, datos: Record<string, string | number> = {}): string =>
-  TODOS[idioma][clave].replace(/\{(\w+)\}/g, (todo, k: string) => String(datos[k] ?? todo));
+  TODOS[idioma][datos.n === 1 && existe(`${clave}_uno`) ? (`${clave}_uno` as Clave) : clave].replace(/\{(\w+)\}/g, (todo, k: string) => String(datos[k] ?? todo));
 
 export const existe = (clave: string): clave is Clave => clave in es;
 
@@ -29,6 +29,9 @@ export function fecha(segundos: number): string {
   const este = d.getFullYear() === new Date().getFullYear();
   return new Intl.DateTimeFormat(idioma, { day: 'numeric', month: 'short', ...(este ? {} : { year: 'numeric' }) }).format(d);
 }
+
+/** Para puntos del mismo día, que solo se distinguen por la hora. */
+export const momento = (segundos: number): string => `${fecha(segundos)} ${new Intl.DateTimeFormat(idioma, { hour: '2-digit', minute: '2-digit' }).format(segundos * 1000)}`;
 
 export function peso(bytes: number): string {
   const [n, unidad] = bytes >= 1e9 ? [bytes / 1073741824, 'GB'] : bytes >= 1e6 ? [bytes / 1048576, 'MB'] : [bytes / 1024, 'KB'];

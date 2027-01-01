@@ -1,17 +1,20 @@
 use crate::{Knokim, partida};
 use knokim_nucleo::{
-    Falla, Res,
+    Falla, Res, arreglos,
     contenido::{self, Contenido},
     cuentas::Vista,
     descargas::Avance,
+    diagnostico::Arreglo,
     importar::{self, Eleccion, Propuesta},
     loaders::{self, Loader},
+    mitades,
     mods::{self, Mod},
     modrinth::{self, Clase, Completo, Hallazgos, Novedad},
     plan::{self, Pedido, Plan},
     mundos::{self, Mundo},
     paquetes::{self, Abierto},
     perfiles::{self, Perfil},
+    puntos::{self, Punto},
     rendimiento,
     servidores::{self, Estado, Servidor},
     versiones,
@@ -255,6 +258,44 @@ pub async fn aplicar_plan(k: K<'_>, perfil: String, versiones: Vec<String>, apag
 #[tauri::command]
 pub fn fijar_mod(k: K<'_>, perfil: String, archivo: String, fijo: bool) -> Res<()> {
     mods::fijar(&perfiles::carpeta(&k.rutas, &perfil)?, &archivo, fijo)
+}
+
+#[tauri::command]
+pub async fn arreglar(k: K<'_>, perfil: String, arreglo: Arreglo) -> Res<()> {
+    k.libre(&perfil)?;
+    arreglos::aplicar(&k.descargador, &k.rutas, &perfil, &arreglo, &Avance::default()).await
+}
+
+/// Sin respuesta empieza de nuevo; con respuesta anota si la última tanda anduvo y arma la siguiente.
+#[tauri::command]
+pub async fn buscar_culpable(k: K<'_>, perfil: String, anduvo: Option<bool>) -> Res<mitades::Estado> {
+    k.libre(&perfil)?;
+    let r = k.rutas.clone();
+    aparte(move || match anduvo {
+        None => mitades::empezar(&r, &perfil),
+        Some(a) => mitades::responder(&r, &perfil, a),
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn dejar_de_buscar(k: K<'_>, perfil: String) -> Res<()> {
+    k.libre(&perfil)?;
+    let r = k.rutas.clone();
+    aparte(move || mitades::terminar(&r, &perfil)).await
+}
+
+#[tauri::command]
+pub async fn listar_puntos(k: K<'_>, perfil: String) -> Res<Vec<Punto>> {
+    let r = k.rutas.clone();
+    aparte(move || puntos::listar(&r, &perfil)).await
+}
+
+#[tauri::command]
+pub async fn volver_a_punto(k: K<'_>, perfil: String, id: String) -> Res<()> {
+    k.libre(&perfil)?;
+    let r = k.rutas.clone();
+    aparte(move || puntos::volver(&r, &perfil, &id)).await
 }
 
 /// Los enlaces salen de textos que escribe cualquiera: solo páginas web, nunca archivos ni programas.

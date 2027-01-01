@@ -34,3 +34,8 @@
 | 31/12/2026 | En Quilt, la compatibilidad se mira contra la versión de Fabric que Quilt dice ser | Los mods piden Fabric. Con la versión de Quilt, el juego cerraba con un error |
 | 31/12/2026 | La ventana de Minecraft termina en " - Knokim" y se repone cada segundo | Lo pidió Fabri. El juego reescribe el título al entrar a un mundo |
 | 31/12/2026 | CurseForge queda para cuando haya clave de la API; mientras, sus modpacks se abren desde el `.zip` con la lista de lo que falta bajar | La clave la tiene que sacar Fabri con su cuenta. Nunca va en el código |
+| 01/01/2027 | Si el juego falla, Knokim dice qué pasó, qué mod fue y ofrece el arreglo en un botón. Lo que no es seguro se muestra como probable | Lo pidió Fabri. Acusar a un mod sin estar seguro hace borrar el que no es |
+| 01/01/2027 | Cuando Fabric, Quilt o NeoForge quedan trabados en su cartel de error, Knokim cierra ese juego y muestra su explicación | El cartel está en inglés y no arregla nada |
+| 01/01/2027 | Si el error no nombra a nadie, se busca por mitades con partidas que abren en el menú | Entrar a un mundo con mods de menos le borra los bloques |
+| 01/01/2027 | Una búsqueda a medias se termina sola antes de una partida normal | Por lo mismo |
+| 01/01/2027 | Los textos del launcher y de la web no llevan dos puntos | Lo pidió Fabri, quedan a texto de IA. Solo se usan en horas y direcciones |

@@ -4,8 +4,8 @@ use crate::{
     mods::{self, Mod},
     rangos,
 };
-use serde::Serialize;
-use std::{collections::BTreeMap, path::Path, time::SystemTime};
+use serde::{Deserialize, Serialize};
+use std::{collections::BTreeMap, io::Read, path::{Path, PathBuf}, time::SystemTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -15,7 +15,7 @@ pub enum Certeza {
     NoSe,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "que", rename_all = "snake_case")]
 pub enum Arreglo {
     /// `rango` en formato de Forge o Fabric; vacío es cualquiera.
@@ -40,25 +40,101 @@ pub struct Diagnostico {
     pub detalle: String,
 }
 
-/// Fabric se queda con un cartel abierto en vez de cerrarse: esta línea sale igual en cualquier idioma.
+/// Fabric y Quilt se quedan con un cartel abierto en vez de cerrarse: estas líneas salen igual en cualquier idioma.
 pub fn fallo_abierto(salida: &str) -> bool {
-    salida.contains("Incompatible mods found!") || salida.contains("Mod resolution failed")
+    ["Incompatible mods found!", "Mod resolution failed", "Uncaught exception in thread \"main\"", "A mod crashed on startup!"].iter().any(|x| salida.contains(x))
+}
+
+const SALIDA: &str = "logs/knokim-salida.log";
+
+fn leer_salida(juego: &Path) -> String {
+    let mut b = vec![];
+    if let Ok(f) = std::fs::File::open(juego.join(SALIDA)) {
+        // Un mod puede escribir cientos de MB: lo que explica un arranque está al principio.
+        let _ = f.take(16 << 20).read_to_end(&mut b);
+    }
+    String::from_utf8_lossy(&b).into_owned()
+}
+
+fn informe(juego: &Path, desde: SystemTime) -> Option<PathBuf> {
+    let l = std::fs::read_dir(juego.join("crash-reports")).ok()?;
+    l.flatten().filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path()))).filter(|(m, _)| *m >= desde).max().map(|(_, p)| p)
+}
+
+/// El juego sigue abierto, pero mostrando un cartel de error en vez del menú.
+pub fn trabado(juego: &Path, desde: SystemTime) -> bool {
+    fallo_abierto(&leer_salida(juego)) || informe(juego, desde).and_then(|i| std::fs::read(i).ok()).is_some_and(|b| String::from_utf8_lossy(&b).contains("Failure message: "))
+}
+
+/// Para cuando no se vio con qué código cerró.
+pub fn hubo_falla(juego: &Path, desde: SystemTime) -> bool {
+    let salida = leer_salida(juego);
+    informe(juego, desde).is_some() || fallo_abierto(&salida) || salida.contains("A fatal error has been detected by the Java Runtime") || salida.contains("insufficient memory for the Java Runtime")
 }
 
 pub fn revisar(perfil: &Path, desde: SystemTime) -> Res<Diagnostico> {
     let juego = perfil.join("juego");
-    let mut texto = String::from_utf8_lossy(&std::fs::read(juego.join("logs/knokim-salida.log")).unwrap_or_default()).into_owned();
-    let informe = std::fs::read_dir(juego.join("crash-reports"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .filter(|(m, _)| *m >= desde)
-        .max();
-    if let Some((_, i)) = informe {
+    let mut texto = leer_salida(&juego);
+    if let Some(i) = informe(&juego, desde) {
         texto = format!("{}\n{texto}", String::from_utf8_lossy(&std::fs::read(i)?));
     }
-    Ok(explicar(&texto, &mods::listar(perfil)?))
+    Ok(mirar(&texto, &mods::listar(perfil)?, &juego.join("mods")))
+}
+
+/// Las reglas primero. Si ninguna alcanza, se busca de qué mod es el código que falló.
+pub fn mirar(texto: &str, lista: &[Mod], carpeta: &Path) -> Diagnostico {
+    let mut d = explicar(texto, lista);
+    if d.problemas[0].codigo == "no_se"
+        && let Some(m) = por_codigo(texto, lista, carpeta)
+    {
+        d.problemas = vec![Problema {
+            codigo: "mod_fallo",
+            certeza: Certeza::Probable,
+            datos: BTreeMap::from([("mod", m.ficha.nombre.clone())]),
+            arreglos: vec![Arreglo::Actualizar { archivo: m.archivo.clone(), nombre: m.ficha.nombre.clone() }, Arreglo::Apagar { archivo: m.archivo.clone(), nombre: m.ficha.nombre.clone() }],
+        }];
+    }
+    d
+}
+
+/// De una línea como "at TRANSFORMER/balm@21/net.blay09.mods.balm.Balm.init(Balm.java:3)" saca la clase.
+fn clase_de(linea: &str) -> Option<String> {
+    let l = linea.trim().strip_prefix("at ")?;
+    let camino = l.split('(').next()?.rsplit('/').next()?;
+    let (clase, _) = camino.rsplit_once('.')?;
+    let clase = clase.split('$').next()?;
+    let ajena = ["java.", "javax.", "jdk.", "sun.", "com.sun.", "net.minecraft.", "com.mojang.", "org.spongepowered.", "net.fabricmc.", "org.quiltmc.", "net.neoforged.", "net.minecraftforge.", "cpw.mods.", "org.lwjgl.", "it.unimi.", "io.netty.", "com.google.", "com.llamalad7."];
+    (clase.contains('.') && !ajena.iter().any(|a| clase.starts_with(a))).then(|| clase.replace('.', "/"))
+}
+
+fn por_codigo<'a>(texto: &str, lista: &'a [Mod], carpeta: &Path) -> Option<&'a Mod> {
+    let mut vistas = vec![];
+    // Lo más cerca del error es la última causa, y en cada una, la primera línea.
+    let desde = texto.find("-- Head --").or_else(|| texto.find("A detailed walkthrough")).unwrap_or(texto.len());
+    let principal = &texto[..desde];
+    for bloque in principal.split("Caused by: ").collect::<Vec<_>>().into_iter().rev().take(6) {
+        // Un método que un mod metió en el juego lleva el nombre del mod: "handler$zza000$sodium$algo".
+        for l in bloque.lines().filter(|l| l.trim_start().starts_with("at ")).take(40) {
+            let marcado = l.split('(').next().unwrap_or_default().split('$').find_map(|x| lista.iter().find(|m| m.activo && m.ficha.id.len() > 2 && m.ficha.id == x));
+            if marcado.is_some() {
+                return marcado;
+            }
+            if let Some(c) = clase_de(l).filter(|c| !vistas.contains(c)) {
+                vistas.push(c);
+            }
+        }
+    }
+    vistas.truncate(60);
+    let mut mejor: Option<(usize, &Mod)> = None;
+    for m in lista.iter().filter(|m| m.activo) {
+        let Ok(f) = std::fs::File::open(carpeta.join(&m.archivo)) else { continue };
+        let Ok(z) = zip::ZipArchive::new(std::io::BufReader::new(f)) else { continue };
+        let tope = mejor.map_or(vistas.len(), |(i, _)| i);
+        if let Some(i) = vistas[..tope].iter().position(|c| z.index_for_name(&format!("{c}.class")).is_some()) {
+            mejor = Some((i, m));
+        }
+    }
+    mejor.map(|(_, m)| m)
 }
 
 fn entre<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
@@ -67,9 +143,15 @@ fn entre<'a>(s: &'a str, a: &str, b: &str) -> Option<&'a str> {
     Some(&s[i..f])
 }
 
+/// Un mod que no está solo se conoce por su nombre interno: "simple_voice_chat".
+fn presentable(id: &str) -> String {
+    let mut l = id.chars();
+    l.next().map(|c| c.to_uppercase().collect::<String>() + &l.as_str().replace(['_', '-'], " ")).unwrap_or_default()
+}
+
 pub fn explicar(texto: &str, lista: &[Mod]) -> Diagnostico {
     let mut p: Vec<Problema> = vec![];
-    let nombre = |id: &str| lista.iter().find(|m| m.ficha.id == id).map_or_else(|| id.to_owned(), |m| m.ficha.nombre.clone());
+    let nombre = |id: &str| lista.iter().find(|m| m.ficha.id == id).map_or_else(|| presentable(id), |m| m.ficha.nombre.clone());
     let puesto = |id: &str| lista.iter().find(|m| m.activo && m.ficha.id == id);
     let mut sumar = |x: Problema| {
         if !p.iter().any(|y| y.codigo == x.codigo && y.datos == x.datos) {
@@ -140,6 +222,10 @@ pub fn explicar(texto: &str, lista: &[Mod]) -> Diagnostico {
         sumar(simple("video", Certeza::Seguro, vec![]));
     }
 
+    if texto.contains("A fatal error has been detected by the Java Runtime") && ["[nvoglv64.dll", "[atio6axx.dll", "[atig6pxx.dll", "[ig9icd64.dll", "[igxelpicd64.dll", "[ig75icd64.dll"].iter().any(|d| texto.contains(d)) {
+        sumar(simple("driver", Certeza::Probable, vec![]));
+    }
+
     if p.is_empty() {
         // El que no pudo meter su cambio es el sospechoso, y si nombra a otro mod, probablemente no se lleven por versión.
         let culpa = lineas.iter().filter(|l| l.contains("Mixin")).find_map(|l| {
@@ -160,6 +246,24 @@ pub fn explicar(texto: &str, lista: &[Mod]) -> Diagnostico {
             arreglos.push(Arreglo::Apagar { archivo: m.archivo.clone(), nombre: m.ficha.nombre.clone() });
             p.push(Problema { codigo: if otro.is_some() { "no_se_llevan" } else { "mod_fallo" }, certeza: Certeza::Probable, datos, arreglos });
         }
+    }
+    // Fabric y Quilt dicen de quién era lo que no arrancó: "due to errors, provided by 'sodium' at ...".
+    if p.is_empty()
+        && let Some(m) = lineas.iter().find_map(|l| {
+            let id = if l.contains("due to errors") {
+                entre(l, "provided by '", "'")
+            } else {
+                ["Error parsing or using Mixin config ", "Failed to read accessWidener file from mod ", "Failed to read classTweaker file from mod "].iter().any(|x| l.contains(x)).then(|| l.rsplit_once("mod ")).flatten().map(|(_, id)| id.trim())
+            };
+            puesto(id?)
+        })
+    {
+        p.push(Problema {
+            codigo: "mod_fallo",
+            certeza: Certeza::Probable,
+            datos: BTreeMap::from([("mod", m.ficha.nombre.clone())]),
+            arreglos: vec![Arreglo::Actualizar { archivo: m.archivo.clone(), nombre: m.ficha.nombre.clone() }, Arreglo::Apagar { archivo: m.archivo.clone(), nombre: m.ficha.nombre.clone() }],
+        });
     }
     if p.is_empty() {
         p.push(Problema { codigo: "no_se", certeza: Certeza::NoSe, datos: BTreeMap::new(), arreglos: vec![] });
@@ -264,10 +368,33 @@ mod pruebas {
     }
 
     #[test]
+    fn encuentra_el_mod_por_su_codigo() {
+        use std::io::Write;
+        let t = tempfile::tempdir().unwrap();
+        for (n, c) in [("a.jar", "com/uno/Cosa.class"), ("b.jar", "com/dos/Otra.class")] {
+            let mut z = zip::ZipWriter::new(std::fs::File::create(t.path().join(n)).unwrap());
+            z.start_file(c, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"x").unwrap();
+            z.finish().unwrap();
+        }
+        let texto = "java.lang.IllegalStateException: x\n\tat knot//net.minecraft.class_1.a(class_1.java:1)\n\tat knot//com.uno.Cosa.b(Cosa.java:2)\nCaused by: java.lang.NullPointerException\n\tat TRANSFORMER/b@1/com.dos.Otra$1.c(Otra.java:3)\n-- Head --\n\tat com.uno.Cosa.b(Cosa.java:2)";
+        let d = mirar(texto, &[m("a", "1"), m("b", "1")], t.path());
+        assert_eq!((d.problemas[0].codigo, d.problemas[0].certeza, d.problemas[0].datos["mod"].as_str()), ("mod_fallo", Certeza::Probable, "b"));
+        let d = mirar("java.lang.X\n\tat net.minecraft.class_1.handler$zza000$a$algo(class_1.java:1)", &[m("a", "1"), m("abc", "1")], t.path());
+        assert_eq!(d.problemas[0].codigo, "no_se", "un nombre de una letra no alcanza");
+        let d = mirar("java.lang.X\n\tat net.minecraft.class_1.handler$zza000$abc$algo(class_1.java:1)", &[m("a", "1"), m("abc", "1")], t.path());
+        assert_eq!(d.problemas[0].datos["mod"], "abc");
+    }
+
+    #[test]
     fn mixin_y_lo_que_no_sabe() {
         let t = "Caused by: org.spongepowered.asm.mixin.transformer.throwables.MixinPreProcessorException: Attach error for mixins.iris.compat.sodium.json:MixinRenderSectionManager from mod iris during activity: [Lnet/caffeinemc/mods/sodium/client/gui/SodiumGameOptions$X;]";
         let d = explicar(t, &[m("iris", "1"), m("sodium", "0.8.12")]);
         assert_eq!((d.problemas[0].codigo, d.problemas[0].certeza), ("no_se_llevan", Certeza::Probable));
+        let t = "java.lang.RuntimeException: Could not execute entrypoint stage 'main' due to errors, provided by 'iris' at 'x.Y'!";
+        assert_eq!(explicar(t, &[m("iris", "1")]).problemas[0].datos["mod"], "iris");
+        let t = "java.lang.RuntimeException: Error parsing or using Mixin config roto.mixins.json for mod roto\n\tat x";
+        assert_eq!(explicar(t, &[m("roto", "1")]).problemas[0].datos["mod"], "roto");
         assert_eq!(explicar("java.lang.NullPointerException", &[m("iris", "1")]).problemas[0].codigo, "no_se");
     }
 }

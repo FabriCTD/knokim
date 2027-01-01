@@ -552,7 +552,24 @@ dialog form > .nota { margin-top: 4px; font-size: 14px; }
 .dialogo-cuerpo small b { color: var(--texto); }
 .dialogo-cuerpo input { flex: none; width: 22px; height: 22px; margin: 0 4px; accent-color: var(--acento); }
 .dialogo-cuerpo .choque { padding: 10px 10px 10px 14px; margin-bottom: 6px; border-radius: 4px; background: var(--alto); }
+.problemas { display: grid; gap: 6px; }
+.dialogo-cuerpo .problema { display: block; min-height: 0; padding: 14px; border-radius: 4px; background: var(--alto); }
+.problema p { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+.problema div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.problema .plano { background: var(--mas-alto); }
+.dialogo-cuerpo details { margin-top: 10px; }
+.dialogo-cuerpo summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-size: 14px; color: var(--bajo); }
+.dialogo-cuerpo summary::before { content: '+'; width: 18px; }
+.dialogo-cuerpo [open] > summary::before { content: '−'; }
+.dialogo-cuerpo pre { max-height: 180px; margin-bottom: 8px; padding: 12px; border-radius: 4px; background: var(--alto); font: 12px/1.5 Consolas, monospace; white-space: pre-wrap; overflow: auto; overflow-wrap: anywhere; user-select: text; }
+[data-puntos] ul { max-height: 260px; margin-top: 8px; padding: 0; list-style: none; overflow-y: auto; }
+[data-puntos] li { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+[data-puntos] li span { flex: 1; min-width: 0; }
+[data-puntos] li :is(b, small) { display: block; }
 .choque p { flex: 1; line-height: 1.45; }
 .choque .plano { flex: none; background: var(--mas-alto); }
 .dialogo-pie { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .dialogo-pie > .plano:first-child { margin-right: auto; }
+
+/* Recibe el foco para que el lector de pantalla empiece por ahí. No es un control. */
+dialog h2[tabindex="-1"]:focus-visible { outline: none; }

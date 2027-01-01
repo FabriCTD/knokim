@@ -57,6 +57,19 @@ async fn correr(a: &[String]) -> Res<()> {
             }
             g.proceso.kill().await?;
         }
+        "crasheos" => {
+            // Solo lee: cada informe de una carpeta de Minecraft contra los mods que tiene hoy.
+            let base = std::path::Path::new(arg(1));
+            let lista = knokim_nucleo::mods::leer_carpeta(&base.join("mods"));
+            for e in std::fs::read_dir(base.join("crash-reports"))?.flatten() {
+                let t = Instant::now();
+                let d = knokim_nucleo::diagnostico::mirar(&String::from_utf8_lossy(&std::fs::read(e.path())?), &lista, &base.join("mods"));
+                println!("{:?} ({} ms)", e.file_name(), t.elapsed().as_millis());
+                for p in d.problemas {
+                    println!("  {:?} {} {:?} {:?}", p.certeza, p.codigo, p.datos, p.arreglos);
+                }
+            }
+        }
         "loaders" => {
             for l in [Loader::Fabric, Loader::Quilt, Loader::Forge, Loader::Neoforge] {
                 let o = loaders::opciones(&d, l, arg(1)).await?;

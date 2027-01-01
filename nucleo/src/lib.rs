@@ -11,6 +11,7 @@ pub mod importar;
 pub mod java;
 pub mod juego;
 pub mod loaders;
+pub mod mitades;
 pub mod mods;
 pub mod modrinth;
 pub mod mundos;

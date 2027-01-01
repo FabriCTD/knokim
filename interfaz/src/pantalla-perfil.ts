@@ -1,7 +1,8 @@
 import { avisar, llano, uno } from './dom.ts';
+import { ponerMotivo } from './crasheo.ts';
 import { Lista } from './lista.ts';
 import { type Catalogo, type Loader, type Tarjeta, explicar, pedir } from './nucleo.ts';
-import { limpiar, t } from './textos.ts';
+import { limpiar, momento, t } from './textos.ts';
 import { NOMBRE_LOADER, opciones, origenes, version } from './vista.ts';
 
 let catalogo: Catalogo | undefined;
@@ -135,6 +136,7 @@ export class PantallaPerfil {
         this.guardar();
       } else if ('carpeta' in d) void pedir('abrir_carpeta', { perfil: this.p.id }).catch((x: unknown) => avisar(explicar(x)));
       else if ('duplicar' in d) void this.duplicar(this.p);
+      else if (d['punto']) void this.volverA(this.p, d['punto']);
       else if ('borrar' in d) uno('.confirmar', caja).hidden = false;
       else if ('noBorrar' in d) uno('.confirmar', caja).hidden = true;
       else if ('siBorrar' in d) void this.borrar(this.p);
@@ -158,9 +160,32 @@ export class PantallaPerfil {
       <form class="ajustes"><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" value="${limpiar(p.nombre)}" autocomplete="off" spellcheck="false"></label>
       <fieldset><legend>${t('memoria')}</legend><div class="llaves"><button type="button" role="switch" data-memoria-auto><b>${t('memoria_auto')}</b><i></i></button></div>
       <label class="volumen" data-memoria><input type="range" name="memoria" min="1" max="16" step="0.5" aria-label="${t('memoria')}"><output></output></label></fieldset>
+      <fieldset hidden data-puntos><legend>${t('volver_atras')}</legend><p class="nota">${t('puntos_nota')}</p><ul></ul></fieldset>
       <div class="acciones"><button type="button" class="plano gris" data-carpeta>${t('abrir_carpeta')}</button><button type="button" class="plano gris" data-duplicar>${t('duplicar')}</button><button type="button" class="plano gris" data-borrar>${t('borrar')}</button></div>
       <div class="confirmar" hidden><p>${limpiar(t('borrar_perfil_p', { nombre: p.nombre, n: p.mundos.length }))}</p><div><button type="button" class="plano resalta" data-si-borrar>${t('a_papelera')}</button><button type="button" class="plano" data-no-borrar>${t('cancelar')}</button></div></div></form>`;
     this.pintarMemoria();
+    void this.pintarPuntos(p.id);
+  }
+
+  private async pintarPuntos(id: string): Promise<void> {
+    const puntos = await pedir('listar_puntos', { perfil: id }).catch(() => []);
+    const caja = this.caja.querySelector<HTMLElement>('[data-puntos]');
+    if (!caja || this.p?.id !== id) return;
+    caja.hidden = !puntos.length;
+    uno('ul', caja).innerHTML = puntos
+      .map((x) => `<li><span><b>${ponerMotivo(x)}</b><small>${momento(x.fecha)}, ${t(x.mods === 1 ? 'un_mod' : 'n_mods', { n: x.mods })}</small></span><button type="button" class="plano gris" data-punto="${limpiar(x.id)}">${t('volver_aca')}</button></li>`)
+      .join('');
+  }
+
+  private async volverA(p: Tarjeta, id: string): Promise<void> {
+    try {
+      await pedir('volver_a_punto', { perfil: p.id, id });
+      avisar(t('volvio'));
+      await this.cambio();
+    } catch (e) {
+      avisar(explicar(e));
+    }
+    await this.pintarPuntos(p.id);
   }
 
   private pintarMemoria(): void {

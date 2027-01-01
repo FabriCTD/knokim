@@ -238,7 +238,55 @@ export interface Nueva {
   notas: string;
 }
 
+export type Arreglo =
+  | { que: 'instalar'; id: string; rango: string }
+  | { que: 'actualizar' | 'apagar'; archivo: string; nombre: string }
+  | { que: 'memoria'; mas: boolean };
+
+export interface Problema {
+  codigo: string;
+  certeza: 'seguro' | 'probable' | 'no_se';
+  datos: Record<string, string>;
+  arreglos: Arreglo[];
+}
+
+export interface Diagnostico {
+  problemas: Problema[];
+  detalle: string;
+}
+
+export interface Busqueda {
+  sospechosos: number;
+  faltan: number;
+  pruebas: number;
+  culpables: { archivo: string; nombre: string }[];
+}
+
+export interface Punto {
+  id: string;
+  motivo: string;
+  fecha: number;
+  mods: number;
+}
+
+export interface Final {
+  estado: string;
+  perfil: string;
+  codigo?: number | null;
+  tipo?: string;
+  valor?: string;
+  fallo?: boolean;
+  falla?: Falla;
+  diagnostico?: Diagnostico | null;
+  busqueda?: Busqueda | null;
+}
+
 interface Ordenes {
+  arreglar: [{ perfil: string; arreglo: Arreglo }, null];
+  buscar_culpable: [{ perfil: string; anduvo: boolean | null }, Busqueda];
+  dejar_de_buscar: [{ perfil: string }, null];
+  listar_puntos: [{ perfil: string }, Punto[]];
+  volver_a_punto: [{ perfil: string; id: string }, null];
   buscar_version: [Record<string, never>, Nueva | null];
   actualizar: [Record<string, never>, null];
   cuentas: [Record<string, never>, CuentaVista[]];
@@ -284,7 +332,7 @@ interface Ordenes {
   abrir_carpeta: [{ perfil: string }, null];
   jugar: [{ perfil: string; tipo: string; valor: string }, null];
   cancelar: [Record<string, never>, null];
-  como_termino: [Record<string, never>, { estado: string; perfil: string; codigo?: number; falla?: Falla } | null];
+  como_termino: [Record<string, never>, Final | null];
 }
 
 export const pedir = <K extends keyof Ordenes>(orden: K, datos: Ordenes[K][0]): Promise<Ordenes[K][1]> => invoke(orden, datos);

@@ -6,7 +6,7 @@ import { NOMBRE_LOADER, dibujo } from './vista.ts';
 export const iconoModrinth = (url: string | null): string => (url?.startsWith('https://cdn.modrinth.com/') ? url : '');
 
 /** Abre un diálogo y devuelve el valor del botón que lo cerró. Escape y tocar afuera cuentan como cancelar. */
-function mostrar(html: string, armar?: (d: HTMLDialogElement) => void): Promise<string> {
+export function mostrar(html: string, armar?: (d: HTMLDialogElement) => void): Promise<string> {
   const d = document.createElement('dialog');
   d.setAttribute('aria-labelledby', 'dialogo-titulo');
   d.innerHTML = `<form method="dialog">${html}</form>`;

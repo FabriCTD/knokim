@@ -62,8 +62,15 @@ impl Knokim {
 }
 
 #[tauri::command]
-fn como_termino(k: tauri::State<'_, Knokim>) -> Option<Value> {
-    k.ultimo_final.lock().unwrap().take()
+async fn como_termino(k: tauri::State<'_, Knokim>) -> Res<Option<Value>> {
+    if let Some(f) = k.ultimo_final.lock().unwrap().take() {
+        return Ok(Some(f));
+    }
+    if k.partida.lock().unwrap().is_some() {
+        return Ok(None);
+    }
+    let k = k.inner().clone();
+    ordenes::aparte(move || Ok(partida::la_que_quedo(&k))).await
 }
 
 fn main() {
@@ -112,6 +119,11 @@ fn main() {
             ordenes::planear_mods,
             ordenes::aplicar_plan,
             ordenes::fijar_mod,
+            ordenes::arreglar,
+            ordenes::buscar_culpable,
+            ordenes::dejar_de_buscar,
+            ordenes::listar_puntos,
+            ordenes::volver_a_punto,
             ordenes::abrir_enlace,
             ordenes::novedades,
             ordenes::soltar,

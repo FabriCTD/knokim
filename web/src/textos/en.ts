@@ -1,7 +1,7 @@
 import type { Textos } from './index.ts';
 
 export const en: Textos = {
-  titulo_pagina: 'Knokim: a free Minecraft Java launcher for Windows',
+  titulo_pagina: 'Knokim, a free Minecraft Java launcher for Windows',
   descripcion: 'Brings your worlds over from the official launcher and Prism, installs Modrinth mods and frees its memory while you play. Free, ad-free and open source.',
   saltar: 'Skip to content',
   menu: 'Sections',
@@ -17,7 +17,7 @@ export const en: Textos = {
   ver_codigo: 'See the code',
   probar: 'Try it here',
   ver_como: 'See what it looks like',
-  sin_salir: 'Not available to download yet: Mojang still has to approve its sign-in.',
+  sin_salir: 'You can’t download it yet. Mojang still has to approve its sign-in.',
   version: 'Version {v}, {mb} MB',
   demo_nombre: 'Knokim running inside the page, with made-up worlds',
   foto_inicio: 'Knokim home with the Valley with friends profile, the Play button and its worlds, servers and mods',
@@ -29,7 +29,7 @@ export const en: Textos = {
   win_foto_1: 'Windows warning saying it protected your PC, with the More info link',
   win_foto_2: 'The same warning, now with the Run anyway button',
   win_idioma: 'These pictures come from a PC in Spanish. Yours will be in your language, with the buttons in the same place.',
-  win_seguro: 'It’s safe, and you can check: VirusTotal scans this exact file with dozens of antivirus engines.',
+  win_seguro: 'It’s safe and you can check it yourself. VirusTotal scans this exact file with dozens of antivirus engines.',
   win_virustotal: 'See the VirusTotal report',
   win_listo: 'Got it',
   win_otra_vez: 'It didn’t start, download again',
@@ -56,7 +56,7 @@ export const en: Textos = {
   oficial: 'Official launcher',
   segundos: '{n} s',
   megas: '{n} MB',
-  tabla_nota: 'Median of 10 launches on one PC with Windows 11, a Ryzen 7 5700G and 16 GB, on December 31, 2026. Prism uses less because it doesn’t draw itself with a web engine; Knokim does.',
+  tabla_nota: 'Median of 10 launches on one PC with Windows 11, a Ryzen 7 5700G and 16 GB, on December 31, 2026. Prism uses less because it doesn’t draw itself with a web engine and Knokim does.',
 
   color_titulo: 'Click a colour and everything changes',
   color_texto: 'The background, corners, sounds and home layout change too. If you regret it, one button brings back the day-one design.',
@@ -68,10 +68,10 @@ export const en: Textos = {
     ['Do I need to own Minecraft?', 'Yes. You sign in with the Microsoft account you bought it with. Without an account, Knokim won’t start the game.'],
     ['Does Knokim see my password?', 'No. You type it on Microsoft’s page. Knokim receives a permission to start the game, which is kept encrypted on your PC.'],
     ['Which versions does it run?', 'The ones Mojang publishes, including old ones and snapshots. Each profile can use Fabric, Forge, NeoForge or Quilt.'],
-    ['Does it have CurseForge mods?', 'It can’t search them yet. You can open a CurseForge modpack from its .zip file: Knokim builds the profile and shows you which mods to download by hand.'],
-    ['What else can I install from the launcher?', 'Modrinth modpacks, resource packs, shaders and data packs. Servers too: if one needs mods, Knokim builds the profile with them.'],
+    ['Does it have CurseForge mods?', 'It can’t search them yet. You can open a CurseForge modpack from its .zip file. Knokim builds the profile and shows you which mods to download by hand.'],
+    ['What else can I install from the launcher?', 'Modrinth modpacks, resource packs, shaders and data packs. Servers too, and if one needs mods Knokim builds the profile with them.'],
     ['Does it work on Mac or Linux?', 'No. Only on Windows 10 and 11.'],
-    ['Why does Windows warn me when I install it?', 'Because the installer isn’t signed: the certificate is paid every year and Knokim charges nothing. The code is published so anyone can check it.'],
+    ['Why does Windows warn me when I install it?', 'Because the installer isn’t signed. The certificate is paid every year and Knokim charges nothing. The code is published so anyone can check it.'],
   ],
 
   cierre: 'Knokim is free and has no ads',
@@ -84,7 +84,7 @@ export const en: Textos = {
   priv_descripcion: 'What Knokim keeps on your PC, who it connects to and what this page does.',
   priv: [
     ['The launcher', ['It collects no statistics and sends your data to nobody at Knokim. There is no Knokim server to receive it.', 'Your account, profiles and worlds stay on your PC, in the Knokim folder inside AppData. The permission for your account is stored encrypted by Windows. Removing the account in settings deletes it.']],
-    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods, modpacks, resource packs, shaders, data packs and servers. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on. This page, to know if a new version of Knokim is out; you can turn that off in Settings, About.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
+    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods, modpacks, resource packs, shaders, data packs and servers. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on. This page, to know if a new version of Knokim is out. You can turn that off in Settings, About.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
     ['This page', ['It uses no cookies and counts no visits. It is hosted on GitHub and the download comes from GitHub too. The mod icons in the demo come from Modrinth.']],
   ],
   priv_fecha: 'Updated on December 31, 2026.',

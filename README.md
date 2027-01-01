@@ -15,7 +15,7 @@ npx tauri build
 
 `nucleo/` hace el trabajo (descargas, versiones, mods), `app/` es la ventana y `interfaz/` lo que se ve. Con `KNOKIM_DATOS` se elige otra carpeta de datos para probar.
 
-Para jugar hace falta una cuenta de Microsoft con Minecraft Java comprado. El número de la app registrada en Microsoft va en la variable `KNOKIM_MICROSOFT` al compilar: cada proyecto usa el suyo. Para desarrollar sin cuenta, `--features demo` abre la demo oficial; las versiones publicadas van sin eso.
+Para jugar hace falta una cuenta de Microsoft con Minecraft Java comprado. El número de la app registrada en Microsoft va en la variable `KNOKIM_MICROSOFT` al compilar, y cada proyecto usa el suyo. Para desarrollar sin cuenta, `--features demo` abre la demo oficial; las versiones publicadas van sin eso.
 
 ## Licencia
 

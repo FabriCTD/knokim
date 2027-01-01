@@ -4,8 +4,9 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 import { type Bloque, type Config, type Llave, INICIAL, colorDe, completar, encima, legible } from './config.ts';
 import { avisar, llano, todos, traducir, uno } from './dom.ts';
-import { type Avance, type Falla, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
+import { type Avance, type Falla, type Final, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { type Gustos, instalarConPlan } from './dialogo.ts';
+import { type Sigue, mostrarBusqueda, mostrarCrasheo } from './crasheo.ts';
 import { type Cual, PantallaContenido } from './pantalla-contenido.ts';
 import { PantallaMods } from './pantalla-mods.ts';
 import { PantallaPaquetes } from './pantalla-paquetes.ts';
@@ -30,7 +31,6 @@ interface Destino {
   nombre: string;
 }
 type Pagina = 'inicio' | 'mods' | 'crear' | 'perfil' | 'traer';
-type Final = { estado: string; perfil: string; codigo?: number; falla?: Falla };
 
 const SUAVE = 'cubic-bezier(.16,1,.3,1)';
 const llegada = window.__KNOKIM__;
@@ -434,7 +434,7 @@ function ir(a: Pagina | 'buscar-mods'): void {
 
 /* Jugar */
 
-function arrancar(): void {
+function arrancar(prueba = false): void {
   if (modo !== 'uso') return;
   if (fase === 'cargando') {
     estado.textContent = '';
@@ -459,11 +459,11 @@ function arrancar(): void {
   cambiarFase('cargando');
   uno('[data-texto]').textContent = t('cancelar');
   tapa.cargarA(0);
-  if (destino?.tipo === 'servidor') {
+  if (!prueba && destino?.tipo === 'servidor') {
     config.ultimos = { ...config.ultimos, [p.id]: destino.valor };
     guardar();
   }
-  pedir('jugar', { perfil: p.id, tipo: destino?.tipo ?? 'menu', valor: destino?.valor ?? '' }).catch((e: unknown) => {
+  pedir('jugar', { perfil: p.id, tipo: prueba ? 'prueba' : (destino?.tipo ?? 'menu'), valor: prueba ? '' : (destino?.valor ?? '') }).catch((e: unknown) => {
     soltar();
     estado.textContent = explicar(e);
   });
@@ -520,7 +520,39 @@ async function termino(f: Final): Promise<void> {
   if (fase === 'cargando') soltar();
   await recargar(f.perfil);
   if (f.estado === 'fallo' && f.falla && f.falla.codigo !== 'cancelado') estado.textContent = explicar(f.falla);
-  else if (f.codigo) estado.textContent = t('se_cerro_mal');
+  if (f.estado === 'fallo' && f.tipo === 'prueba') await pedir('dejar_de_buscar', { perfil: f.perfil }).catch(() => undefined);
+  const nombre = f.tipo === 'mundo' ? actual()?.mundos.find((m) => m.carpeta === f.valor)?.nombre : servidores.find((s) => s.direccion === f.valor)?.nombre;
+  if (nombre && f.valor && (f.tipo === 'mundo' || f.tipo === 'servidor')) {
+    destino = { tipo: f.tipo, valor: f.valor, nombre };
+    pintarDestino();
+  }
+  ultimoCierre = f.diagnostico || f.busqueda ? f : undefined;
+  await contarCierre();
+}
+
+let ultimoCierre: Final | undefined;
+
+async function contarCierre(): Promise<void> {
+  const [f, p] = [ultimoCierre, actual()];
+  if (!f || !p || p.id !== f.perfil || document.querySelector('dialog[open]')) return;
+  let sigue: Sigue = 'nada';
+  try {
+    if (f.busqueda) {
+      // Cada tanda se responde una sola vez.
+      ultimoCierre = undefined;
+      sigue = await mostrarBusqueda(p, !!f.fallo);
+    } else if (f.diagnostico) sigue = await mostrarCrasheo(p, f.diagnostico);
+  } catch (e) {
+    avisar(explicar(e));
+  }
+  nuevos.delete(p.id);
+  await recargar(p.id);
+  if (sigue === 'nada') {
+    if (ultimoCierre?.diagnostico) estado.innerHTML = `${t('se_cerro_mal')}. <button class="plano" data-que-paso>${t('que_paso')}</button>`;
+    return;
+  }
+  ultimoCierre = undefined;
+  if (sigue !== 'arreglado') arrancar(sigue === 'prueba');
 }
 
 void listen<Avance>('avance', (e) => mostrarAvance(e.payload));
@@ -940,6 +972,7 @@ document.addEventListener('click', (e) => {
   if (b === jugar) arrancar();
   else if (d['ventana']) void getCurrentWindow()[d['ventana'] as 'minimize' | 'toggleMaximize' | 'close']();
   else if ('volver' in d) volver();
+  else if ('quePaso' in d) void contarCierre();
   else if (d['perfil']) elegir(Number(d['perfil']));
   else if (d['mundo']) {
     const m = actual()?.mundos[Number(d['mundo'])];
