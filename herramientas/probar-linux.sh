@@ -8,7 +8,8 @@ if command -v apt-get > /dev/null; then
   apt-get install -y -qq xvfb imagemagick dbus-x11 > /dev/null
   [ "$paquete" = deb ] && apt-get install -y -qq /k/paquetes/knokim.deb > /dev/null
 else
-  dnf install -y -q xorg-x11-server-Xvfb ImageMagick dbus-x11 mesa-dri-drivers mesa-libEGL mesa-libGL > /dev/null
+  # Un Fedora de escritorio ya trae lo de video; este viene pelado.
+  dnf install -y -q xorg-x11-server-Xvfb ImageMagick dbus-x11 mesa-dri-drivers mesa-libEGL mesa-libGL libglvnd-gles > /dev/null
 fi
 
 if [ "$paquete" = deb ]; then
