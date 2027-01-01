@@ -1,5 +1,6 @@
 import { lanzamiento } from './lanzamiento.ts';
 import { CODIGO, CORREO, preguntas } from './sitio.ts';
+import { FECHA_GUIAS, guias, type Guia } from './textos/guias.ts';
 import { textos, type Idioma } from './textos/index.ts';
 
 /** Lo mismo que dice la portada, en el formato que leen los buscadores. Sin puntajes: todavía no opinó nadie. */
@@ -20,6 +21,8 @@ export async function datosDePortada(idioma: Idioma, url: string, sitio: URL): P
         description: t.descripcion,
         url,
         image: abs(`/compartir-${idioma}.jpg`),
+        screenshot: abs(`/compartir-${idioma}.jpg`),
+        featureList: [t.mundos_titulo, t.mods_titulo, t.crasheo_titulo, ...t.resto.map(([que, como]) => `${que}. ${como}`)],
         applicationCategory: 'GameApplication',
         applicationSubCategory: 'Minecraft launcher',
         operatingSystem: 'Windows 10, Windows 11',
@@ -38,6 +41,22 @@ export async function datosDePortada(idioma: Idioma, url: string, sitio: URL): P
         isPartOf: { '@id': id('sitio') },
         mainEntity: preguntas(t, !!v).map(([name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })),
       },
+    ],
+  };
+}
+
+export function datosDeGuia(idioma: Idioma, cual: Guia, sitio: URL): object {
+  const g = guias[idioma][cual];
+  const abs = (x: string): string => new URL(x, sitio).href;
+  const quien = { '@type': 'Organization', '@id': abs('/#knokim'), name: 'Knokim', url: abs('/'), logo: abs('/icono-512.png') };
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'TechArticle', headline: g.titulo, description: g.descripcion, abstract: g.corta, inLanguage: idioma, datePublished: '2027-01-01', dateModified: FECHA_GUIAS, mainEntityOfPage: abs(g.ruta), image: abs(`/compartir-${idioma}.jpg`), author: quien, publisher: quien, about: { '@type': 'VideoGame', name: 'Minecraft Java Edition' } },
+      { '@type': 'BreadcrumbList', itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Knokim', item: abs(idioma === 'es' ? '/' : '/en/') },
+        { '@type': 'ListItem', position: 2, name: g.titulo, item: abs(g.ruta) },
+      ] },
     ],
   };
 }

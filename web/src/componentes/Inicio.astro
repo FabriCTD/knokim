@@ -5,6 +5,7 @@ import { lanzamiento } from '../lanzamiento.ts';
 import { datosDePortada } from '../datos.ts';
 import { FOTOS } from '../fotos.ts';
 import { CODIGO, medidas, numero, preguntas } from '../sitio.ts';
+import { guias } from '../textos/guias.ts';
 import { textos, poner, type Idioma } from '../textos/index.ts';
 import Aviso from './Aviso.astro';
 import Bajar from './Bajar.astro';
@@ -78,6 +79,7 @@ const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf
       <h2>{t.mundos_titulo}</h2>
       <p>{t.mundos_texto}</p>
       <p>{t.mundos_original}</p>
+      <p class="a-guia"><a href={`${base}${guias[idioma].mundos.ruta}`}>{t.guia_mundos}</a></p>
     </div>
     <div class="red ancho" data-cosas={JSON.stringify(cosas)}>
       <svg aria-hidden="true"></svg>
@@ -117,6 +119,7 @@ const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf
       <div>
         <h2>{t.crasheo_titulo}</h2>
         <p>{t.crasheo_texto}</p>
+        <p class="a-guia"><a href={`${base}${guias[idioma].crasheos.ruta}`}>{t.guia_crasheos}</a></p>
       </div>
       <Image src={foto(`crasheo-${idioma}`)} alt={t.foto_crasheo} widths={[390, 780, 1200]} sizes="(min-width: 900px) 600px, 92vw" loading="lazy" />
     </div>
@@ -152,6 +155,7 @@ const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf
         </tbody>
       </table>
       <p class="nota">{t.tabla_nota}</p>
+      <p class="a-guia"><a href={`${base}${guias[idioma].comparar.ruta}`}>{t.guia_comparar}</a></p>
       <div class="ocupa">
         <p><strong>{t.ocupa}</strong> {t.ocupa_titulo}</p>
         <p>{t.ocupa_texto}</p>

@@ -1,4 +1,4 @@
-import { type Bloque, type Config, type Llave, colorDeIcono, encima } from './config.ts';
+import { type Bloque, type Config, INICIAL, type Llave, colorDeIcono, encima } from './config.ts';
 import { bloque } from './bloques.ts';
 import { escenaDe, esEscena, urlEscena } from './escenas.ts';
 import { DISENOS, dibujarIcono } from './icono.ts';
@@ -219,7 +219,7 @@ const colores = (actual: string, para: 'color' | 'icono', ninguno = false): stri
 export const htmlIcono = (c: Config): string => {
   const color = c.colorIcono ?? c.color;
   return `<div class="iconos" role="group" aria-label="${t('icono_diseno')}">${DISENOS.map((d) => `<button data-icono="${d}" aria-pressed="${c.icono === d}">${dibujarIcono(d, color)}<small>${t(`icono_${d}`)}</small></button>`).join('')}</div>
-    <div class="acciones"><button class="plano gris" data-icono-original>${t('icono_original')}</button></div>
+    ${c.icono === INICIAL.icono && color === INICIAL.color ? '' : `<div class="acciones"><button class="plano gris" data-icono-original>${t('icono_original')}</button></div>`}
     <div class="llaves"><button role="switch" aria-checked="${c.colorIcono === null}" data-icono-igual><b>${t('icono_igual')}</b><i></i></button></div>
     ${c.colorIcono === null ? '' : `${colores(c.colorIcono, 'icono')}${selectorAbierto.si ? htmlSelector(c.colorIcono) : ''}`}
     <p class="nota">${t('icono_nota')}</p>`;

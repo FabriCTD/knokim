@@ -177,6 +177,11 @@ export const es = {
   comp_roto_p: 'Pedí que te lo pasen de nuevo, entero. Algunos chats cortan los enlaces largos.',
   comp_sin_js: 'Esta página necesita JavaScript para leer el enlace. También lo podés pegar en Knokim.',
 
+  guias: 'Guías',
+  guia_comparar: 'Ver la comparación completa',
+  guia_mundos: 'Cómo pasar un mundo a mano',
+  guia_crasheos: 'Cómo leer un crasheo',
+
   legales: 'Legales',
   legal_fecha: 'Actualizado el {f}',
 } as const;

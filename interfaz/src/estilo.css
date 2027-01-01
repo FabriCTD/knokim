@@ -682,6 +682,7 @@ dialog h2[tabindex="-1"]:focus-visible { outline: none; }
 .correo { user-select: text; }
 .config-cabeza > :only-child p { max-width: 64ch; }
 .config-cuerpo .acciones + fieldset { margin-top: 22px; }
+.config-cuerpo .acciones + .llaves { margin-top: 20px; }
 .config-cuerpo > .nota:first-child { margin-top: 0; }
 
 /* Puntos por día */

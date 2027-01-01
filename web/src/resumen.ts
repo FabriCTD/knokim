@@ -1,10 +1,19 @@
 import { lanzamiento } from './lanzamiento.ts';
 import { CODIGO, medidas, numero, preguntas } from './sitio.ts';
 import { poner, textos, type Idioma } from './textos/index.ts';
+import { GUIAS, guias, type Bloque } from './textos/guias.ts';
 import { ORDEN, legales } from './textos/legales.ts';
 
-/** La portada en texto simple, para asistentes que no abren la página. Sale de los mismos textos, así no se contradicen. */
-export async function resumen(idioma: Idioma, sitio: URL): Promise<Response> {
+const fila = (c: readonly string[]): string => `| ${c.join(' | ')} |`;
+function simple(b: Bloque): string {
+  if (typeof b === 'string') return b;
+  if ('pasos' in b) return b.pasos.map((p, i) => `${i + 1}. ${p}`).join('\n');
+  if ('cabeza' in b) return [fila(b.cabeza), fila(b.cabeza.map(() => '---')), ...b.filas.map(fila)].join('\n');
+  return b.map(([que, como]) => `- **${que}** ${como}`).join('\n');
+}
+
+/** La portada en texto simple, para asistentes que no abren la página. Sale de los mismos textos, así no se contradicen. Con `entero` suma las guías. */
+export async function resumen(idioma: Idioma, sitio: URL, entero = false): Promise<Response> {
   const t = textos[idioma];
   const v = await lanzamiento();
   const abs = (x: string): string => new URL(x, sitio).href;
@@ -24,11 +33,15 @@ export async function resumen(idioma: Idioma, sitio: URL): Promise<Response> {
     t.tabla_nota,
     `## ${t.preguntas_titulo}`,
     ...preguntas(t, !!v).map(([p, r]) => `### ${p}\n\n${r}`),
+    ...(entero ? GUIAS.map((c) => guias[idioma][c]).flatMap((g) => [`## ${g.titulo}`, g.corta, ...g.partes.flatMap(([que, bloques]) => [`### ${que}`, ...bloques.map(simple)])]) : []),
+    `## ${t.guias}`,
+    GUIAS.map((c) => guias[idioma][c]).map((g) => `- [${g.titulo}](${abs(g.ruta)}): ${g.descripcion}`).join('\n'),
     `## ${t.enlaces}`,
     [
       `- [${t.titulo_pagina}](${abs(es ? '/' : '/en/')})`,
       ...ORDEN.map((c) => `- [${legales[idioma][c].titulo}](${abs(legales[idioma][c].ruta)})`),
       `- [${t.cont_titulo}](${abs(es ? '/contacto/' : '/en/contact/')})`,
+      ...(entero ? [] : [`- [llms-full.txt](${abs(es ? '/llms-full-es.txt' : '/llms-full.txt')})`]),
       `- [${t.ver_codigo}](${CODIGO})`,
       `- [${t.otro_idioma}](${abs(es ? '/llms.txt' : '/llms-es.txt')})`,
     ].join('\n'),

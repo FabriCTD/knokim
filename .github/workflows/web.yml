@@ -41,3 +41,9 @@ jobs:
           path: web/dist
       - id: pages
         uses: actions/deploy-pages@v5
+      # Avisa a Bing y a los buscadores que usan IndexNow. La clave es pública a propósito: la comprueban en la web.
+      - name: Avisar a los buscadores
+        continue-on-error: true
+        run: |
+          grep -o '<loc>[^<]*' web/dist/sitemap.xml | sed 's/<loc>//' | jq -R . | jq -s '{host: "knok.im", key: "2caf9d2f08f7e2a2a5a6e09e03db37fa", urlList: .}' \
+            | curl -sS --max-time 30 -w 'IndexNow %{http_code}\n' -H 'content-type: application/json; charset=utf-8' -d @- https://api.indexnow.org/indexnow

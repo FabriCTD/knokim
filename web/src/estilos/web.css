@@ -441,3 +441,19 @@ footer a { display: flex; align-items: center; min-height: 44px; }
 .contacto .accion button:not(.tecla) { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .contacto form p { margin: 0; }
 .contacto [data-estado]:empty { display: none; }
+
+.a-guia a { display: inline-flex; align-items: center; min-height: 44px; }
+.guia .corta { margin-top: 24px; padding: 22px 26px 24px; border-radius: var(--radio, 4px); background: var(--alto); font-size: 19px; line-height: 1.55; }
+.guia ol { max-width: 38em; margin: 12px 0 20px; padding-left: 1.5em; }
+.guia li { padding: 6px 0 6px 6px; }
+.guia li::marker { color: var(--acento); font-weight: 600; }
+.guia dd { overflow-wrap: anywhere; }
+.guia section > p + p { margin-top: 12px; }
+.guia .corre { margin: 20px 0; overflow-x: auto; }
+.guia table { min-width: 720px; margin: 0; }
+.guia :is(th, td), .guia :is(th, td):last-child { width: auto; text-align: left; white-space: normal; }
+.guia tbody td { color: var(--tenue); font-weight: 500; }
+.guia tbody td:nth-child(2) { color: var(--hueso); font-weight: 600; }
+/* Sin esto la tabla ensancha toda la nota en el celular. */
+.guia article { min-width: 0; }
+.guia tbody tr:first-child th { color: inherit; }

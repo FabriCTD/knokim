@@ -2,6 +2,7 @@
 import { Font } from 'astro:assets';
 import '../estilos/web.css';
 import { textos, type Idioma } from '../textos/index.ts';
+import { GUIAS, guias } from '../textos/guias.ts';
 import { legales } from '../textos/legales.ts';
 import { CODIGO } from '../sitio.ts';
 import Logo from './Logo.astro';
@@ -80,6 +81,7 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
         <p>{t.legal}</p>
         <p class="apoyo">{t.apoyo} <a href="https://ganyant.com/">ganyant</a></p>
         <div>
+          {GUIAS.map((c) => <a href={`${base}${guias[idioma][c].ruta}`}>{guias[idioma][c].nombre}</a>)}
           <a href={`${CODIGO}/blob/main/LICENSE`}>{t.licencia}</a>
           <a href={contacto}>{t.cont_titulo}</a>
           {(['terminos', 'privacidad', 'seguridad', 'derechos'] as const).map((c) => <a href={`${base}${legales[idioma][c].ruta}`}>{legales[idioma][c].nombre}</a>)}

@@ -4,6 +4,30 @@ Launcher de Minecraft Java para Windows, gratis y de código abierto. En desarro
 
 *Free, open-source Minecraft Java launcher for Windows. Work in progress.*
 
+## Qué hace
+
+- Crea perfiles con Fabric, Forge, NeoForge o Quilt, cada uno con sus mods, mundos y servidores.
+- Instala mods, modpacks, texturas, shaders y datapacks de Modrinth.
+- Trae mundos y mods de otros launchers. Copia y no toca los originales.
+- Explica por qué se cerró el juego y arregla los casos más comunes.
+
+La demo y las guías están en [knok.im](https://knok.im). Todavía no hay una versión para bajar. Falta que Mojang apruebe el inicio de sesión.
+
+## Cómo inicia sesión
+
+1. Knokim abre la página de Microsoft en tu navegador. La contraseña se escribe ahí y nunca pasa por Knokim.
+2. Microsoft devuelve un permiso de la app propia de Knokim, pedido con OAuth 2.0 y PKCE. Solo se piden `XboxLive.signin` y `offline_access`.
+3. Con ese permiso se entra a Xbox Live y a los servicios de Minecraft, y se comprueba que la cuenta tenga Minecraft Java comprado. Sin el juego, no se juega.
+4. El permiso queda en tu PC, cifrado con Windows. Se borra al quitar la cuenta.
+
+El código está en [`nucleo/src/cuentas.rs`](nucleo/src/cuentas.rs). Más detalle en [Privacidad](https://knok.im/privacidad/).
+
+*Knokim opens Microsoft's sign-in page in your browser, so it never sees your password. It uses its own app ID with OAuth 2.0 and PKCE, asks only for `XboxLive.signin` and `offline_access`, checks that the account owns Minecraft Java, and keeps the token on your PC encrypted with Windows. Accounts without the game can't play.*
+
+## Quién lo mantiene
+
+[Fabri](https://github.com/FabriCTD), por su cuenta. Para escribirle, contacto@lu1hpf.com. Para avisar de una falla de seguridad, [esta página](https://knok.im/seguridad/).
+
 ## Compilar
 
 Hace falta Rust, Node 24 y las herramientas de C++ de Visual Studio.

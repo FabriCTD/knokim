@@ -1,4 +1,5 @@
 import type { Idioma, Textos } from './textos/index.ts';
+import { FECHA_GUIAS, GUIAS, guias } from './textos/guias.ts';
 import { FECHA, ORDEN, legales } from './textos/legales.ts';
 
 export const REPO = 'FabriCTD/knokim';
@@ -9,6 +10,7 @@ export const CORREO = 'contacto@lu1hpf.com';
 /** Cada página con su par en el otro idioma. Cambiar la fecha al cambiar lo que dice. */
 export const PAGINAS: { es: string; en: string; fecha: string }[] = [
   { es: '/', en: '/en/', fecha: '2027-01-01' },
+  ...GUIAS.map((c) => ({ es: guias.es[c].ruta, en: guias.en[c].ruta, fecha: FECHA_GUIAS })),
   ...ORDEN.map((c) => ({ es: legales.es[c].ruta, en: legales.en[c].ruta, fecha: FECHA })),
   { es: '/contacto/', en: '/en/contact/', fecha: '2027-01-01' },
 ];

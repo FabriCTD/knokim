@@ -179,6 +179,11 @@ export const en: Textos = {
   comp_roto_p: 'Ask for it again, in full. Some chats cut long links.',
   comp_sin_js: 'This page needs JavaScript to read the link. You can also paste it in Knokim.',
 
+  guias: 'Guides',
+  guia_comparar: 'See the full comparison',
+  guia_mundos: 'How to move a world by hand',
+  guia_crasheos: 'How to read a crash',
+
   legales: 'Legal',
   legal_fecha: 'Updated on {f}',
 };
