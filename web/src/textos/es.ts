@@ -20,6 +20,18 @@ export const es = {
   demo_nombre: 'Knokim funcionando adentro de la página, con mundos inventados',
   foto_inicio: 'Portada de Knokim con el perfil Valle con amigos, el botón Jugar y sus mundos, servidores y mods',
 
+  win_titulo: 'Se está bajando. Al abrirlo, Windows va a mostrar esto',
+  win_porque: 'Le pasa a todo programa nuevo sin firma paga. Ese certificado se paga todos los años y Knokim no cobra nada, así que Windows dice que no conoce al editor.',
+  win_paso_1: 'Tocá "Más información"',
+  win_paso_2: 'Tocá "Ejecutar de todas formas"',
+  win_foto_1: 'Aviso azul o gris de Windows: "Windows protegió su PC", con el enlace Más información',
+  win_foto_2: 'El mismo aviso, ahora con el botón Ejecutar de todas formas',
+  win_idioma: '',
+  win_seguro: 'Es seguro, y lo podés comprobar: VirusTotal revisa este mismo archivo con decenas de antivirus.',
+  win_virustotal: 'Ver el análisis en VirusTotal',
+  win_listo: 'Entendido',
+  win_otra_vez: 'No empezó, bajar de nuevo',
+
   mundos_titulo: 'Elegí qué mundos traer, de a uno',
   mundos_texto: 'Knokim encuentra lo que tenés en el launcher oficial y en Prism. Prendés lo que querés y lo copia con sus mods, servidores y ajustes.',
   mundos_original: 'Los archivos originales quedan donde están. Si no te gusta, borrás Knokim y seguís como antes.',
@@ -69,8 +81,8 @@ export const es = {
   priv_descripcion: 'Qué guarda Knokim en tu PC, con quién se conecta y qué hace esta página.',
   priv: [
     ['El launcher', ['No junta estadísticas ni manda tus datos a nadie de Knokim. No hay un servidor de Knokim que los reciba.', 'Tu cuenta, tus perfiles y tus mundos quedan en tu PC, en la carpeta Knokim de AppData. El permiso de tu cuenta se guarda cifrado con Windows. Al quitar la cuenta desde la configuración, se borra.']],
-    ['Con quién se conecta', ['Con Microsoft y Mojang para entrar a tu cuenta y bajar el juego. Con Modrinth para buscar y bajar mods. Con Fabric, Quilt, Forge y NeoForge cuando creás un perfil que los usa. Con los servidores que agregás, para mostrar cuánta gente hay.', 'Cada uno ve tu dirección de internet, como cualquier página que visitás, y tiene sus propias reglas de privacidad.']],
-    ['Esta página', ['No usa cookies ni cuenta visitas. Está alojada en GitHub y le pregunta a GitHub cuál es la última versión. Los dibujos de los mods de la prueba vienen de Modrinth.']],
+    ['Con quién se conecta', ['Con Microsoft y Mojang para entrar a tu cuenta y bajar el juego. Con Modrinth para buscar y bajar mods. Con Fabric, Quilt, Forge y NeoForge cuando creás un perfil que los usa. Con los servidores que agregás, para mostrar cuánta gente hay. Con esta página, para saber si salió una versión nueva de Knokim; ese aviso se apaga en Configuración, Acerca de.', 'Cada uno ve tu dirección de internet, como cualquier página que visitás, y tiene sus propias reglas de privacidad.']],
+    ['Esta página', ['No usa cookies ni cuenta visitas. Está alojada en GitHub y la descarga también sale de GitHub. Los dibujos de los mods de la prueba vienen de Modrinth.']],
   ],
   priv_fecha: 'Actualizado el 31 de diciembre de 2026.',
 } as const;

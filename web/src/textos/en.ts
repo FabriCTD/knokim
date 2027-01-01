@@ -22,6 +22,18 @@ export const en: Textos = {
   demo_nombre: 'Knokim running inside the page, with made-up worlds',
   foto_inicio: 'Knokim home with the Valley with friends profile, the Play button and its worlds, servers and mods',
 
+  win_titulo: 'It’s downloading. When you open it, Windows will show this',
+  win_porque: 'It happens with any new program without a paid signature. That certificate is paid every year and Knokim charges nothing, so Windows says it doesn’t know the publisher.',
+  win_paso_1: 'Click "More info"',
+  win_paso_2: 'Click "Run anyway"',
+  win_foto_1: 'Windows warning saying it protected your PC, with the More info link',
+  win_foto_2: 'The same warning, now with the Run anyway button',
+  win_idioma: 'These pictures come from a PC in Spanish. Yours will be in your language, with the buttons in the same place.',
+  win_seguro: 'It’s safe, and you can check: VirusTotal scans this exact file with dozens of antivirus engines.',
+  win_virustotal: 'See the VirusTotal report',
+  win_listo: 'Got it',
+  win_otra_vez: 'It didn’t start, download again',
+
   mundos_titulo: 'Pick which worlds to bring, one by one',
   mundos_texto: 'Knokim finds what you have in the official launcher and in Prism. Switch on what you want and it gets copied with its mods, servers and settings.',
   mundos_original: 'The original files stay where they are. If you don’t like it, delete Knokim and carry on as before.',
@@ -71,8 +83,8 @@ export const en: Textos = {
   priv_descripcion: 'What Knokim keeps on your PC, who it connects to and what this page does.',
   priv: [
     ['The launcher', ['It collects no statistics and sends your data to nobody at Knokim. There is no Knokim server to receive it.', 'Your account, profiles and worlds stay on your PC, in the Knokim folder inside AppData. The permission for your account is stored encrypted by Windows. Removing the account in settings deletes it.']],
-    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
-    ['This page', ['It uses no cookies and counts no visits. It is hosted on GitHub and asks GitHub for the latest version. The mod icons in the demo come from Modrinth.']],
+    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on. This page, to know if a new version of Knokim is out; you can turn that off in Settings, About.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
+    ['This page', ['It uses no cookies and counts no visits. It is hosted on GitHub and the download comes from GitHub too. The mod icons in the demo come from Modrinth.']],
   ],
   priv_fecha: 'Updated on December 31, 2026.',
 };

@@ -1,0 +1,27 @@
+---
+import { Image } from 'astro:assets';
+import uno from '../imagenes/windows-1.png';
+import dos from '../imagenes/windows-2.png';
+import { lanzamiento, virustotal } from '../lanzamiento.ts';
+import type { Textos } from '../textos/index.ts';
+
+interface Props { t: Textos }
+const { t } = Astro.props;
+const v = await lanzamiento();
+---
+{v && (
+  <dialog class="bajando hueso" aria-labelledby="bajando-titulo">
+    <h2 id="bajando-titulo" tabindex="-1" autofocus>{t.win_titulo}</h2>
+    <p>{t.win_porque}</p>
+    <ol>
+      <li><b>{t.win_paso_1}</b><Image src={uno} alt={t.win_foto_1} loading="lazy" /></li>
+      <li><b>{t.win_paso_2}</b><Image src={dos} alt={t.win_foto_2} loading="lazy" /></li>
+    </ol>
+    {t.win_idioma && <p class="chica">{t.win_idioma}</p>}
+    <p>{t.win_seguro} <a href={virustotal(v.sha256)} target="_blank" rel="noopener">{t.win_virustotal}</a></p>
+    <div class="accion">
+      <form method="dialog"><button class="tecla">{t.win_listo}</button></form>
+      <a href={v.url}>{t.win_otra_vez}</a>
+    </div>
+  </dialog>
+)}

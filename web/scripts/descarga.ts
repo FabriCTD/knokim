@@ -1,16 +1,21 @@
-/** Simula un lanzamiento en GitHub y comprueba que el botón baje el .exe. */
+/** Con la web armada con KNOKIM_LANZAMIENTO, toca el botón de bajar y muestra el aviso de Windows. */
 import { chromium } from 'playwright-core';
 
-const exe = 'https://github.com/FabriCTD/knokim/releases/download/v1.0.0/Knokim-instalador.exe';
 const nav = await chromium.launch({ channel: 'msedge' });
-for (const [ruta, width] of [['', 1440], ['en/', 390]] as const) {
-  const p = await nav.newPage({ viewport: { width, height: 900 } });
-  await p.route('https://api.github.com/**', (r) => r.fulfill({ json: { tag_name: 'v1.0.0', assets: [{ name: 'Knokim-instalador.exe', browser_download_url: exe, size: 6291456 }] }, headers: { 'access-control-allow-origin': '*' } }));
-  await p.goto(`http://127.0.0.1:4321/knokim/${ruta}`);
-  await p.waitForTimeout(1500);
-  const visibles = await p.evaluate(() => [...document.querySelectorAll<HTMLAnchorElement>('.portada .accion a')].filter((a) => a.offsetParent).map((a) => `${a.textContent} -> ${a.href}`));
-  console.log(visibles, await p.textContent('[data-aviso]'));
-  await p.screenshot({ path: `.capturas/descarga-${width}.png` });
-  await p.close();
-}
+await Promise.all(
+  ([['', 1440, 900], ['en/', 390, 844], ['', 1280, 640]] as const).map(async ([ruta, width, height]) => {
+    const p = await nav.newPage({ viewport: { width, height } });
+    await p.goto(`http://127.0.0.1:4322/knokim/${ruta}`);
+    await p.evaluate(() => document.querySelectorAll('[data-bajar]').forEach((a) => a.setAttribute('download', '')));
+    const baja = p.waitForEvent('download', { timeout: 5000 });
+    await p.click('.portada [data-bajar]');
+    console.log(width, 'baja', (await baja).url());
+    await p.waitForTimeout(900);
+    await p.screenshot({ path: `.capturas/aviso-${width}.png` });
+    console.log(await p.evaluate(() => ({ abierto: document.querySelector('dialog')!.open, foco: document.activeElement?.textContent, lateral: document.querySelector('dialog')!.scrollWidth - document.querySelector('dialog')!.clientWidth, vt: document.querySelector<HTMLAnchorElement>('dialog p a')!.href })));
+    await p.keyboard.press('Escape');
+    console.log('cerrado', !(await p.evaluate(() => document.querySelector('dialog')!.open)));
+    await p.close();
+  }),
+);
 await nav.close();

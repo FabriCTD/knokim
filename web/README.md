@@ -10,6 +10,6 @@ Página estática en español e inglés, para GitHub Pages: `https://fabrictd.gi
 | `npm run build` | Revisa tipos y arma `dist/` |
 | `npm run mirar` | Con `npm run preview` abierto, la prueba y saca capturas en varios tamaños |
 
-**La descarga:** la página le pregunta a GitHub por el último lanzamiento y apunta el botón al `.exe`. El archivo se tiene que llamar `Knokim-instalador.exe`. Después del primer lanzamiento, poner `PUBLICADO = true` en `src/sitio.ts`.
+**La descarga:** al armarse, la web le pregunta a GitHub cuál es el último lanzamiento. Con eso arma el botón, el aviso de Windows, el enlace a VirusTotal y `/v.json`, que es lo que lee el launcher. Cada lanzamiento la vuelve a armar sola. Para verla como si ya hubiera uno: `KNOKIM_LANZAMIENTO=archivo.json`.
 
 **Dominio propio:** cambiar `site` y `base` en `astro.config.ts`.

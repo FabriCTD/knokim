@@ -1,25 +1,10 @@
-import { ULTIMA } from './sitio.ts';
-
 const todos = <T extends HTMLElement>(s: string): T[] => [...document.querySelectorAll<T>(s)];
 const raiz = document.documentElement.style;
 
-/** Pide a GitHub la última versión y apunta los botones directo al .exe. Si no contesta, queda lo que ya dice la página. */
-async function versionActual(): Promise<void> {
-  const r = await fetch(ULTIMA, { headers: { accept: 'application/vnd.github+json' } });
-  if (!r.ok) return;
-  const v = (await r.json()) as { tag_name: string; assets: { name: string; browser_download_url: string; size: number }[] };
-  const exe = v.assets.find((a) => a.name.endsWith('.exe'));
-  if (!exe) return;
-  for (const caja of todos('[data-descarga]')) {
-    const boton = caja.querySelector<HTMLAnchorElement>('[data-bajar]')!;
-    boton.href = exe.browser_download_url;
-    boton.hidden = false;
-    caja.querySelector<HTMLElement>('[data-codigo]')!.hidden = false;
-    caja.querySelectorAll<HTMLElement>('[data-probar]').forEach((a) => (a.hidden = true));
-    caja.nextElementSibling!.textContent = caja.dataset['version']!.replace('{v}', v.tag_name.replace(/^v/, '')).replace('{mb}', (exe.size / 1048576).toFixed(0));
-  }
-}
-versionActual().catch(() => undefined);
+const aviso = document.querySelector<HTMLDialogElement>('.bajando');
+// El enlace sigue su curso y baja el archivo; esto solo muestra qué va a decir Windows al abrirlo.
+for (const a of todos('[data-bajar]')) a.addEventListener('click', () => aviso?.showModal());
+aviso?.addEventListener('click', (e) => e.target === aviso && aviso.close());
 
 const vivo = document.querySelector<HTMLElement>('.vivo')!;
 let demo: HTMLIFrameElement | undefined;
