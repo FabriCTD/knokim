@@ -9,7 +9,7 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM},
-    UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, IsWindowVisible},
+    UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SetWindowTextW},
 };
 
 pub const SIN_CONSOLA: u32 = 0x0800_0000;
@@ -178,6 +178,10 @@ pub fn abrir(p: &Preparada, q: &Pedido<'_>) -> Res<Abierto> {
     if p.recursos_en_perfil {
         copiar_faltantes(&p.recursos, &q.carpeta.join("resources"))?;
     }
+    if let Some(jar) = p.camino_clases.last() {
+        // Si no sale, el juego abre igual: a lo sumo descarta una textura.
+        let _ = crate::contenido::afinar(q.carpeta, jar);
+    }
     let args = argumentos(p, q)?;
     let salida = q.carpeta.join("logs").join("knokim-salida.log");
     let f = std::fs::File::create(&salida)?;
@@ -205,6 +209,52 @@ fn copiar_faltantes(de: &Path, a: &Path) -> Res<()> {
         }
     }
     Ok(())
+}
+
+const FIRMA: &str = " - Knokim";
+
+/// Agrega el nombre al título de las ventanas del juego. Minecraft lo reescribe al entrar a un mundo: hay que repetirlo.
+pub fn firmar_ventanas(pid: u32) {
+    unsafe extern "system" fn firmar(v: HWND, pid: LPARAM) -> i32 {
+        let mut suyo = 0;
+        // SAFETY: `suyo` vive toda la llamada y una ventana que ya no existe solo devuelve error.
+        unsafe { GetWindowThreadProcessId(v, &mut suyo) };
+        if suyo as LPARAM != pid || unsafe { IsWindowVisible(v) } == 0 {
+            return 1;
+        }
+        let mut b = [0u16; 512];
+        // SAFETY: se pasa el largo real del espacio reservado.
+        let n = unsafe { GetWindowTextW(v, b.as_mut_ptr(), b.len() as i32) };
+        let titulo = String::from_utf16_lossy(&b[..n.max(0) as usize]);
+        if !titulo.trim().is_empty() && !titulo.ends_with(FIRMA) {
+            let nuevo: Vec<u16> = format!("{titulo}{FIRMA}").encode_utf16().chain([0]).collect();
+            // SAFETY: el texto termina en cero y vive toda la llamada.
+            unsafe { SetWindowTextW(v, nuevo.as_ptr()) };
+        }
+        1
+    }
+    // SAFETY: la función es válida durante toda la llamada y `pid` viaja como número.
+    unsafe { EnumWindows(Some(firmar), pid as LPARAM) };
+}
+
+/// El título de la ventana del juego, para comprobarlo en las pruebas.
+#[cfg(feature = "demo")]
+pub fn titulo(pid: u32) -> Option<String> {
+    unsafe extern "system" fn mirar(v: HWND, dato: LPARAM) -> i32 {
+        // SAFETY: `dato` apunta a la dupla de abajo, que vive mientras dura EnumWindows.
+        let b = unsafe { &mut *(dato as *mut (u32, Option<String>)) };
+        let (mut suyo, mut t) = (0, [0u16; 512]);
+        unsafe { GetWindowThreadProcessId(v, &mut suyo) };
+        if suyo == b.0 && unsafe { IsWindowVisible(v) } != 0 {
+            let n = unsafe { GetWindowTextW(v, t.as_mut_ptr(), t.len() as i32) };
+            b.1 = Some(String::from_utf16_lossy(&t[..n.max(0) as usize])).filter(|x| !x.is_empty());
+        }
+        i32::from(b.1.is_none())
+    }
+    let mut b = (pid, None);
+    // SAFETY: la función y el puntero son válidos durante toda la llamada.
+    unsafe { EnumWindows(Some(mirar), &mut b as *mut (u32, Option<String>) as LPARAM) };
+    b.1
 }
 
 /// Dice si el proceso ya mostró una ventana.

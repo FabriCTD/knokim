@@ -1,7 +1,7 @@
 import { avisar, uno } from './dom.ts';
-import { type Choque, type Mod, type Paso, type PedidoMod, type Plan, explicar, pedir } from './nucleo.ts';
+import { type AMano, type Choque, type Loader, type Mod, type Perfil, type Paso, type PedidoMod, type Plan, explicar, pedir } from './nucleo.ts';
 import { limpiar, peso, t } from './textos.ts';
-import { dibujo } from './vista.ts';
+import { NOMBRE_LOADER, dibujo } from './vista.ts';
 
 export const iconoModrinth = (url: string | null): string => (url?.startsWith('https://cdn.modrinth.com/') ? url : '');
 
@@ -26,6 +26,19 @@ export const elegir = (titulo: string, texto: string, botones: [valor: string, n
   mostrar(`<h2 id="dialogo-titulo">${limpiar(titulo)}</h2><p>${limpiar(texto)}</p>
     <div class="dialogo-pie"><button class="plano" value="">${t('cancelar')}</button>${botones.map(([v, n], i) => `<button class="plano ${i ? 'gris' : 'resalta'}" value="${v}"${i ? '' : ' autofocus'}>${limpiar(n)}</button>`).join('')}</div>`);
 
+/** CurseForge no deja que otros programas bajen sus archivos: se abre cada página y el archivo se arrastra a Knokim. */
+export async function mostrarAMano(p: Perfil, lista: AMano[]): Promise<void> {
+  await mostrar(
+    `<h2 id="dialogo-titulo" tabindex="-1" autofocus>${t('a_mano_titulo', { n: lista.length })}</h2><p>${limpiar(t('a_mano_texto', { x: p.nombre, v: `${NOMBRE_LOADER[p.loader]} ${p.mc}` }))}</p>
+    <div class="dialogo-cuerpo"><ul>${lista.map((x) => `<li><span><b>${limpiar(x.nombre)}</b></span><button type="button" class="plano gris" data-pagina-de="${limpiar(x.url)}">${t('abrir_pagina')}</button></li>`).join('')}</ul></div>
+    <div class="dialogo-pie"><button class="plano resalta" value="">${t('listo')}</button></div>`,
+    (d) => d.addEventListener('click', (e) => {
+      const url = (e.target as Element).closest<HTMLElement>('[data-pagina-de]')?.dataset['paginaDe'];
+      if (url) void pedir('abrir_enlace', { url }).catch((x: unknown) => avisar(explicar(x)));
+    }),
+  );
+}
+
 const cambio = (p: Paso): string => (p.antes && p.antes !== p.numero ? `${limpiar(p.antes)} <i aria-hidden="true">→</i><span class="oculto">${t('pasa_a')}</span> <b>${limpiar(p.numero)}</b>` : limpiar(p.numero));
 
 const filaPaso = (p: Paso): string =>
@@ -39,7 +52,7 @@ function frase(c: Choque): string {
   return t(c.fijo ? 'choque_fijo' : 'choque_pide_otra', { a: c.a, b: c.b, pide: exige, tiene: c.tiene });
 }
 
-function cuerpo(plan: Plan, apagados: string[], marcados: Set<string>, mirando: boolean): string {
+function cuerpo(plan: Plan, apagados: string[], marcados: Set<string>, mirando: boolean, loader: Loader): string {
   const de = (m: Paso['motivo']): Paso[] => plan.pasos.filter((p) => p.motivo === m && p.antes !== p.numero);
   const [pedidos, faltan, cambian] = [de('pedido'), de('hace_falta'), de('cambia')];
   const uno = pedidos[0];
@@ -53,31 +66,34 @@ function cuerpo(plan: Plan, apagados: string[], marcados: Set<string>, mirando: 
     <div class="dialogo-cuerpo">
       ${problemas ? `<h3>${t('hay_problema')}</h3><ul>${problemas}</ul>` : ''}
       ${parte(t('tambien_hace_falta'), faltan)}${parte(t('cambia_version'), cambian)}${pedidos.length > 1 ? parte(t('se_actualizan'), pedidos) : ''}
+      ${plan.loader ? `<h3>${t('cambia_loader')}</h3><ul><li><span><b>${NOMBRE_LOADER[loader]}</b><small>${limpiar(t('lo_pide', { x: plan.loader.por }))}<br>${limpiar(plan.loader.antes)} <i aria-hidden="true">→</i><span class="oculto">${t('pasa_a')}</span> <b>${limpiar(plan.loader.a)}</b></small></span></li></ul>` : ''}
       ${apagados.length ? `<p class="nota">${t('se_apagan', { n: apagados.length })}</p>` : ''}
       ${plan.opcionales.length ? `<h3>${t('recomienda_autor')}</h3><ul>${plan.opcionales.map((o) => `<li><label>${dibujo(iconoModrinth(o.icono), o.nombre)}<span><b>${limpiar(o.nombre)}</b><small>${limpiar(o.texto)}</small></span><input type="checkbox" value="${limpiar(o.proyecto)}"${marcados.has(o.proyecto) ? ' checked' : ''}></label></li>`).join('')}</ul>` : ''}
     </div>
     <p class="nota">${t('se_puede_volver')}</p>
-    <div class="dialogo-pie"><button class="plano" value="">${t('cancelar')}</button><button type="button" class="plano resalta" data-seguir-plan${mirando ? ' disabled' : ''}>${mirando ? t('mirando') : problemas ? t('instalar_igual') : t('instalar_n', { n: n + marcados.size })}</button></div>`;
+    <div class="dialogo-pie"><button class="plano" value="">${t('cancelar')}</button><button type="button" class="plano ${problemas ? 'gris' : 'resalta'}" data-seguir-plan${mirando ? ' disabled' : ''}>${mirando ? t('mirando') : problemas ? t('instalar_igual') : t('instalar_n', { n: n + marcados.size })}</button></div>`;
 }
 
 export interface Gustos {
   solas: boolean;
   opcionales: boolean;
+  loader: (perfil: string) => Loader;
 }
 
 /** Mira qué hace falta, pregunta solo si hay algo para decidir y lo aplica. Devuelve cuántos puso, o `null` si se canceló. */
 export async function instalarConPlan(perfil: string, pedidos: PedidoMod[], gustos: Gustos): Promise<number | null> {
+  const loader = gustos.loader(perfil);
   let apagar: string[] = [];
   const marcados = new Set<string>();
   const mirar = (): Promise<Plan> => pedir('planear_mods', { perfil, pedidos: [...pedidos, ...[...marcados].map((proyecto) => ({ proyecto, version: null }))], apagar });
   let plan = await mirar();
   const ofrecidos = gustos.opcionales ? plan.opcionales : [];
-  const hayQuePreguntar = (): boolean => plan.choques.length > 0 || (!gustos.solas && (ofrecidos.length > 0 || plan.pasos.some((p) => p.motivo !== 'pedido' && p.antes !== p.numero)));
+  const hayQuePreguntar = (): boolean => plan.choques.length > 0 || (!gustos.solas && (!!plan.loader || ofrecidos.length > 0 || plan.pasos.some((p) => p.motivo !== 'pedido' && p.antes !== p.numero)));
   if (hayQuePreguntar()) {
     const r = await mostrar('', (d) => {
       const caja = uno('form', d);
       const pintar = (mirando = false): void => {
-        caja.innerHTML = cuerpo({ ...plan, opcionales: ofrecidos }, apagar, marcados, mirando);
+        caja.innerHTML = cuerpo({ ...plan, opcionales: ofrecidos }, apagar, marcados, mirando, loader);
       };
       const otraVez = async (): Promise<boolean> => {
         pintar(true);
@@ -114,7 +130,7 @@ export async function instalarConPlan(perfil: string, pedidos: PedidoMod[], gust
     if (r !== 'si') return null;
   }
   const tocar = plan.pasos.filter((p) => p.antes !== p.numero || p.motivo !== 'pedido');
-  await pedir('aplicar_plan', { perfil, versiones: tocar.map((p) => p.version), apagar, dormidos: tocar.filter((p) => p.dormido).map((p) => p.version) });
+  await pedir('aplicar_plan', { perfil, versiones: tocar.map((p) => p.version), apagar, dormidos: tocar.filter((p) => p.dormido).map((p) => p.version), loader: plan.loader?.a ?? null });
   return tocar.length;
 }
 

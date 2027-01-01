@@ -50,6 +50,10 @@ pub struct VersionMod {
     #[serde(default)]
     pub downloads: u64,
     #[serde(default)]
+    pub game_versions: Vec<String>,
+    #[serde(default)]
+    pub loaders: Vec<String>,
+    #[serde(default)]
     pub dependencies: Vec<Dependencia>,
     pub files: Vec<ArchivoMod>,
 }
@@ -85,9 +89,51 @@ pub(crate) fn compatibles(l: Loader) -> Vec<&'static str> {
     if l == Loader::Quilt { vec!["quilt", "fabric"] } else { vec![nombre(l)] }
 }
 
-pub async fn buscar(d: &Descargador, texto: &str, p: &Perfil, desde: u32) -> Res<Hallazgos> {
-    let loaders: Vec<_> = compatibles(p.loader).iter().map(|l| format!("categories:{l}")).collect();
-    let filtros = serde_json::json!([["project_type:mod"], loaders, [format!("versions:{}", p.mc)]]).to_string();
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Clase {
+    Mod,
+    Recurso,
+    Shader,
+    Datos,
+    Paquete,
+    Servidor,
+}
+
+impl Clase {
+    fn tipo(self) -> &'static str {
+        match self {
+            Clase::Mod => "mod",
+            Clase::Recurso => "resourcepack",
+            Clase::Shader => "shader",
+            Clase::Datos => "datapack",
+            Clase::Paquete => "modpack",
+            Clase::Servidor => "minecraft_java_server",
+        }
+    }
+
+    fn loaders(self, p: Option<&Perfil>) -> Vec<&'static str> {
+        match self {
+            Clase::Mod => p.map(|p| compatibles(p.loader)).unwrap_or_default(),
+            Clase::Recurso => vec!["minecraft"],
+            Clase::Shader => vec!["iris", "optifine"],
+            Clase::Datos => vec!["datapack"],
+            Clase::Paquete | Clase::Servidor => vec![],
+        }
+    }
+}
+
+/// Sin perfil busca para cualquier versión: un modpack trae la suya.
+pub async fn buscar(d: &Descargador, texto: &str, clase: Clase, p: Option<&Perfil>, desde: u32) -> Res<Hallazgos> {
+    let mut filtros = vec![vec![format!("project_type:{}", clase.tipo())]];
+    // Las texturas no llevan loader en la búsqueda.
+    if matches!(clase, Clase::Mod | Clase::Shader) {
+        filtros.push(clase.loaders(p).iter().map(|l| format!("categories:{l}")).collect());
+    }
+    if let Some(p) = p {
+        filtros.push(vec![format!("versions:{}", p.mc)]);
+    }
+    let filtros = serde_json::to_string(&filtros)?;
     let r = d
         .cliente
         .get(format!("{API}/search"))
@@ -99,12 +145,20 @@ pub async fn buscar(d: &Descargador, texto: &str, p: &Perfil, desde: u32) -> Res
 }
 
 /// Versiones de un proyecto para este perfil, de la más nueva a la más vieja.
-pub async fn versiones(d: &Descargador, proyecto: &str, p: &Perfil) -> Res<Vec<VersionMod>> {
+pub async fn versiones(d: &Descargador, proyecto: &str, clase: Clase, p: Option<&Perfil>) -> Res<Vec<VersionMod>> {
     sano(proyecto)?;
+    let mut filtros = vec![];
+    let loaders = clase.loaders(p);
+    if !loaders.is_empty() {
+        filtros.push(("loaders", serde_json::to_string(&loaders)?));
+    }
+    if let Some(p) = p {
+        filtros.push(("game_versions", serde_json::to_string(&[&p.mc])?));
+    }
     let r = d
         .cliente
         .get(format!("{API}/project/{proyecto}/version"))
-        .query(&[("loaders", serde_json::to_string(&compatibles(p.loader))?), ("game_versions", serde_json::to_string(&[&p.mc])?)])
+        .query(&filtros)
         .send()
         .await?
         .error_for_status()?;
@@ -147,7 +201,7 @@ pub async fn instalar(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str, 
                 sano(&v)?;
                 d.json::<VersionMod>(&format!("{API}/version/{v}")).await?
             }
-            None => mejor(versiones(d, &pr, &p).await?).ok_or_else(|| Falla::nueva("sin_version_de_mod").con("mod", &pr).con("version", &p.mc))?,
+            None => mejor(versiones(d, &pr, Clase::Mod, Some(&p)).await?).ok_or_else(|| Falla::nueva("sin_version_de_mod").con("mod", &pr).con("version", &p.mc))?,
         };
         primera = false;
         tengo.insert(v.project_id.clone());
@@ -229,11 +283,11 @@ pub async fn instalar_por_id(d: &Descargador, r: &Rutas, perfil: &str, id: &str,
     let no = || Falla::nueva("no_encontre_mod").con("mod", id);
     let mut candidatos: Vec<String> = mods::listar(&carpeta)?.into_iter().filter(|m| m.ficha.id == id).filter_map(|m| m.origen).map(|o| o.proyecto).collect();
     candidatos.extend([id.to_owned(), id.replace('_', "-")]);
-    candidatos.extend(buscar(d, &id.replace('_', " "), &p, 0).await?.hits.into_iter().take(4).map(|h| h.project_id));
+    candidatos.extend(buscar(d, &id.replace('_', " "), Clase::Mod, Some(&p), 0).await?.hits.into_iter().take(4).map(|h| h.project_id));
     let mut vistos = HashSet::new();
     let sirve = |n: &str| n.split(['+', '-', '_']).chain([n]).any(|x| rangos::cumple(rango, x) == Some(true));
     for c in candidatos.into_iter().filter(|c| vistos.insert(c.clone())) {
-        let v = match versiones(d, &c, &p).await {
+        let v = match versiones(d, &c, Clase::Mod, Some(&p)).await {
             Ok(v) => v,
             Err(e) if e.codigo == "sin_internet" => return Err(e),
             Err(_) => continue,
@@ -250,6 +304,10 @@ pub async fn instalar_por_id(d: &Descargador, r: &Rutas, perfil: &str, id: &str,
         }
     }
     Err(no())
+}
+
+pub(crate) async fn por_archivo(d: &Descargador, sha1: &[String]) -> Res<BTreeMap<String, VersionMod>> {
+    por_resumen(d, "version_files", serde_json::json!({ "hashes": sha1, "algorithm": "sha1" })).await
 }
 
 async fn por_resumen(d: &Descargador, camino: &str, cuerpo: serde_json::Value) -> Res<BTreeMap<String, VersionMod>> {
@@ -273,8 +331,7 @@ pub async fn reconocer(d: &Descargador, r: &Rutas, perfil: &str) -> Res<usize> {
     if v.is_empty() {
         return Ok(0);
     }
-    let q = serde_json::json!({ "hashes": v.keys().collect::<Vec<_>>(), "algorithm": "sha1" });
-    let hallados = por_resumen(d, "version_files", q).await?;
+    let hallados = por_archivo(d, &v.keys().cloned().collect::<Vec<_>>()).await?;
     let n = hallados.len();
     for (h, x) in hallados {
         if let Some(a) = v.get(&h) {
@@ -283,6 +340,38 @@ pub async fn reconocer(d: &Descargador, r: &Rutas, perfil: &str) -> Res<usize> {
     }
     mods::guardar_indice(&carpeta, &indice)?;
     Ok(n)
+}
+
+/// Cómo se entra a un servidor publicado en Modrinth.
+#[derive(Debug, Clone, Deserialize)]
+pub struct Entrada {
+    pub address: String,
+    pub content: Option<Pide>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Pide {
+    Modpack { project_id: String, version_id: Option<String> },
+    Vanilla {
+        #[serde(default)]
+        supported_game_versions: Vec<String>,
+        recommended_game_version: Option<String>,
+    },
+    #[serde(other)]
+    Otro,
+}
+
+/// La dirección solo está en la API nueva, que todavía puede cambiar: si cambia, falla este botón y nada más.
+pub async fn servidor(d: &Descargador, proyecto: &str) -> Res<(String, Entrada)> {
+    #[derive(Deserialize)]
+    struct Nuevo {
+        name: String,
+        minecraft_java_server: Option<Entrada>,
+    }
+    sano(proyecto)?;
+    let n: Nuevo = d.json(&format!("https://api.modrinth.com/v3/project/{proyecto}")).await?;
+    Ok((n.name, n.minecraft_java_server.filter(|s| !s.address.trim().is_empty()).ok_or_else(|| Falla::nueva("servidor_sin_direccion"))?))
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -391,8 +480,8 @@ pub(crate) async fn version(d: &Descargador, id: &str) -> Res<VersionMod> {
     d.json(&format!("{API}/version/{id}")).await
 }
 
-/// Todo lo que se muestra en la ficha de un mod.
-pub async fn completo(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str) -> Res<Completo> {
+/// Todo lo que se muestra en la ficha de un proyecto.
+pub async fn completo(d: &Descargador, proyecto: &str, clase: Clase, p: Option<&Perfil>) -> Res<Completo> {
     #[derive(Deserialize)]
     struct Usuario {
         username: String,
@@ -404,9 +493,8 @@ pub async fn completo(d: &Descargador, r: &Rutas, perfil: &str, proyecto: &str) 
         ordering: i64,
     }
     sano(proyecto)?;
-    let p = perfiles::leer(r, perfil)?;
     let (base, gente) = (format!("{API}/project/{proyecto}"), format!("{API}/project/{proyecto}/members"));
-    let (ficha, miembros, versiones) = tokio::join!(d.json::<Proyecto>(&base), d.json::<Vec<Miembro>>(&gente), versiones(d, proyecto, &p));
+    let (ficha, miembros, versiones) = tokio::join!(d.json::<Proyecto>(&base), d.json::<Vec<Miembro>>(&gente), versiones(d, proyecto, clase, p));
     let (ficha, versiones) = (ficha?, versiones?);
     let mut miembros = miembros.unwrap_or_default();
     miembros.sort_by_key(|m| m.ordering);

@@ -1,6 +1,6 @@
 //! Modpacks: abre los de Modrinth (`.mrpack`) y CurseForge (`.zip`), y exporta en el formato de Modrinth, que abren todos.
 use crate::{
-    Falla, Res,
+    Falla, Res, contenido,
     descargas::{Archivo, Avance, Descargador, resumen},
     loaders::Loader,
     mods, modrinth,
@@ -27,8 +27,36 @@ const TOPE_TOTAL: u64 = 4 << 30;
 #[derive(Debug, Serialize)]
 pub struct Abierto {
     pub perfil: Perfil,
-    /// Páginas de CurseForge con los mods que hay que bajar a mano.
-    pub a_mano: Vec<String>,
+    /// Lo que CurseForge no deja bajar a otros programas: hay que buscarlo en su página.
+    pub a_mano: Vec<AMano>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AMano {
+    pub nombre: String,
+    pub url: String,
+}
+
+/// Los nombres y las páginas están en `modlist.html`; el índice solo trae números.
+fn a_mano(z: &mut Zip, m: &Value) -> Vec<AMano> {
+    const SITIO: &str = "https://www.curseforge.com/";
+    let ids: Vec<u64> = m["files"].as_array().into_iter().flatten().filter_map(|f| f["projectID"].as_u64()).collect();
+    let mut b = vec![];
+    if let Ok(f) = z.by_name("modlist.html") {
+        let _ = f.take(8 << 20).read_to_end(&mut b);
+    }
+    let t = String::from_utf8_lossy(&b);
+    let lista: Vec<AMano> = t
+        .split("<a href=\"")
+        .skip(1)
+        .filter_map(|x| {
+            let (url, resto) = x.split_once('"')?;
+            let nombre = resto.split_once('>')?.1.split_once('<')?.0;
+            let nombre = nombre.replace("&amp;", "&").replace("&#39;", "'").replace("&quot;", "\"");
+            url.starts_with(SITIO).then(|| AMano { nombre, url: url.to_owned() })
+        })
+        .collect();
+    if lista.len() == ids.len() { lista } else { ids.iter().map(|i| AMano { nombre: format!("CurseForge {i}"), url: format!("{SITIO}projects/{i}") }).collect() }
 }
 
 fn leer_json(z: &mut Zip, n: &str) -> Option<Value> {
@@ -68,7 +96,7 @@ pub async fn abrir(d: &Descargador, r: &Rutas, archivo: &Path, avance: &Avance) 
         Some(("quilt", v)) => (Loader::Quilt, v),
         _ => (Loader::Vanilla, ""),
     };
-    let a_mano = m["files"].as_array().into_iter().flatten().filter_map(|f| Some(format!("https://www.curseforge.com/projects/{}", f["projectID"].as_u64()?))).collect();
+    let a_mano = a_mano(&mut z, &m);
     let p = perfiles::crear(r, nombre(&m["name"], archivo).as_str(), mc, loader, lv)?;
     let carpeta = m["overrides"].as_str().unwrap_or("overrides").to_owned();
     let hecho = perfiles::carpeta_juego(r, &p.id).and_then(|c| sacar(&mut z, &carpeta, &c, &mut 0));
@@ -80,7 +108,7 @@ fn nombre(v: &Value, archivo: &Path) -> String {
     n.chars().take(60).collect()
 }
 
-fn cerrar(r: &Rutas, p: Perfil, hecho: Res<Vec<String>>) -> Res<Abierto> {
+fn cerrar(r: &Rutas, p: Perfil, hecho: Res<Vec<AMano>>) -> Res<Abierto> {
     match hecho {
         Ok(a_mano) => Ok(Abierto { perfil: p, a_mano }),
         Err(e) => {
@@ -88,6 +116,57 @@ fn cerrar(r: &Rutas, p: Perfil, hecho: Res<Vec<String>>) -> Res<Abierto> {
             Err(e)
         }
     }
+}
+
+/// Baja un modpack de Modrinth y lo arma en un perfil nuevo.
+pub async fn traer(d: &Descargador, r: &Rutas, proyecto: &str, version: Option<&str>, avance: &Avance) -> Res<Abierto> {
+    avance.etapa("paquete", "");
+    let v = match version {
+        Some(id) => modrinth::version(d, id).await?,
+        None => modrinth::mejor(modrinth::versiones(d, proyecto, modrinth::Clase::Paquete, None).await?).ok_or_else(|| Falla::nueva("no_existe"))?,
+    };
+    modrinth::sano(&v.id)?;
+    let f = modrinth::principal(&v)?;
+    let espera = r.temporal().join("paquetes").join(&v.id);
+    let a = Archivo { url: f.url.clone(), destino: espera.join("paquete.mrpack"), sha1: f.hashes.get("sha1").cloned(), sha512: f.hashes.get("sha512").cloned(), tam: Some(f.size) };
+    d.uno(&a, avance).await?;
+    let hecho = abrir(d, r, &a.destino, avance).await;
+    let _ = std::fs::remove_dir_all(espera);
+    let mut hecho = hecho?;
+    // Adentro del archivo, muchos autores ponen la versión donde va el nombre.
+    if let Some(x) = modrinth::proyectos(d, &[proyecto.to_owned()]).await.ok().and_then(|v| v.into_iter().next()) {
+        hecho.perfil.nombre = x.title.chars().take(60).collect();
+        perfiles::guardar(r, &hecho.perfil)?;
+    }
+    Ok(hecho)
+}
+
+/// Deja un servidor de Modrinth listo para entrar. Si pide un modpack arma un perfil con eso; si no, usa el perfil elegido cuando su versión sirve.
+pub async fn traer_servidor(d: &Descargador, r: &Rutas, proyecto: &str, elegido: Option<&str>, avance: &Avance) -> Res<Abierto> {
+    use modrinth::Pide;
+    avance.etapa("paquete", "");
+    let (nombre, s) = modrinth::servidor(d, proyecto).await?;
+    let actual = elegido.and_then(|id| perfiles::leer(r, id).ok()).filter(|p| p.loader == Loader::Vanilla);
+    let hecho = match &s.content {
+        Some(Pide::Modpack { project_id, version_id }) => traer(d, r, project_id, version_id.as_deref(), avance).await?,
+        Some(Pide::Vanilla { supported_game_versions, recommended_game_version }) => {
+            let sirve = actual.filter(|p| supported_game_versions.contains(&p.mc));
+            let mc = recommended_game_version.clone().or_else(|| supported_game_versions.last().cloned());
+            let perfil = match (sirve, mc) {
+                (Some(p), _) => p,
+                (None, Some(mc)) => perfiles::crear(r, &nombre.chars().take(60).collect::<String>(), &mc, Loader::Vanilla, "")?,
+                _ => return Err(Falla::nueva("servidor_sin_direccion")),
+            };
+            Abierto { perfil, a_mano: vec![] }
+        }
+        _ => return Err(Falla::nueva("servidor_sin_direccion")),
+    };
+    let juego = perfiles::carpeta_juego(r, &hecho.perfil.id)?;
+    // Muchos modpacks de servidores ya traen la dirección puesta.
+    if !crate::servidores::listar(&juego).unwrap_or_default().iter().any(|x| x.direccion.eq_ignore_ascii_case(s.address.trim())) {
+        crate::servidores::agregar(&juego, &nombre, s.address.trim())?;
+    }
+    Ok(hecho)
 }
 
 async fn armar_modrinth(d: &Descargador, r: &Rutas, p: &Perfil, i: &Value, z: &mut Zip, avance: &Avance) -> Res<()> {
@@ -105,6 +184,10 @@ async fn armar_modrinth(d: &Descargador, r: &Rutas, p: &Perfil, i: &Value, z: &m
             tam: f["fileSize"].as_u64(),
         });
     }
+    let total: u64 = lista.iter().filter_map(|a| a.tam).sum();
+    if crate::rendimiento::espacio_libre(&r.base).is_some_and(|l| l < total + (1 << 30)) {
+        return Err(Falla::nueva("disco_lleno"));
+    }
     avance.etapa("mods", "");
     d.todos(lista, avance).await?;
     let mut usado = 0;
@@ -112,6 +195,8 @@ async fn armar_modrinth(d: &Descargador, r: &Rutas, p: &Perfil, i: &Value, z: &m
         sacar(z, c, &juego, &mut usado)?;
     }
     modrinth::reconocer(d, r, &p.id).await?;
+    // Solo agrega nombres e íconos: el paquete ya quedó completo sin esto.
+    let _ = contenido::reconocer(d, r, &p.id).await;
     Ok(())
 }
 

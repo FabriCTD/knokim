@@ -4,7 +4,7 @@ import { avisar, llano, todos, uno } from './dom.ts';
 import { Lista } from './lista.ts';
 import { type Hallazgo, type Mod, type Novedad, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
 import { cifra, limpiar, t } from './textos.ts';
-import { ICONOS, dibujo, version } from './vista.ts';
+import { ICONOS, clases, dibujo, version } from './vista.ts';
 
 type Lado = 'instalados' | 'modrinth';
 
@@ -60,7 +60,7 @@ export class PantallaMods {
   private verFicha(proyecto: string, archivo?: string): void {
     const atras = [...this.caja.children] as HTMLElement[];
     const volverA = document.activeElement as HTMLElement | null;
-    this.ficha = new FichaMod(this.caja, this.perfil!.id, {
+    this.ficha = new FichaMod(this.caja, this.perfil!.id, 'mod', {
       instalado: (pr) => this.mods.find((m) => m.origen?.proyecto === pr),
       instalar: (pr, v) => this.instalar(pr, v),
       cerrar: () => {
@@ -76,8 +76,8 @@ export class PantallaMods {
 
   /** Devuelve si había una ficha para cerrar. */
   volver(): boolean {
-    const habia = !!this.ficha;
-    this.ficha?.volver();
+    const habia = !!this.caja.querySelector('.ficha') && !!this.ficha;
+    if (habia) this.ficha!.volver();
     return habia;
   }
 
@@ -108,7 +108,7 @@ export class PantallaMods {
     this.ficha = undefined;
     this.texto = '';
     const vanilla = p.loader === 'vanilla';
-    this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('mods')}</h1><p>${limpiar(p.nombre)}, ${version(p)}</p></div>
+    this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('mods')}</h1><p>${limpiar(p.nombre)}, ${version(p)}</p>${clases('mod')}</div>
       ${vanilla ? `<p class="vacio">${t('vanilla_sin_mods')}</p>` : `<div class="mandos"><div class="lados" role="tablist"><button role="tab" data-lado="instalados" aria-selected="${lado === 'instalados'}">${t('instalados')} <small></small></button><button role="tab" data-lado="modrinth" aria-selected="${lado === 'modrinth'}">${t('en_modrinth')}</button></div>
       <label class="campo">${ICONOS.buscar}<input type="text" data-filtro autocomplete="off" spellcheck="false" placeholder="${lado === 'instalados' ? t('filtrar_mods') : t('buscar_modrinth', { v: version(p) })}" aria-label="${t('buscar')}"></label></div>
       <p class="nota" role="status"></p><div class="hojas"></div>`}`;
@@ -143,7 +143,7 @@ export class PantallaMods {
     this.buscando = true;
     if (!desde) this.nota(t('cargando'));
     try {
-      const r = await pedir('buscar_mods', { perfil: p.id, texto, desde });
+      const r = await pedir('buscar_mods', { perfil: p.id, clase: 'mod', texto, desde });
       if (texto !== this.texto || this.lado !== 'modrinth' || this.perfil !== p) return;
       this.hallazgos = desde ? [...this.hallazgos, ...r.hits] : r.hits;
       this.total = r.total_hits;

@@ -5,8 +5,10 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { type Bloque, type Config, type Llave, INICIAL, colorDe, completar, encima, legible } from './config.ts';
 import { avisar, llano, todos, traducir, uno } from './dom.ts';
 import { type Avance, type Falla, type Novedad, type Panorama, type Servidor, type CuentaVista, type Espacio, type Tarjeta, explicar, imagen, pedir } from './nucleo.ts';
-import { instalarConPlan } from './dialogo.ts';
+import { type Gustos, instalarConPlan } from './dialogo.ts';
+import { type Cual, PantallaContenido } from './pantalla-contenido.ts';
 import { PantallaMods } from './pantalla-mods.ts';
+import { PantallaPaquetes } from './pantalla-paquetes.ts';
 import { PantallaCrear, PantallaPerfil } from './pantalla-perfil.ts';
 import { PantallaTraer } from './pantalla-traer.ts';
 import { prepararSelector } from './selector-color.ts';
@@ -275,7 +277,7 @@ function elegir(i: number): void {
     pintarPerfil();
     pintarFondo(lugar(uno(`[data-perfil="${n}"]`)));
   }
-  if (donde === 'mods') ir('mods');
+  if (donde === 'mods') verClase(clase);
   else if (donde !== 'inicio') ir('inicio');
 }
 
@@ -343,7 +345,7 @@ async function actualizarMods(): Promise<void> {
   b.textContent = t('mirando');
   try {
     // Todos juntos: uno nuevo puede necesitar que otro también suba.
-    const n = await instalarConPlan(p.id, lista.map((x) => ({ proyecto: x.proyecto, version: x.version })), { solas: config.dependencias === 'solas', opcionales: false });
+    const n = await instalarConPlan(p.id, lista.map((x) => ({ proyecto: x.proyecto, version: x.version })), { ...gustos(), opcionales: false });
     if (n === null) return pintarMods();
     avisar(t('puestos', { n }));
     nuevos.delete(p.id);
@@ -356,15 +358,26 @@ async function actualizarMods(): Promise<void> {
 
 /* Pantallas */
 
+const gustos = (): Gustos => ({ solas: config.dependencias === 'solas', opcionales: usa('opcionales'), loader: (id) => perfiles.find((p) => p.id === id)?.loader ?? 'vanilla' });
+let clase: 'mod' | Cual = 'mod';
 const pantallaMods = new PantallaMods(pagina, (p) => nuevos.get(p), async () => {
   const p = actual();
   if (p) nuevos.delete(p.id);
   await recargar();
-}, () => ({ solas: config.dependencias === 'solas', opcionales: usa('opcionales') }));
+}, gustos);
+const pantallaContenido = new PantallaContenido(pagina, async () => {
+  const p = actual();
+  if (p) nuevos.delete(p.id);
+  await recargar();
+}, gustos);
 const pantallaCrear = new PantallaCrear(pagina, async (id) => {
   await recargar(id);
   ir('inicio');
 });
+const pantallaPaquetes = new PantallaPaquetes(pagina, async (id) => {
+  await recargar(id);
+  ir('inicio');
+}, () => actual()?.id ?? '');
 const pantallaPerfil = new PantallaPerfil(pagina, (id) => recargar(id), () => ir('inicio'));
 
 const pantallaTraer = new PantallaTraer(
@@ -376,6 +389,21 @@ const pantallaTraer = new PantallaTraer(
   () => ir('crear'),
 );
 
+function verClase(c: typeof clase): void {
+  const p = actual();
+  clase = c;
+  if (!p) ir('crear');
+  else if (c === 'mod') void pantallaMods.abrir(p, 'instalados');
+  else void pantallaContenido.abrir(p, c);
+}
+
+pagina.addEventListener('click', (e) => {
+  const d = (e.target as Element).closest<HTMLElement>('[data-clase], [data-origen]')?.dataset;
+  if (d?.['clase']) verClase(d['clase'] as typeof clase);
+  else if (d?.['origen'] === 'paquete' || d?.['origen'] === 'servidor') pantallaPaquetes.abrir(d['origen']);
+  else if (d?.['origen']) ir(d['origen'] === 'otro' ? 'traer' : 'crear');
+});
+
 function ir(a: Pagina | 'buscar-mods'): void {
   if (fase !== 'quieto') return;
   cerrarGlobo();
@@ -384,6 +412,7 @@ function ir(a: Pagina | 'buscar-mods'): void {
   const va: Pagina = a === 'buscar-mods' ? 'mods' : a;
   if (!p && (va === 'mods' || va === 'perfil')) return ir('crear');
   donde = va;
+  clase = 'mod';
   pagina.hidden = va === 'inicio';
   app.toggleAttribute('data-pagina', va !== 'inicio');
   uno('.frente').toggleAttribute('inert', va !== 'inicio');
@@ -1118,7 +1147,8 @@ addEventListener('keydown', (e) => {
     else if (!globo.hidden) cerrarGlobo();
     else if (!pregunta.hidden) cerrarPregunta();
     else if (modo === 'ajustes') cerrarConfig();
-    else if (donde === 'mods' && pantallaMods.volver()) return;
+    else if (donde === 'mods' && (pantallaMods.volver() || pantallaContenido.volver())) return;
+    else if (donde === 'crear' && pantallaPaquetes.volver()) return;
     else if (donde !== 'inicio') ir('inicio');
     return;
   }
@@ -1143,11 +1173,17 @@ void getCurrentWebview().onDragDropEvent(async ({ payload }) => {
   telon.hidden = payload.type !== 'enter' || !p || modo !== 'uso' || fase !== 'quieto';
   if (payload.type !== 'drop' || !p || modo !== 'uso' || fase !== 'quieto') return;
   try {
-    const n = await pedir('soltar', { perfil: p.id, archivos: payload.paths });
-    avisar(n ? t('se_agregaron', { n }) : t('nada_agregado'));
+    const mundo = donde === 'mods' && clase === 'datos' ? pantallaContenido.mundo : '';
+    const { puestos: n, paquete, sin_mundo } = await pedir('soltar', { perfil: p.id, archivos: payload.paths, mundo });
+    if (n || !paquete) avisar(n ? t('se_agregaron', { n }) : t(sin_mundo ? 'datapack_sin_mundo' : 'nada_agregado'));
+    if (paquete) {
+      ir('crear');
+      pantallaPaquetes.abrir();
+      return await pantallaPaquetes.traer({ archivo: paquete });
+    }
     nuevos.delete(p.id);
     await recargar(p.id);
-    if (donde === 'mods') await pantallaMods.recargar();
+    if (donde === 'mods') await (clase === 'mod' ? pantallaMods : pantallaContenido).recargar();
   } catch (e) {
     avisar(explicar(e));
   }

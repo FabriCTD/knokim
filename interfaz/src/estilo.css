@@ -311,8 +311,24 @@ aside, .abajo, .frente, header { will-change: auto; }
 [data-pagina] .launcher header .buscar:hover { background: var(--alto); }
 [data-pagina] kbd { background: var(--alto); }
 .pagina-alto { flex: none; display: flex; align-items: baseline; gap: 18px; margin-bottom: 18px; }
-.pagina-alto h1 { font-size: clamp(44px, 4.6vw, 72px); overflow-wrap: anywhere; }
+.pagina-alto h1 { flex: none; max-width: 100%; font-size: clamp(44px, 4.6vw, 72px); overflow-wrap: anywhere; }
 .pagina-alto p { font-size: 16px; color: var(--bajo); }
+.clases { display: flex; gap: 4px; margin-left: auto; align-self: center; padding: 4px; border-radius: 6px; background: var(--alto); }
+.clases button { min-height: 44px; padding: 0 16px; border-radius: 4px; font-size: 15px; font-weight: 600; color: var(--bajo); white-space: nowrap; transition: color .15s, background-color .15s; }
+.clases button:hover { color: var(--texto); }
+.clases [aria-selected='true'] { background: var(--mas-alto); color: var(--texto); }
+.contenido { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.aviso-shaders:not([hidden]) { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 12px; padding: 8px 14px; min-height: 60px; border-radius: 4px; background: var(--alto); font-size: 15px; }
+.calidad { flex: none; display: flex; align-items: center; gap: 10px; color: var(--bajo); font-size: 14px; }
+.calidad select { min-height: 44px; max-width: 170px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--mas-alto); color: var(--texto); font: inherit; font-weight: 600; }
+.calidad option { background: var(--panel); color: var(--texto); }
+.hoja .solo:disabled { opacity: .25; }
+.paquete-va { flex: none; display: flex; align-items: center; gap: 20px; margin: 10px 0 22px; padding: 14px 18px; border-radius: 6px; background: var(--alto); z-index: 2; }
+.paquete-va > div { flex: 1; min-width: 0; }
+.paquete-va p { margin: 2px 0 10px; color: var(--bajo); font-size: 14px; font-variant-numeric: tabular-nums; }
+.paquete-va span { display: block; height: 6px; border-radius: 3px; background: var(--base); overflow: hidden; }
+.paquete-va i { display: block; height: 100%; background: var(--acento); transform: scaleX(0); transform-origin: left; transition: transform .2s linear; }
+.contenido > [inert]:not(.ficha) { opacity: .4; }
 .mandos { flex: none; display: flex; align-items: center; gap: 22px; }
 .lados { display: flex; gap: 18px; }
 .lados button { height: 44px; font-size: 16px; font-weight: 600; color: var(--bajo); box-shadow: inset 0 0 var(--claro); transition: color .15s, box-shadow .3s var(--sale); }

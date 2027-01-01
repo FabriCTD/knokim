@@ -1,14 +1,16 @@
 use crate::{Knokim, partida};
 use knokim_nucleo::{
     Falla, Res,
+    contenido::{self, Contenido},
     cuentas::Vista,
     descargas::Avance,
     importar::{self, Eleccion, Propuesta},
     loaders::{self, Loader},
     mods::{self, Mod},
-    modrinth::{self, Completo, Hallazgos, Novedad},
+    modrinth::{self, Clase, Completo, Hallazgos, Novedad},
     plan::{self, Pedido, Plan},
     mundos::{self, Mundo},
+    paquetes::{self, Abierto},
     perfiles::{self, Perfil},
     rendimiento,
     servidores::{self, Estado, Servidor},
@@ -151,13 +153,92 @@ pub fn quitar_mod(k: K<'_>, perfil: String, archivo: String) -> Res<()> {
 }
 
 #[tauri::command]
-pub async fn buscar_mods(k: K<'_>, perfil: String, texto: String, desde: u32) -> Res<Hallazgos> {
-    modrinth::buscar(&k.descargador, &texto, &perfiles::leer(&k.rutas, &perfil)?, desde).await
+pub async fn buscar_mods(k: K<'_>, perfil: String, clase: Clase, texto: String, desde: u32) -> Res<Hallazgos> {
+    modrinth::buscar(&k.descargador, &texto, clase, para(&k, &perfil)?.as_ref(), desde).await
 }
 
 #[tauri::command]
-pub async fn ver_mod(k: K<'_>, perfil: String, proyecto: String) -> Res<Completo> {
-    modrinth::completo(&k.descargador, &k.rutas, &perfil, &proyecto).await
+pub async fn ver_mod(k: K<'_>, perfil: String, clase: Clase, proyecto: String) -> Res<Completo> {
+    modrinth::completo(&k.descargador, &proyecto, clase, para(&k, &perfil)?.as_ref()).await
+}
+
+/// Los modpacks se miran sin ningún perfil elegido.
+fn para(k: &Knokim, perfil: &str) -> Res<Option<Perfil>> {
+    if perfil.is_empty() { Ok(None) } else { perfiles::leer(&k.rutas, perfil).map(Some) }
+}
+
+#[tauri::command]
+pub async fn listar_contenido(k: K<'_>, perfil: String, clase: Clase, mundo: String) -> Res<Contenido> {
+    let r = k.rutas.clone();
+    aparte(move || contenido::listar(&r, &perfil, clase, &mundo)).await
+}
+
+#[tauri::command]
+pub async fn instalar_contenido(k: K<'_>, perfil: String, clase: Clase, mundo: String, proyecto: String, version: Option<String>) -> Res<String> {
+    k.libre(&perfil)?;
+    contenido::instalar(&k.descargador, &k.rutas, &perfil, clase, &mundo, &proyecto, version.as_deref(), &Avance::default()).await
+}
+
+#[tauri::command]
+pub fn ordenar_contenido(k: K<'_>, perfil: String, clase: Clase, mundo: String, puestas: Vec<String>) -> Res<()> {
+    k.libre(&perfil)?;
+    contenido::ordenar(&k.rutas, &perfil, clase, &mundo, &puestas)
+}
+
+#[tauri::command]
+pub async fn quitar_contenido(k: K<'_>, perfil: String, clase: Clase, mundo: String, archivo: String) -> Res<()> {
+    k.libre(&perfil)?;
+    let r = k.rutas.clone();
+    aparte(move || contenido::quitar(&r, &perfil, clase, &mundo, &archivo)).await
+}
+
+#[tauri::command]
+pub fn calidad_shader(k: K<'_>, perfil: String, archivo: String, calidad: Option<String>) -> Res<()> {
+    k.libre(&perfil)?;
+    contenido::poner_calidad(&k.rutas, &perfil, &archivo, calidad.as_deref())
+}
+
+/// Un modpack de Modrinth o un archivo de la compu. Siempre arma un perfil nuevo: nunca toca los que ya están.
+#[tauri::command]
+pub async fn traer_paquete(app: AppHandle, k: K<'_>, proyecto: String, version: Option<String>, archivo: Option<PathBuf>) -> Res<Abierto> {
+    con_avance(&app, &k, async |avance| match archivo {
+        Some(a) => paquetes::abrir(&k.descargador, &k.rutas, &a, &avance).await,
+        None => paquetes::traer(&k.descargador, &k.rutas, &proyecto, version.as_deref(), &avance).await,
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn traer_servidor(app: AppHandle, k: K<'_>, proyecto: String, perfil: String) -> Res<Abierto> {
+    if !perfil.is_empty() {
+        k.libre(&perfil)?;
+    }
+    con_avance(&app, &k, async |avance| paquetes::traer_servidor(&k.descargador, &k.rutas, &proyecto, (!perfil.is_empty()).then_some(perfil.as_str()), &avance).await).await
+}
+
+/// De a una copia grande a la vez, contando cómo va.
+async fn con_avance<T>(app: &AppHandle, k: &Knokim, hacer: impl AsyncFnOnce(Arc<Avance>) -> Res<T>) -> Res<T> {
+    let avance = Arc::new(Avance::default());
+    {
+        let mut t = k.trayendo.lock().unwrap();
+        if t.is_some() {
+            return Err(Falla::nueva("ya_trayendo"));
+        }
+        *t = Some(avance.clone());
+    }
+    let reloj = {
+        let (app, avance) = (app.clone(), avance.clone());
+        tauri::async_runtime::spawn(async move {
+            loop {
+                let _ = app.emit("avance_traer", avance.foto());
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        })
+    };
+    let hecho = hacer(avance).await;
+    reloj.abort();
+    *k.trayendo.lock().unwrap() = None;
+    hecho
 }
 
 #[tauri::command]
@@ -166,9 +247,9 @@ pub async fn planear_mods(k: K<'_>, perfil: String, pedidos: Vec<Pedido>, apagar
 }
 
 #[tauri::command]
-pub async fn aplicar_plan(k: K<'_>, perfil: String, versiones: Vec<String>, apagar: Vec<String>, dormidos: Vec<String>) -> Res<Vec<String>> {
+pub async fn aplicar_plan(k: K<'_>, perfil: String, versiones: Vec<String>, apagar: Vec<String>, dormidos: Vec<String>, loader: Option<String>) -> Res<Vec<String>> {
     k.libre(&perfil)?;
-    plan::aplicar(&k.descargador, &k.rutas, &perfil, &versiones, &apagar, &dormidos, &Avance::default()).await
+    plan::aplicar(&k.descargador, &k.rutas, &perfil, &versiones, &apagar, &dormidos, loader.as_deref(), &Avance::default()).await
 }
 
 #[tauri::command]
@@ -191,20 +272,39 @@ pub async fn novedades(k: K<'_>, perfil: String) -> Res<Vec<Novedad>> {
     modrinth::novedades(&k.descargador, &k.rutas, &perfil).await
 }
 
-/// Mods y mundos soltados arriba de la ventana.
+#[derive(Default, Serialize)]
+pub struct Soltado {
+    puestos: usize,
+    /// Un modpack arma un perfil nuevo: eso lo sigue la interfaz, que muestra cómo va.
+    paquete: Option<PathBuf>,
+    /// Había un datapack y no se sabe para qué mundo.
+    sin_mundo: bool,
+}
+
+/// Lo que se suelta arriba de la ventana o se elige de la compu: cada archivo va a su lugar por lo que tiene adentro.
 #[tauri::command]
-pub async fn soltar(k: K<'_>, perfil: String, archivos: Vec<PathBuf>) -> Res<usize> {
+pub async fn soltar(k: K<'_>, perfil: String, archivos: Vec<PathBuf>, mundo: String) -> Res<Soltado> {
     k.libre(&perfil)?;
-    let c = perfiles::carpeta(&k.rutas, &perfil)?;
+    let (c, r, id) = (perfiles::carpeta(&k.rutas, &perfil)?, k.rutas.clone(), perfil.clone());
     let n = aparte(move || {
-        let mut n = 0;
+        let mut n = Soltado::default();
         for a in archivos {
             let nombre = a.file_name().unwrap_or_default().to_string_lossy().into_owned();
             if mods::es_mod(&nombre) {
                 mods::leer_ficha(&a)?;
                 std::fs::create_dir_all(c.join("juego").join("mods"))?;
                 std::fs::copy(&a, mods::ruta(&c, &nombre)?)?;
-                n += 1;
+                n.puestos += 1;
+                continue;
+            }
+            match contenido::que_es(&a) {
+                Some(Clase::Paquete) => n.paquete = Some(a),
+                Some(Clase::Datos) if mundo.is_empty() => n.sin_mundo = true,
+                Some(c) => {
+                    contenido::sumar(&r, &id, c, &mundo, &a)?;
+                    n.puestos += 1;
+                }
+                None => {}
             }
         }
         Ok(n)
@@ -212,6 +312,7 @@ pub async fn soltar(k: K<'_>, perfil: String, archivos: Vec<PathBuf>) -> Res<usi
     .await?;
     // Sin internet igual quedan puestos: solo falta saber de dónde vienen.
     let _ = modrinth::reconocer(&k.descargador, &k.rutas, &perfil).await;
+    let _ = contenido::reconocer(&k.descargador, &k.rutas, &perfil).await;
     Ok(n)
 }
 
@@ -283,28 +384,8 @@ pub async fn mirar_otros(k: K<'_>) -> Res<Vec<Propuesta>> {
 
 #[tauri::command]
 pub async fn traer(app: AppHandle, k: K<'_>, elecciones: Vec<Eleccion>) -> Res<Vec<Perfil>> {
-    let avance = Arc::new(Avance::default());
-    {
-        let mut t = k.trayendo.lock().unwrap();
-        if t.is_some() {
-            return Err(Falla::nueva("ya_trayendo"));
-        }
-        *t = Some(avance.clone());
-    }
-    let reloj = {
-        let avance = avance.clone();
-        tauri::async_runtime::spawn(async move {
-            loop {
-                let _ = app.emit("avance_traer", avance.foto());
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
-        })
-    };
     let (r, v) = (k.rutas.clone(), k.propuestas.lock().unwrap().clone());
-    let hecho = aparte(move || importar::traer(&r, &v, &elecciones, &avance)).await;
-    reloj.abort();
-    *k.trayendo.lock().unwrap() = None;
-    hecho
+    con_avance(&app, &k, async |avance| aparte(move || importar::traer(&r, &v, &elecciones, &avance)).await).await
 }
 
 #[tauri::command]

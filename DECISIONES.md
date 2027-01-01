@@ -26,3 +26,11 @@
 | 31/12/2026 | Un mod en "No actualizar" no lo cambia nadie, ni el plan de otro | Lo pidió la persona |
 | 31/12/2026 | Apagar o quitar un mod avisa si otros lo necesitan | Es la causa más común de que el juego no abra |
 | 31/12/2026 | En la descripción de un mod solo se ven imágenes de Modrinth, y los enlaces se abren en el navegador | El texto lo escribe cualquiera; una imagen de otro sitio le avisa a ese sitio quién la mira |
+| 31/12/2026 | Lo que da Modrinth se instala entero desde el launcher: mods, modpacks, texturas, shaders, datapacks y servidores. Los plugins quedan afuera | Lo pidió Fabri. Los plugins son para quien arma un servidor: el juego no los usa |
+| 31/12/2026 | Un servidor o un modpack arma su propio perfil | No se mezcla con los mods que ya tenías |
+| 31/12/2026 | Los datapacks se ponen en un mundo elegido, no en el perfil | Así funciona Minecraft: van adentro de cada mundo |
+| 31/12/2026 | Texturas y shaders se anotan en los archivos del propio juego | Dentro de Minecraft se ve la misma elección, y cambiarla ahí también vale |
+| 31/12/2026 | Qué texturas son de otra versión se calcula al abrir el juego | Si una compatible figura como incompatible, Minecraft no la carga esa vez |
+| 31/12/2026 | En Quilt, la compatibilidad se mira contra la versión de Fabric que Quilt dice ser | Los mods piden Fabric. Con la versión de Quilt, el juego cerraba con un error |
+| 31/12/2026 | La ventana de Minecraft termina en " - Knokim" y se repone cada segundo | Lo pidió Fabri. El juego reescribe el título al entrar a un mundo |
+| 31/12/2026 | CurseForge queda para cuando haya clave de la API; mientras, sus modpacks se abren desde el `.zip` con la lista de lo que falta bajar | La clave la tiene que sacar Fabri con su cuenta. Nunca va en el código |

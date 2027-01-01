@@ -122,7 +122,7 @@ pub async fn proponer(d: &Descargador, r: &Rutas, perfil: &str) -> Res<Vec<Cambi
             if ids.contains(id) || (id == "sodium" && (ids.contains("embeddium") || ids.contains("rubidium"))) {
                 continue;
             }
-            match modrinth::versiones(d, proyecto, &p).await {
+            match modrinth::versiones(d, proyecto, modrinth::Clase::Mod, Some(&p)).await {
                 Ok(x) if x.iter().any(|x| x.version_type == "release") => v.push(Cambio::Mod { proyecto: proyecto.into(), nombre: nombre.into() }),
                 Err(e) if e.codigo == "sin_internet" => break,
                 _ => {}

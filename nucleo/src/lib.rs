@@ -2,6 +2,7 @@
 
 pub mod arreglos;
 pub mod compartir;
+pub mod contenido;
 pub mod cuentas;
 pub mod descargas;
 pub mod diagnostico;

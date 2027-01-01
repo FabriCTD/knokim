@@ -1,5 +1,6 @@
 /** La interfaz del launcher, tal cual, con un núcleo de mentira: acá no se descarga ni se abre nada. */
 import { paisaje } from '@knokim/paisaje.ts';
+import contenido from './contenido.json';
 import mods from './mods.json';
 import { datos } from './datos.ts';
 
@@ -8,6 +9,12 @@ type Llamada = (x: { event: string; id: number; payload: unknown }) => void;
 
 const idioma = new URLSearchParams(location.search).get('i') === 'en' ? 'en' : 'es';
 const { perfiles, instalados, propuestas, cuenta } = datos(idioma);
+type Cual = 'recurso' | 'shader' | 'datos';
+const catalogo = { mod: mods, ...contenido };
+const todo = Object.values(catalogo).flat();
+const lista = (d: Pedido): typeof mods => catalogo[String(d['clase'] ?? 'mod') as keyof typeof catalogo];
+const pieza = (m: (typeof mods)[number], activo: boolean): Record<string, unknown> => ({ archivo: `${m.slug}.zip`, nombre: m.title, detalle: m.description, activo, tam: 2.4e6, origen: { proyecto: m.project_id, version: m.project_id, numero: '', nombre: m.title, icono: m.icon_url }, calidades: [], calidad: null });
+const puestas: Record<Cual, Record<string, unknown>[]> = { recurso: [pieza(contenido.recurso[0]!, true), pieza(contenido.recurso[1]!, false)], shader: [pieza(contenido.shader[0]!, true)], datos: [pieza(contenido.datos[0]!, true)] };
 const llamadas = new Map<number, Llamada>();
 const oyentes = new Map<string, number[]>();
 let cuantas = 0;
@@ -27,6 +34,19 @@ async function jugar(perfil: string): Promise<void> {
     await esperar(70);
   }
   if (mia === partida) emitir('juego', { estado: 'abierto', perfil });
+}
+
+let armado = 0;
+async function armar(m: (typeof mods)[number], servidor: boolean): Promise<unknown> {
+  const mio = ++armado;
+  for (let i = 0; i <= 20; i++) {
+    emitir('avance_traer', { etapa: 'mods', detalle: '', hechos: i * 4e6, total: 8e7, esperando: false });
+    await esperar(70);
+    if (mio !== armado) throw { codigo: 'cancelado', datos: {}, causa: '' };
+  }
+  const p = { ...perfiles[0]!, id: `nuevo-${perfiles.length}`, nombre: m.title, jugado: null, segundos: 0, mundos: [], servidores: servidor ? [{ nombre: m.title, direccion: `${m.slug}.example`, icono: '' }] : [], mods: 0 };
+  perfiles.unshift(p);
+  return { perfil: p, a_mano: [] };
 }
 
 const ordenes: Record<string, (d: Pedido) => unknown> = {
@@ -68,7 +88,7 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
   quitar_mod: (d) => void instalados.splice(instalados.findIndex((x) => x.archivo === d['archivo']), 1),
   buscar_mods: (d) => {
     const busca = String(d['texto']).toLowerCase();
-    const hits = mods.filter((m) => `${m.title} ${m.description}`.toLowerCase().includes(busca));
+    const hits = lista(d).filter((m) => `${m.title} ${m.description}`.toLowerCase().includes(busca));
     return { hits: d['desde'] ? [] : hits, total_hits: hits.length };
   },
   planear_mods: async (d) => {
@@ -77,15 +97,15 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
       const m = mods.find((x) => x.project_id === proyecto)!;
       return { proyecto, version: proyecto, nombre: m.title, icono: m.icon_url, numero: '1.0', antes: null, tam: 1.2e6, motivo: 'pedido', por: null, dormido: false };
     });
-    return { pasos, opcionales: [], choques: [] };
+    return { pasos, opcionales: [], choques: [], loader: null };
   },
   ver_mod: async (d) => {
     await esperar(250);
-    const m = mods.find((x) => x.project_id === d['proyecto'])!;
+    const m = todo.find((x) => x.project_id === d['proyecto'])!;
     return {
       proyecto: { id: m.project_id, slug: m.slug, title: m.title, description: m.description, body: m.description, icon_url: m.icon_url, downloads: m.downloads, updated: '', license: null, source_url: null, issues_url: null, wiki_url: null, discord_url: null, gallery: [] },
       autores: [m.author],
-      versiones: [{ id: m.project_id, version_number: '1.0', version_type: 'release', changelog: null, date_published: '2026-12-01T00:00:00Z', files: [{ primary: true, size: 1.2e6 }] }],
+      versiones: [{ id: m.project_id, version_number: '1.0', version_type: 'release', game_versions: ['1.21.1'], loaders: [], changelog: null, date_published: '2026-12-01T00:00:00Z', files: [{ primary: true, size: 1.2e6 }] }],
       dependencias: [],
     };
   },
@@ -97,7 +117,26 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
     return [m.title];
   },
   novedades: () => [],
-  soltar: () => 0,
+  soltar: () => ({ puestos: 0, paquete: null, sin_mundo: false }),
+  listar_contenido: (d) => ({ piezas: puestas[d['clase'] as Cual], falta: null }),
+  instalar_contenido: async (d) => {
+    await esperar(600);
+    const m = lista(d).find((x) => x.project_id === d['proyecto'])!;
+    const suyas = puestas[d['clase'] as Cual];
+    if (d['clase'] === 'shader') for (const x of suyas) x['activo'] = false;
+    suyas.unshift(pieza(m, true));
+  },
+  ordenar_contenido: (d) => {
+    const van = d['puestas'] as string[];
+    const lugar = (x: Record<string, unknown>): number => (van.indexOf(String(x['archivo'])) + 1 || Infinity);
+    for (const x of puestas[d['clase'] as Cual]) x['activo'] = van.includes(String(x['archivo']));
+    puestas[d['clase'] as Cual].sort((a, b) => lugar(a) - lugar(b));
+  },
+  quitar_contenido: (d) => void (puestas[d['clase'] as Cual] = puestas[d['clase'] as Cual].filter((x) => x['archivo'] !== d['archivo'])),
+  calidad_shader: () => null,
+  traer_paquete: (d) => armar(contenido.paquete.find((x) => x.project_id === d['proyecto']) ?? contenido.paquete[0]!, false),
+  traer_servidor: (d) => armar(contenido.servidor.find((x) => x.project_id === d['proyecto'])!, true),
+  cancelar_traer: () => void armado++,
   consultar_servidor: async () => (await esperar(500), { gente: 7, tope: 20, version: '1.21.1', ping_ms: 24, icono: '' }),
   agregar_servidor: (d) => void de(d).servidores.push({ nombre: String(d['nombre'] || d['direccion']), direccion: String(d['direccion']), icono: '' }),
   quitar_servidor: (d) => void (de(d).servidores = de(d).servidores.filter((s) => s.direccion !== d['direccion'])),
@@ -110,6 +149,7 @@ const ordenes: Record<string, (d: Pedido) => unknown> = {
 
 const icono = (slug: string): string => mods.find((m) => m.slug === slug)?.icon_url ?? '';
 function imagen(tipo: string, [de = '', cual = '']: string[]): string {
+  if (tipo === 'recurso') return todo.find((m) => `${m.slug}.zip` === cual)?.icon_url ?? '';
   if (tipo === 'mod') return icono(cual.replace('.jar', ''));
   if (tipo === 'foto') return paisaje(de, 1280);
   if (tipo === 'mundo') return paisaje(cual, 160);

@@ -68,7 +68,8 @@ export const en: Textos = {
     ['Do I need to own Minecraft?', 'Yes. You sign in with the Microsoft account you bought it with. Without an account, Knokim won’t start the game.'],
     ['Does Knokim see my password?', 'No. You type it on Microsoft’s page. Knokim receives a permission to start the game, which is kept encrypted on your PC.'],
     ['Which versions does it run?', 'The ones Mojang publishes, including old ones and snapshots. Each profile can use Fabric, Forge, NeoForge or Quilt.'],
-    ['Does it have CurseForge mods?', 'Not yet. For now it searches Modrinth.'],
+    ['Does it have CurseForge mods?', 'It can’t search them yet. You can open a CurseForge modpack from its .zip file: Knokim builds the profile and shows you which mods to download by hand.'],
+    ['What else can I install from the launcher?', 'Modrinth modpacks, resource packs, shaders and data packs. Servers too: if one needs mods, Knokim builds the profile with them.'],
     ['Does it work on Mac or Linux?', 'No. Only on Windows 10 and 11.'],
     ['Why does Windows warn me when I install it?', 'Because the installer isn’t signed: the certificate is paid every year and Knokim charges nothing. The code is published so anyone can check it.'],
   ],
@@ -83,7 +84,7 @@ export const en: Textos = {
   priv_descripcion: 'What Knokim keeps on your PC, who it connects to and what this page does.',
   priv: [
     ['The launcher', ['It collects no statistics and sends your data to nobody at Knokim. There is no Knokim server to receive it.', 'Your account, profiles and worlds stay on your PC, in the Knokim folder inside AppData. The permission for your account is stored encrypted by Windows. Removing the account in settings deletes it.']],
-    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on. This page, to know if a new version of Knokim is out; you can turn that off in Settings, About.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
+    ['Who it connects to', ['Microsoft and Mojang, to sign in and download the game. Modrinth, to search and download mods, modpacks, resource packs, shaders, data packs and servers. Fabric, Quilt, Forge and NeoForge, when you create a profile that uses them. The servers you add, to show how many people are on. This page, to know if a new version of Knokim is out; you can turn that off in Settings, About.', 'Each of them sees your internet address, like any page you visit, and has its own privacy rules.']],
     ['This page', ['It uses no cookies and counts no visits. It is hosted on GitHub and the download comes from GitHub too. The mod icons in the demo come from Modrinth.']],
   ],
   priv_fecha: 'Updated on December 31, 2026.',

@@ -15,7 +15,8 @@ impl Rutas {
     /// `KNOKIM_DATOS` permite probar sin tocar los datos reales.
     pub fn del_sistema() -> Res<Self> {
         if let Some(p) = std::env::var_os("KNOKIM_DATOS") {
-            return Ok(Self::nuevas(p));
+            // Java arranca parado en la carpeta del perfil: una ruta relativa ahí apuntaría a otro lado.
+            return Ok(Self::nuevas(std::path::absolute(p)?));
         }
         let datos = std::env::var_os("APPDATA").ok_or_else(|| Falla::nueva("sin_carpeta"))?;
         Ok(Self::nuevas(Path::new(&datos).join("Knokim")))

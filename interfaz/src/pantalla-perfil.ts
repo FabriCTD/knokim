@@ -2,7 +2,7 @@ import { avisar, llano, uno } from './dom.ts';
 import { Lista } from './lista.ts';
 import { type Catalogo, type Loader, type Tarjeta, explicar, pedir } from './nucleo.ts';
 import { limpiar, t } from './textos.ts';
-import { NOMBRE_LOADER, opciones, version } from './vista.ts';
+import { NOMBRE_LOADER, opciones, origenes, version } from './vista.ts';
 
 let catalogo: Catalogo | undefined;
 
@@ -45,7 +45,7 @@ export class PantallaCrear {
 
   async abrir(): Promise<void> {
     this.busca = '';
-    this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('nuevo_titulo')}</h1><p>${t('nuevo_texto')}</p></div>
+    this.caja.innerHTML = `<div class="pagina-alto"><h1>${t('nuevo_titulo')}</h1><p>${t('nuevo_texto')}</p>${origenes('cero')}</div>
       <form class="crear"><div class="columna"><label class="grande">${t('nombre')}<input name="nombre" maxlength="60" autocomplete="off" spellcheck="false"></label>
       ${opciones(t('loader'), 'data-loader', this.loader, [['vanilla', t('ninguno')], ['fabric', 'Fabric'], ['neoforge', 'NeoForge'], ['forge', 'Forge'], ['quilt', 'Quilt']])}
       <p class="nota" role="status"></p><button class="tecla" type="submit" disabled>${t('crear')}</button></div>

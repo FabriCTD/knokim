@@ -18,6 +18,7 @@ export const ICONOS = {
   menos: trazo('<path d="M6 12h12"/>'),
   cuadro: trazo('<path d="M6.5 6.5h11v11h-11z"/>'),
   subir: trazo('<path d="m6 14 6-6 6 6"/>'),
+  baja: trazo('<path d="m6 10 6 6 6-6"/>'),
   agarre: trazo('<path d="M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1"/>'),
   cuenta: trazo('<path d="M7 4h10v9H7zM4 20.500v-3.500h16v3.500"/>'.replaceAll('500', '5')),
   borrar: trazo('<path d="M5 7h14M9.5 7V4.500h5V7M7 7v12.500h10V7"/>'.replaceAll('500', '5')),
@@ -63,6 +64,11 @@ export const HTML = `
 </div>
 <div class="soltar" hidden><p data-t="soltar_aca"></p></div>
 <div class="ventana"><button data-ventana="minimize" data-ta="minimizar">${ICONOS.menos}</button><button data-ventana="toggleMaximize" data-ta="agrandar">${ICONOS.cuadro}</button><button data-ventana="close" data-ta="cerrar">${ICONOS.cerrar}</button></div>`;
+
+const fichas = (atributo: string, actual: string, lista: [string, Clave][]): string =>
+  `<div class="clases" role="tablist">${lista.map(([v, n]) => `<button role="tab" ${atributo}="${v}" aria-selected="${v === actual}">${t(n)}</button>`).join('')}</div>`;
+export const clases = (actual: string): string => fichas('data-clase', actual, [['mod', 'mods'], ['recurso', 'recursos'], ['shader', 'shaders'], ['datos', 'datapacks']]);
+export const origenes = (actual: string): string => fichas('data-origen', actual, [['cero', 'de_cero'], ['paquete', 'modpack'], ['servidor', 'servidor'], ['otro', 'otro_launcher']]);
 
 export const NOMBRE_LOADER = { vanilla: 'Minecraft', fabric: 'Fabric', quilt: 'Quilt', forge: 'Forge', neoforge: 'NeoForge' } as const;
 export const version = (p: Pick<Tarjeta, 'loader' | 'mc'>): string => `${NOMBRE_LOADER[p.loader]} ${p.mc}`;

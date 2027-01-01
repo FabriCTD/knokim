@@ -63,6 +63,29 @@ export interface Mod {
   origen: { proyecto: string; version: string; numero: string; fijo: boolean } | null;
 }
 
+export type Clase = 'mod' | 'recurso' | 'shader' | 'datos' | 'paquete' | 'servidor';
+
+export interface PiezaPuesta {
+  archivo: string;
+  nombre: string;
+  detalle: string;
+  activo: boolean;
+  tam: number;
+  origen: { proyecto: string; version: string; numero: string; nombre: string; icono: string | null } | null;
+  calidades: string[];
+  calidad: string | null;
+}
+
+export interface Contenido {
+  piezas: PiezaPuesta[];
+  falta: string | null;
+}
+
+export interface AMano {
+  nombre: string;
+  url: string;
+}
+
 export interface IdVersion {
   id: string;
   version: string;
@@ -101,6 +124,7 @@ export interface Plan {
   pasos: Paso[];
   opcionales: { proyecto: string; nombre: string; texto: string; icono: string | null }[];
   choques: Choque[];
+  loader: { antes: string; a: string; por: string } | null;
 }
 
 export interface VersionMod {
@@ -109,6 +133,8 @@ export interface VersionMod {
   version_type: 'release' | 'beta' | 'alpha';
   changelog: string | null;
   date_published: string;
+  game_versions: string[];
+  loaders: string[];
   files: { primary: boolean; size: number }[];
 }
 
@@ -236,14 +262,21 @@ interface Ordenes {
   listar_mods: [{ perfil: string }, Mod[]];
   alternar_mod: [{ perfil: string; archivo: string; activo: boolean }, string];
   quitar_mod: [{ perfil: string; archivo: string }, null];
-  buscar_mods: [{ perfil: string; texto: string; desde: number }, { hits: Hallazgo[]; total_hits: number }];
-  ver_mod: [{ perfil: string; proyecto: string }, Completo];
+  buscar_mods: [{ perfil: string; clase: Clase; texto: string; desde: number }, { hits: Hallazgo[]; total_hits: number }];
+  ver_mod: [{ perfil: string; clase: Clase; proyecto: string }, Completo];
+  listar_contenido: [{ perfil: string; clase: Clase; mundo: string }, Contenido];
+  instalar_contenido: [{ perfil: string; clase: Clase; mundo: string; proyecto: string; version: string | null }, string];
+  ordenar_contenido: [{ perfil: string; clase: Clase; mundo: string; puestas: string[] }, null];
+  quitar_contenido: [{ perfil: string; clase: Clase; mundo: string; archivo: string }, null];
+  calidad_shader: [{ perfil: string; archivo: string; calidad: string | null }, null];
+  traer_servidor: [{ proyecto: string; perfil: string }, { perfil: Perfil; a_mano: AMano[] }];
+  traer_paquete: [{ proyecto: string; version: string | null; archivo: string | null }, { perfil: Perfil; a_mano: AMano[] }];
   planear_mods: [{ perfil: string; pedidos: PedidoMod[]; apagar: string[] }, Plan];
-  aplicar_plan: [{ perfil: string; versiones: string[]; apagar: string[]; dormidos: string[] }, string[]];
+  aplicar_plan: [{ perfil: string; versiones: string[]; apagar: string[]; dormidos: string[]; loader: string | null }, string[]];
   fijar_mod: [{ perfil: string; archivo: string; fijo: boolean }, null];
   abrir_enlace: [{ url: string }, null];
   novedades: [{ perfil: string }, Novedad[]];
-  soltar: [{ perfil: string; archivos: string[] }, number];
+  soltar: [{ perfil: string; archivos: string[]; mundo: string }, { puestos: number; paquete: string | null; sin_mundo: boolean }];
   consultar_servidor: [{ direccion: string }, EstadoServidor];
   agregar_servidor: [{ perfil: string; nombre: string; direccion: string }, null];
   quitar_servidor: [{ perfil: string; direccion: string }, null];
@@ -256,7 +289,7 @@ interface Ordenes {
 
 export const pedir = <K extends keyof Ordenes>(orden: K, datos: Ordenes[K][0]): Promise<Ordenes[K][1]> => invoke(orden, datos);
 
-export const imagen = (tipo: 'mundo' | 'foto' | 'fondo' | 'mod' | 'skin' | 'traer', partes: string[], ancho = 0): string =>
+export const imagen = (tipo: 'mundo' | 'foto' | 'fondo' | 'mod' | 'recurso' | 'skin' | 'traer', partes: string[], ancho = 0): string =>
   `http://imagen.localhost/${[tipo, ...partes].map(encodeURIComponent).join('/')}${ancho ? `?ancho=${ancho}` : ''}`;
 
 export function explicar(e: unknown): string {

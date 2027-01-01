@@ -46,7 +46,8 @@ pub async fn opciones(d: &Descargador, loader: Loader, mc: &str) -> Res<Vec<Opci
                 Err(e) if e.codigo == "no_existe" => return Ok(vec![]),
                 otro => otro?,
             };
-            Ok(v.as_array()
+            let mut lista: Vec<_> = v
+                .as_array()
                 .into_iter()
                 .flatten()
                 .filter_map(|x| {
@@ -54,7 +55,10 @@ pub async fn opciones(d: &Descargador, loader: Loader, mc: &str) -> Res<Vec<Opci
                     let estable = x["loader"]["stable"].as_bool().unwrap_or(!version.contains('-'));
                     Some(Opcion { version, estable })
                 })
-                .collect())
+                .collect();
+            // Quilt las manda sin orden: la primera estable puede ser de hace años.
+            lista.sort_by(|a, b| crate::rangos::comparar(&b.version, &a.version));
+            Ok(lista)
         }
         Loader::Neoforge => {
             let (paquete, prefijo) = prefijo_neoforge(mc);
@@ -68,6 +72,27 @@ pub async fn opciones(d: &Descargador, loader: Loader, mc: &str) -> Res<Vec<Opci
             v.retain(|x| x.starts_with(&prefijo));
             Ok(ordenar(v))
         }
+    }
+}
+
+/// La versión de loader que ven los mods. Forge se publica como `1.20.1-47.4.0` y los mods piden `47`.
+/// Quilt se hace pasar por Fabric, y qué Fabric dice ser está adentro de su archivo.
+pub async fn la_que_ven(d: &Descargador, r: &Rutas, loader: Loader, version: &str) -> Res<String> {
+    match loader {
+        Loader::Forge => Ok(version.rsplit('-').next().unwrap_or_default().into()),
+        Loader::Quilt => {
+            segura(version)?;
+            let ruta = format!("org/quiltmc/quilt-loader/{version}/quilt-loader-{version}.jar");
+            let a = Archivo { url: format!("https://maven.quiltmc.org/repository/release/{ruta}"), destino: r.librerias().join(&ruta), sha1: None, sha512: None, tam: None };
+            if !a.destino.exists() {
+                d.uno(&a, &Avance::default()).await?;
+            }
+            let mut z = zip::ZipArchive::new(std::io::BufReader::new(std::fs::File::open(&a.destino)?))?;
+            let v: Value = serde_json::from_reader(z.by_name("quilt.mod.json")?)?;
+            let dice = v["quilt_loader"]["provides"].as_array().into_iter().flatten().find(|x| x["id"] == "fabricloader").and_then(|x| x["version"].as_str());
+            Ok(dice.unwrap_or(version).into())
+        }
+        _ => Ok(version.into()),
     }
 }
 

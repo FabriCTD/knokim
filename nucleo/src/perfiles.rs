@@ -115,9 +115,11 @@ pub fn duplicar(r: &Rutas, id: &str, nombre: &str) -> Res<Perfil> {
     nuevo.java_extra = viejo.java_extra;
     guardar(r, &nuevo)?;
     copiar(&carpeta_juego(r, id)?, &carpeta_juego(r, &nuevo.id)?)?;
-    let indice = carpeta(r, id)?.join("mods.json");
-    if indice.exists() {
-        std::fs::copy(indice, carpeta(r, &nuevo.id)?.join("mods.json"))?;
+    for n in ["mods.json", "contenido.json"] {
+        let indice = carpeta(r, id)?.join(n);
+        if indice.exists() {
+            std::fs::copy(indice, carpeta(r, &nuevo.id)?.join(n))?;
+        }
     }
     Ok(nuevo)
 }
@@ -145,11 +147,14 @@ pub fn copiar(de: &Path, a: &Path) -> Res<()> {
     Ok(())
 }
 
+pub async fn loader_sugerido(d: &Descargador, loader: Loader, mc: &str) -> Res<String> {
+    let o = loaders::opciones(d, loader, mc).await?;
+    o.iter().find(|x| x.estable).or(o.first()).map(|v| v.version.clone()).ok_or_else(|| Falla::nueva("sin_loader").con("version", mc))
+}
+
 pub async fn preparar(d: &Descargador, r: &Rutas, p: &mut Perfil, avance: &Avance) -> Res<(versiones::Preparada, PathBuf)> {
     if p.loader != Loader::Vanilla && p.loader_version.is_empty() {
-        let o = loaders::opciones(d, p.loader, &p.mc).await?;
-        let v = o.iter().find(|x| x.estable).or(o.first()).ok_or_else(|| Falla::nueva("sin_loader").con("version", &p.mc))?;
-        p.loader_version = v.version.clone();
+        p.loader_version = loader_sugerido(d, p.loader, &p.mc).await?;
         guardar(r, p)?;
     }
     let id = loaders::instalar(d, r, p.loader, &p.mc, &p.loader_version, avance).await?;

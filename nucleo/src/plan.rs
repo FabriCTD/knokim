@@ -3,9 +3,9 @@
 use crate::{
     Falla, Res,
     descargas::{Archivo, Avance, Descargador},
-    loaders::Loader,
+    loaders::{self, Loader},
     mods::{self, Ficha},
-    modrinth::{self, VersionMod},
+    modrinth::{self, Clase, VersionMod},
     perfiles::{self, Perfil},
     puntos, rangos,
     rutas::Rutas,
@@ -87,6 +87,15 @@ pub struct Plan {
     pub pasos: Vec<Paso>,
     pub opcionales: Vec<Opcional>,
     pub choques: Vec<Choque>,
+    pub loader: Option<CambioLoader>,
+}
+
+/// Un mod pide un loader más nuevo que el del perfil.
+#[derive(Debug, Clone, Serialize)]
+pub struct CambioLoader {
+    pub antes: String,
+    pub a: String,
+    pub por: String,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -200,7 +209,7 @@ impl Armado<'_> {
         if let Some(v) = self.listas.get(proyecto) {
             return Ok(v.clone());
         }
-        let mut v = modrinth::versiones(self.d, proyecto, &self.p).await?;
+        let mut v = modrinth::versiones(self.d, proyecto, Clase::Mod, Some(&self.p)).await?;
         v.sort_by_key(|x| Reverse(x.version_type == "release"));
         self.listas.insert(proyecto.to_owned(), v.clone());
         Ok(v)
@@ -306,7 +315,7 @@ impl Armado<'_> {
             candidatos.push(FABRIC_API.into());
         }
         candidatos.extend([id.to_owned(), id.replace('_', "-")]);
-        candidatos.extend(modrinth::buscar(self.d, &id.replace('_', " "), &self.p, 0).await?.hits.into_iter().take(4).map(|h| h.project_id));
+        candidatos.extend(modrinth::buscar(self.d, &id.replace('_', " "), Clase::Mod, Some(&self.p), 0).await?.hits.into_iter().take(4).map(|h| h.project_id));
         let mut vistos = HashSet::new();
         for c in candidatos.into_iter().filter(|c| vistos.insert(c.clone())) {
             let es = |f: &Ficha| {
@@ -375,7 +384,11 @@ impl Armado<'_> {
 }
 
 pub async fn planear(d: &Descargador, r: &Rutas, perfil: &str, pedidos: &[Pedido], apagar: &[String], avance: &Avance) -> Res<Plan> {
-    let p = perfiles::leer(r, perfil)?;
+    let mut p = perfiles::leer(r, perfil)?;
+    if p.loader != Loader::Vanilla && p.loader_version.is_empty() {
+        // Un perfil que nunca se abrió todavía no tiene versión: se usa la que le va a tocar.
+        p.loader_version = perfiles::loader_sugerido(d, p.loader, &p.mc).await?;
+    }
     let carpeta = perfiles::carpeta(r, perfil)?;
     // Sin saber de qué proyecto es cada archivo se puede planear igual: solo no se los puede cambiar de versión.
     let _ = modrinth::reconocer(d, r, perfil).await;
@@ -393,7 +406,7 @@ pub async fn planear(d: &Descargador, r: &Rutas, perfil: &str, pedidos: &[Pedido
         }
         if m.activo && !apagar.contains(&m.archivo) { estaban.push(x) } else { dormidos.push(x) }
     }
-    let loader = if p.loader == Loader::Forge { p.loader_version.rsplit('-').next().unwrap_or_default() } else { &p.loader_version }.to_owned();
+    let loader = loaders::la_que_ven(d, r, p.loader, &p.loader_version).await?;
     let clave = |v: &[Puesto], x: &Problema| (x.que, v[x.de].archivo.clone(), x.id.clone());
     let de_antes: HashSet<_> = problemas(&viejos, &loader).iter().map(|x| clave(&viejos, x)).collect();
     let mut a = Armado { d, r, p, avance, estaban, dormidos, apagar, elegidos: BTreeMap::new(), orden: vec![], listas: HashMap::new(), probados: HashSet::new() };
@@ -431,6 +444,20 @@ pub async fn planear(d: &Descargador, r: &Rutas, perfil: &str, pedidos: &[Pedido
     }
     let v = a.conjunto();
     let mut plan = Plan { choques: nuevos(&v).iter().map(|x| choque(&v, x)).collect(), ..Default::default() };
+    if let Some(x) = nuevos(&v).iter().find(|x| x.que == Que::Loader) {
+        let (tipo, antes) = (a.p.loader, a.p.loader_version.clone());
+        let mut o = loaders::opciones(d, tipo, &a.p.mc).await?;
+        o.sort_by_key(|x| !x.estable);
+        // Van de la más nueva a la más vieja: si las primeras no sirven, no hay una que sirva a todos.
+        for n in o.into_iter().take(INTENTOS) {
+            let ven = loaders::la_que_ven(d, r, tipo, &n.version).await?;
+            if v.iter().all(|m| rangos::cumple(&m.ficha.pide_loader, &ven) != Some(false)) {
+                plan.loader = Some(CambioLoader { antes, a: n.version, por: v[x.de].ficha.nombre.clone() });
+                plan.choques.retain(|c| c.que != Que::Loader);
+                break;
+            }
+        }
+    }
     let mut vistos = HashSet::new();
     plan.choques.retain(|c| vistos.insert((c.que, c.a.clone(), c.b.clone())));
     let quiere: Vec<String> = a.elegidos.values().filter(|e| e.motivo == Motivo::Pedido).flat_map(|e| &e.v.dependencies).filter(|x| x.dependency_type == "optional").filter_map(|x| x.project_id.clone()).filter(|q| !a.elegidos.contains_key(q) && !antes.contains_key(q)).collect::<HashSet<_>>().into_iter().collect();
@@ -474,13 +501,22 @@ fn choque(v: &[Puesto], x: &Problema) -> Choque {
 }
 
 /// Aplica un plan ya mirado. Antes deja un punto para volver atrás.
-pub async fn aplicar(d: &Descargador, r: &Rutas, perfil: &str, versiones: &[String], apagar: &[String], dormidos: &[String], avance: &Avance) -> Res<Vec<String>> {
+pub async fn aplicar(d: &Descargador, r: &Rutas, perfil: &str, versiones: &[String], apagar: &[String], dormidos: &[String], loader: Option<&str>, avance: &Avance) -> Res<Vec<String>> {
     let carpeta = perfiles::carpeta(r, perfil)?;
     for v in versiones {
         modrinth::sano(v)?;
     }
     puntos::crear(r, perfil, "mods")?;
     let puestos = modrinth::instalar_lista(d, r, perfil, versiones, avance).await?;
+    if let Some(l) = loader {
+        let mut p = perfiles::leer(r, perfil)?;
+        // Llega desde la interfaz y termina en direcciones y carpetas: tiene que ser una de las publicadas.
+        if !loaders::opciones(d, p.loader, &p.mc).await?.iter().any(|x| x.version == l) {
+            return Err(Falla::nueva("datos_rotos"));
+        }
+        p.loader_version = l.to_owned();
+        perfiles::guardar(r, &p)?;
+    }
     let indice = mods::leer_indice(&carpeta);
     for a in apagar.iter().map(|a| mods::limpio(a)).chain(indice.iter().filter(|(_, o)| dormidos.contains(&o.version)).map(|(a, _)| a.as_str())) {
         if mods::ruta(&carpeta, a)?.exists() {

@@ -97,6 +97,7 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
             return Err(Falla::nueva("cancelado"));
         }
         if juego::tiene_ventana(pid) {
+            juego::firmar_ventanas(pid);
             break None;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -116,7 +117,12 @@ async fn correr(app: &AppHandle, k: &Knokim, perfil: &str, entrada: Entrada, ava
                 Some("queda") => {}
                 _ => ventana::dormir(app),
             }
-            g.proceso.wait().await?
+            loop {
+                tokio::select! {
+                    s = g.proceso.wait() => break s?,
+                    () = tokio::time::sleep(Duration::from_secs(1)) => juego::firmar_ventanas(pid),
+                }
+            }
         }
     };
     if let Ok(mut p) = perfiles::leer(&k.rutas, perfil) {

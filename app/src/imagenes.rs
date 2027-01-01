@@ -1,6 +1,6 @@
 //! `http://imagen.localhost/<tipo>/<perfil>/<archivo>?ancho=n`: lo único del disco que la interfaz puede ver.
 use crate::Knokim;
-use knokim_nucleo::{Res, Falla, mods, perfiles, rutas::{Rutas, dentro, escribir}};
+use knokim_nucleo::{Res, Falla, contenido, mods, perfiles, rutas::{Rutas, dentro, escribir}};
 use std::path::{Path, PathBuf};
 use tauri::http::{Response, StatusCode, Uri};
 
@@ -50,6 +50,10 @@ fn buscar(k: &Knokim, uri: &Uri) -> Res<Vec<u8>> {
         ["foto", perfil, archivo] => chica(r, &dentro(&perfiles::carpeta_juego(r, perfil)?.join("screenshots"), archivo)?, ancho),
         ["fondo", archivo] => chica(r, &dentro(&r.base.join("fondos"), archivo)?, ancho),
         ["skin", archivo] => Ok(std::fs::read(dentro(&r.base.join("skins"), archivo)?)?),
+        ["recurso", perfil, archivo] => {
+            let ruta = dentro(&perfiles::carpeta_juego(r, perfil)?.join("resourcepacks"), archivo)?;
+            contenido::icono(&ruta).and_then(|b| achicar(&b, 96)).ok_or_else(no)
+        }
         ["mod", perfil, archivo] => {
             let ruta = mods::ruta(&perfiles::carpeta(r, perfil)?, archivo)?;
             let m = ruta.metadata()?;

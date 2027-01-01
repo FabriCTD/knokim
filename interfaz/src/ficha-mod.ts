@@ -1,8 +1,8 @@
 import { avisar, uno } from './dom.ts';
 import { iconoModrinth } from './dialogo.ts';
-import { type Completo, type Mod, type VersionMod, explicar, imagen, pedir } from './nucleo.ts';
+import { type Clase, type Completo, type Loader, type Mod, type VersionMod, explicar, imagen, pedir } from './nucleo.ts';
 import { cifra, fecha, limpiar, peso, t } from './textos.ts';
-import { ICONOS, dibujo } from './vista.ts';
+import { ICONOS, NOMBRE_LOADER, dibujo } from './vista.ts';
 
 type Pestana = 'descripcion' | 'fotos' | 'versiones' | 'dependencias';
 
@@ -44,6 +44,7 @@ export class FichaMod {
   constructor(
     donde: HTMLElement,
     private readonly perfil: string,
+    private readonly clase: Clase,
     private readonly hace: AccionesFicha,
   ) {
     this.caja.className = 'ficha';
@@ -62,7 +63,7 @@ export class FichaMod {
     uno('[data-volver-mods]', this.caja).focus({ preventScroll: true });
     if (!proyecto) return;
     try {
-      const datos = await pedir('ver_mod', { perfil: this.perfil, proyecto });
+      const datos = await pedir('ver_mod', { perfil: this.perfil, clase: this.clase, proyecto });
       const texto = await seguro(datos.proyecto.body);
       if (this.abierta !== esta || !this.caja.isConnected) return;
       this.datos = datos;
@@ -85,11 +86,11 @@ export class FichaMod {
     const d = this.datos;
     const m = (d && this.hace.instalado(d.proyecto.id)) ?? this.local;
     const nombre = d?.proyecto.title ?? m?.ficha.nombre ?? '';
-    const icono = d ? iconoModrinth(d.proyecto.icon_url) : m ? imagen('mod', [this.perfil, m.archivo]) : '';
+    const icono = d ? iconoModrinth(d.proyecto.icon_url) : m && (this.clase === 'mod' || this.clase === 'recurso') ? imagen(this.clase === 'mod' ? 'mod' : 'recurso', [this.perfil, m.archivo]) : '';
     const alto = this.caja.querySelector('.ficha-cuerpo')?.scrollTop ?? 0;
     const nueva = d?.versiones.find((v) => v.version_type === 'release') ?? d?.versiones[0];
     const fijo = m?.origen?.fijo ?? false;
-    const accion = !d ? '' : !nueva ? `<p class="nota">${t('sin_version_perfil')}</p>` : !m ? `<button class="tecla" data-poner="">${t('instalar')}</button>` : m.origen?.version !== nueva.id && !fijo ? `<button class="tecla" data-poner="${limpiar(nueva.id)}">${t('actualizar')}</button>` : '';
+    const accion = !d ? '' : this.clase === 'servidor' ? `<button class="tecla" data-poner="">${t('agregar')}</button>` : !nueva ? `<p class="nota">${t('sin_version_perfil')}</p>` : !m ? `<button class="tecla" data-poner="">${t('instalar')}</button>` : m.origen?.version !== nueva.id && !fijo ? `<button class="tecla" data-poner="${limpiar(nueva.id)}">${t('actualizar')}</button>` : '';
     this.caja.innerHTML = `<button class="plano ficha-volver" data-volver-mods>${ICONOS.atras}<span>${t('atras')}</span></button>
       <div class="ficha-alto">${nombre ? dibujo(icono, nombre) : ''}<div><h1>${limpiar(nombre)}</h1>${d ? `<p>${limpiar(d.proyecto.description)}</p>` : ''}</div>${accion}</div>
       ${d ? this.linea(d, m) : ''}
@@ -107,12 +108,12 @@ export class FichaMod {
       p.updated ? t('actualizado_x', { x: cuando(p.updated) }) : '',
       p.license ? t('licencia_x', { x: (p.license.name || p.license.id).replace(/^LicenseRef-/, '').replaceAll('-', ' ') }) : '',
     ].filter(Boolean);
-    return `<div class="ficha-datos">${datos.map((x) => `<span>${limpiar(x)}</span>`).join('')}<a href="https://modrinth.com/mod/${encodeURIComponent(p.slug)}" data-afuera>Modrinth</a>${enlace(p.source_url, 'codigo')}${enlace(p.issues_url, 'problemas')}${enlace(p.wiki_url, 'wiki')}${enlace(p.discord_url, 'discord')}</div>
-      ${m ? `<div class="ficha-puesto"><span>${limpiar(t('tenes_x', { x: m.origen?.numero || m.ficha.version }))}</span>${m.origen ? `<button role="switch" aria-checked="${m.origen.fijo}" data-fijar><span>${t('no_actualizar')}</span><i></i></button>` : ''}</div>` : ''}`;
+    return `<div class="ficha-datos">${datos.map((x) => `<span>${limpiar(x)}</span>`).join('')}<a href="https://modrinth.com/project/${encodeURIComponent(p.slug)}" data-afuera>Modrinth</a>${enlace(p.source_url, 'codigo')}${enlace(p.issues_url, 'problemas')}${enlace(p.wiki_url, 'wiki')}${enlace(p.discord_url, 'discord')}</div>
+      ${m ? `<div class="ficha-puesto"><span>${limpiar(t('tenes_x', { x: m.origen?.numero || m.ficha.version }))}</span>${m.origen && this.clase === 'mod' ? `<button role="switch" aria-checked="${m.origen.fijo}" data-fijar><span>${t('no_actualizar')}</span><i></i></button>` : ''}</div>` : ''}`;
   }
 
   private pestanas(d: Completo): string {
-    const hay: [Pestana, number][] = [['descripcion', -1], ['fotos', d.proyecto.gallery.length], ['versiones', d.versiones.length], ['dependencias', d.dependencias.length]];
+    const hay: [Pestana, number][] = [['descripcion', -1], ['fotos', d.proyecto.gallery.length], ['versiones', this.clase === 'servidor' ? 0 : d.versiones.length], ['dependencias', this.clase === 'mod' ? d.dependencias.length : 0]];
     return `<div class="lados" role="tablist">${hay.filter(([, n]) => n).map(([p, n]) => `<button role="tab" data-pestana="${p}" aria-selected="${p === this.pestana}">${t(`ficha_${p}`)} ${n > 0 ? `<small>${n}</small>` : ''}</button>`).join('')}</div>`;
   }
 
@@ -129,7 +130,7 @@ export class FichaMod {
     return `<ul class="ficha-lista">${d.versiones
       .map((v) => {
         const es = m?.origen?.version === v.id;
-        return `<li><span><b>${limpiar(v.version_number)} ${tipo(v)}</b><small>${cuando(v.date_published)}, ${peso(v.files.find((f) => f.primary)?.size ?? v.files[0]?.size ?? 0)}</small></span>${v.changelog?.trim() ? `<button class="plano" data-cambios="${limpiar(v.id)}" aria-expanded="false">${t('que_cambio')}</button>` : ''}<button class="plano gris" data-poner="${limpiar(v.id)}"${es ? ' disabled' : ''}>${t(es ? 'instalado' : m ? 'usar_esta' : 'instalar')}</button></li>`;
+        return `<li><span><b>${limpiar(v.version_number)} ${tipo(v)}</b><small>${this.clase === 'paquete' ? `${limpiar(v.loaders.map((l) => NOMBRE_LOADER[l as Loader] ?? '').filter(Boolean).join(', '))} ${limpiar(v.game_versions.join(', '))}, ` : ''}${cuando(v.date_published)}, ${peso(v.files.find((f) => f.primary)?.size ?? v.files[0]?.size ?? 0)}</small></span>${v.changelog?.trim() ? `<button class="plano" data-cambios="${limpiar(v.id)}" aria-expanded="false">${t('que_cambio')}</button>` : ''}<button class="plano gris" data-poner="${limpiar(v.id)}"${es ? ' disabled' : ''}>${t(es ? 'instalado' : m ? 'usar_esta' : 'instalar')}</button></li>`;
       })
       .join('')}</ul>`;
   }
@@ -155,7 +156,7 @@ export class FichaMod {
     const a = (e.target as Element).closest<HTMLAnchorElement>('a');
     if (a) {
       e.preventDefault();
-      const otro = 'afuera' in a.dataset ? undefined : /^https:\/\/modrinth\.com\/mod\/([\w-]+)\/?$/.exec(a.href)?.[1];
+      const otro = 'afuera' in a.dataset ? undefined : this.clase === 'mod' ? /^https:\/\/modrinth\.com\/mod\/([\w-]+)\/?$/.exec(a.href)?.[1] : undefined;
       if (otro) this.seguir(otro);
       else if (a.href) void pedir('abrir_enlace', { url: a.href }).catch((x: unknown) => avisar(explicar(x)));
       return;

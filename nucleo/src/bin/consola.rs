@@ -30,6 +30,33 @@ async fn correr(a: &[String]) -> Res<()> {
             let c = versiones::catalogo(&d, &r).await?;
             println!("{} versiones, última {}", c.versions.len(), c.latest.release);
         }
+        "crear" => {
+            let l = serde_json::from_value(serde_json::json!(arg(3)))?;
+            println!("{}", knokim_nucleo::perfiles::crear(&r, arg(1), arg(2), l, a.get(4).map_or("", String::as_str))?.id);
+        }
+        "menu" => {
+            let general = knokim_nucleo::perfiles::General { memoria_mb: 3072, ..Default::default() };
+            let mut g = knokim_nucleo::perfiles::abrir(&d, &r, arg(1), &Sesion::demo(), &general, Entrada::Menu, &avance).await?;
+            let (t, pid, mut titulo) = (Instant::now(), g.proceso.id().unwrap_or_default(), String::new());
+            while t.elapsed() < Duration::from_secs(a.get(2).and_then(|s| s.parse().ok()).unwrap_or(60)) {
+                if let Some(s) = g.proceso.try_wait()? {
+                    println!("se cerró solo a los {:.0} s con {s}", t.elapsed().as_secs_f32());
+                    return Ok(());
+                }
+                juego::firmar_ventanas(pid);
+                if let Some(x) = juego::titulo(pid).filter(|x| *x != titulo) {
+                    println!("{:.0} s: {x}", t.elapsed().as_secs_f32());
+                    titulo = x;
+                }
+                if std::fs::read_to_string(&g.salida).unwrap_or_default().contains("Sound engine started") {
+                    tokio::time::sleep(Duration::from_secs(4)).await;
+                    println!("menú a los {:.0} s, título {:?}", t.elapsed().as_secs_f32(), juego::titulo(pid));
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            g.proceso.kill().await?;
+        }
         "loaders" => {
             for l in [Loader::Fabric, Loader::Quilt, Loader::Forge, Loader::Neoforge] {
                 let o = loaders::opciones(&d, l, arg(1)).await?;
@@ -52,6 +79,13 @@ async fn correr(a: &[String]) -> Res<()> {
             }
             for x in &p.choques {
                 println!("CHOQUE {:?}: {} con {}, pide {}, tiene {}, apagar {:?}", x.que, x.a, x.b, x.pide, x.tiene, x.archivo);
+            }
+            if let Some(l) = &p.loader {
+                println!("LOADER {} -> {} por {}", l.antes, l.a, l.por);
+            }
+            if std::env::var_os("KNOKIM_APLICAR").is_some() {
+                let ids: Vec<_> = p.pasos.iter().map(|x| x.version.clone()).collect();
+                println!("puestos {:?}", plan::aplicar(&d, &r, arg(1), &ids, &[], &[], p.loader.as_ref().map(|l| l.a.as_str()), &avance).await?);
             }
             println!("opcionales: {:?}  {:.1} s", p.opcionales.iter().map(|x| &x.nombre).collect::<Vec<_>>(), t.elapsed().as_secs_f32());
         }
@@ -154,7 +188,7 @@ let n = |t| p.piezas.iter().filter(|x| x.tipo == t).count();
         }
         "buscar" => {
             let p = knokim_nucleo::perfiles::leer(&r, arg(1))?;
-            let h = knokim_nucleo::modrinth::buscar(&d, arg(2), &p, 0).await?;
+            let h = knokim_nucleo::modrinth::buscar(&d, arg(2), knokim_nucleo::modrinth::Clase::Mod, Some(&p), 0).await?;
             println!("{} hallados: {:?}", h.total_hits, h.hits.iter().take(4).map(|x| &x.title).collect::<Vec<_>>());
         }
         "instalar" => {
