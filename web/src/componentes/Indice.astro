@@ -1,0 +1,24 @@
+---
+import { datosDeIndice } from '../datos.ts';
+import { AYUDAS } from '../textos/ayuda.ts';
+import { GUIAS, INDICE, notas } from '../textos/guias.ts';
+import { textos, type Idioma } from '../textos/index.ts';
+import Marco from './Marco.astro';
+
+interface Props { idioma: Idioma }
+const { idioma } = Astro.props;
+const t = textos[idioma];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Marco idioma={idioma} titulo={`${t.ayuda} - Knokim`} descripcion={t.ayuda_descripcion} otra={INDICE[idioma === 'es' ? 'en' : 'es']} datos={datosDeIndice(idioma, Astro.site!)}>
+  <div class="ancho indice">
+    <h1>{t.ayuda}</h1>
+    <p>{t.ayuda_texto}</p>
+    {([[t.ayuda_usar, AYUDAS], [t.guias, GUIAS]] as const).map(([que, lista]) => (
+      <section>
+        <h2>{que}</h2>
+        <ul>{lista.map((c) => <li><a href={`${base}${notas[idioma][c].ruta}`}><b>{notas[idioma][c].titulo}</b><span>{notas[idioma][c].descripcion}</span></a></li>)}</ul>
+      </section>
+    ))}
+  </div>
+</Marco>

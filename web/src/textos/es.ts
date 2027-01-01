@@ -177,7 +177,12 @@ export const es = {
   comp_roto_p: 'Pedí que te lo pasen de nuevo, entero. Algunos chats cortan los enlaces largos.',
   comp_sin_js: 'Esta página necesita JavaScript para leer el enlace. También lo podés pegar en Knokim.',
 
-  guias: 'Guías',
+  guias: 'Guías de Minecraft',
+  ayuda: 'Ayuda',
+  ayuda_usar: 'Usar Knokim',
+  ayuda_descripcion: 'Cómo usar Knokim paso a paso y guías para resolver lo más común de Minecraft Java con cualquier launcher.',
+  ayuda_texto: 'Cómo se usa Knokim y guías que sirven con cualquier launcher. Si no encontrás lo tuyo, escribime desde la página de contacto.',
+  ayuda_simple: 'Ver en texto simple',
   guia_comparar: 'Ver la comparación completa',
   guia_mundos: 'Cómo pasar un mundo a mano',
   guia_crasheos: 'Cómo leer un crasheo',

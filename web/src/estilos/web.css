@@ -457,3 +457,19 @@ footer a { display: flex; align-items: center; min-height: 44px; }
 /* Sin esto la tabla ensancha toda la nota en el celular. */
 .guia article { min-width: 0; }
 .guia tbody tr:first-child th { color: inherit; }
+.guia .corta + p { margin-top: 20px; color: var(--tenue); }
+.guia nav summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
+.guia nav summary::after { content: ''; width: 7px; height: 7px; margin: -4px 0 0 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.guia nav details[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
+.guia nav details { width: 100%; }
+.guia nav details a { padding-left: 14px; }
+.indice { padding-top: clamp(32px, 5vw, 72px); padding-bottom: var(--aire); }
+.indice > p { max-width: 38em; margin-top: 16px; color: var(--tenue); }
+.indice section { margin-top: 56px; }
+.indice h2 { font-size: 30px; }
+.indice ul { margin: 16px 0 0; padding: 0; list-style: none; }
+.indice li a { display: grid; gap: 4px 32px; padding: 18px 0; border-top: 1px solid var(--raya); color: inherit; text-decoration: none; }
+.indice li b { font-weight: 600; text-wrap: balance; }
+.indice li a:hover b { color: var(--acento); }
+.indice li span { max-width: 44em; color: var(--tenue); }
+@media (min-width: 900px) { .indice li a { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); } }

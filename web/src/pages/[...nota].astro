@@ -1,0 +1,8 @@
+---
+import Nota from '../componentes/Nota.astro';
+import { NOTAS, notas } from '../textos/guias.ts';
+
+export const getStaticPaths = () => (['es', 'en'] as const).flatMap((idioma) => NOTAS.map((cual) => ({ params: { nota: notas[idioma][cual].ruta.slice(1, -1) }, props: { idioma, cual } })));
+const { idioma, cual } = Astro.props;
+---
+<Nota idioma={idioma} cual={cual} />

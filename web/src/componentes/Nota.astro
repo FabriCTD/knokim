@@ -1,26 +1,40 @@
 ---
-import { datosDeGuia } from '../datos.ts';
-import { FECHA_GUIAS, GUIAS, guias, type Guia } from '../textos/guias.ts';
+import { datosDeNota } from '../datos.ts';
+import { lanzamiento } from '../lanzamiento.ts';
+import { enSimple } from '../resumen.ts';
+import { AYUDAS } from '../textos/ayuda.ts';
+import { FECHA_GUIAS, GUIAS, INDICE, notas, type Nota } from '../textos/guias.ts';
 import { textos, poner, type Idioma } from '../textos/index.ts';
 import Marco from './Marco.astro';
 
-interface Props { idioma: Idioma; cual: Guia }
+interface Props { idioma: Idioma; cual: Nota }
 const { idioma, cual } = Astro.props;
 const t = textos[idioma];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const esta = guias[idioma][cual];
+const esta = notas[idioma][cual];
+const falta = (AYUDAS as readonly Nota[]).includes(cual) && !(await lanzamiento());
+const simple = `${base}${enSimple(esta.ruta)}`;
 const fecha = new Date(`${FECHA_GUIAS}T12:00:00Z`).toLocaleDateString(idioma === 'es' ? 'es-AR' : 'en-US', { dateStyle: 'long', timeZone: 'UTC' });
 const enlazar = (x: string): string => x.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, que: string, a: string) => `<a href="${a.startsWith('/') ? base + a : a}">${que}</a>`);
 ---
-<Marco idioma={idioma} titulo={`${esta.titulo} - Knokim`} descripcion={esta.descripcion} otra={guias[idioma === 'es' ? 'en' : 'es'][cual].ruta} datos={datosDeGuia(idioma, cual, Astro.site!)}>
+<Marco idioma={idioma} titulo={`${esta.titulo} - Knokim`} descripcion={esta.descripcion} otra={notas[idioma === 'es' ? 'en' : 'es'][cual].ruta} simple={simple} datos={datosDeNota(idioma, cual, Astro.site!)}>
   <div class="ancho legal guia">
-    <nav aria-label={t.guias}>
-      {GUIAS.map((c) => <a href={`${base}${guias[idioma][c].ruta}`} aria-current={c === cual ? 'page' : undefined}>{guias[idioma][c].nombre}</a>)}
+    <nav aria-label={t.ayuda}>
+      <a href={`${base}${INDICE[idioma]}`}>{t.ayuda}</a>
+      {([[t.ayuda_usar, AYUDAS], [t.guias, GUIAS]] as const).map(([que, lista]) => (
+        <details open={(lista as readonly Nota[]).includes(cual)}>
+          <summary>{que}</summary>
+          {lista.map((c) => <a href={`${base}${notas[idioma][c].ruta}`} aria-current={c === cual ? 'page' : undefined}>{notas[idioma][c].nombre}</a>)}
+        </details>
+      ))}
     </nav>
+    {/* En el celular el menú abierto deja el título abajo de todo. */}
+    <script is:inline>if (innerWidth < 900) for (const d of document.querySelectorAll('.guia details')) d.open = false;</script>
     <article>
       <h1>{esta.titulo}</h1>
       <p><time datetime={FECHA_GUIAS}>{poner(t.legal_fecha, { f: fecha })}</time></p>
-      <p class="corta">{esta.corta}</p>
+      <p class="corta" set:html={enlazar(esta.corta)} />
+      {falta && <p>{t.sin_salir}</p>}
       {esta.partes.map(([titulo, bloques]) => (
         <section>
           <h2>{titulo}</h2>
@@ -39,6 +53,7 @@ const enlazar = (x: string): string => x.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_,
           })}
         </section>
       ))}
+      <p class="a-guia"><a href={simple}>{t.ayuda_simple}</a></p>
     </article>
   </div>
 </Marco>

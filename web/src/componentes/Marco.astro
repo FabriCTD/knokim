@@ -2,13 +2,13 @@
 import { Font } from 'astro:assets';
 import '../estilos/web.css';
 import { textos, type Idioma } from '../textos/index.ts';
-import { GUIAS, guias } from '../textos/guias.ts';
+import { INDICE } from '../textos/guias.ts';
 import { legales } from '../textos/legales.ts';
 import { CODIGO } from '../sitio.ts';
 import Logo from './Logo.astro';
 
-interface Props { idioma: Idioma; titulo: string; descripcion: string; otra: string; inicio?: boolean; oculta?: boolean; datos?: object }
-const { idioma, titulo, descripcion, otra, inicio = false, oculta = false, datos } = Astro.props;
+interface Props { idioma: Idioma; titulo: string; descripcion: string; otra: string; inicio?: boolean; oculta?: boolean; datos?: object; simple?: string }
+const { idioma, titulo, descripcion, otra, inicio = false, oculta = false, datos, simple } = Astro.props;
 const t = textos[idioma];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const casa = idioma === 'es' ? `${base}/` : `${base}/en/`;
@@ -37,6 +37,7 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
         <link rel="alternate" hreflang="x-default" href={absoluta(en)} />
       </Fragment>
     )}
+    {simple && <link rel="alternate" type="text/markdown" href={absoluta(simple)} />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={titulo} />
     <meta property="og:description" content={descripcion} />
@@ -70,6 +71,7 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
             <a href="#mods">{t.nav_mods}</a>
             <a href="#crasheos">{t.nav_crasheos}</a>
             <a href="#preguntas">{t.nav_preguntas}</a>
+            <a href={`${base}${INDICE[idioma]}`}>{t.ayuda}</a>
           </nav>
         )}
         <a class="idioma" href={`${base}${otra}`} hreflang={idioma === 'es' ? 'en' : 'es'} lang={idioma === 'es' ? 'en' : 'es'}>{t.otro_idioma}</a>
@@ -81,7 +83,7 @@ const [es, en] = idioma === 'es' ? [Astro.url.pathname, `${base}${otra}`] : [`${
         <p>{t.legal}</p>
         <p class="apoyo">{t.apoyo} <a href="https://ganyant.com/">ganyant</a></p>
         <div>
-          {GUIAS.map((c) => <a href={`${base}${guias[idioma][c].ruta}`}>{guias[idioma][c].nombre}</a>)}
+          <a href={`${base}${INDICE[idioma]}`}>{t.ayuda}</a>
           <a href={`${CODIGO}/blob/main/LICENSE`}>{t.licencia}</a>
           <a href={contacto}>{t.cont_titulo}</a>
           {(['terminos', 'privacidad', 'seguridad', 'derechos'] as const).map((c) => <a href={`${base}${legales[idioma][c].ruta}`}>{legales[idioma][c].nombre}</a>)}

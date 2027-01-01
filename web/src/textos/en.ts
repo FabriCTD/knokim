@@ -179,7 +179,12 @@ export const en: Textos = {
   comp_roto_p: 'Ask for it again, in full. Some chats cut long links.',
   comp_sin_js: 'This page needs JavaScript to read the link. You can also paste it in Knokim.',
 
-  guias: 'Guides',
+  guias: 'Minecraft guides',
+  ayuda: 'Help',
+  ayuda_usar: 'Using Knokim',
+  ayuda_descripcion: 'How to use Knokim step by step, plus guides to sort out the most common Minecraft Java questions with any launcher.',
+  ayuda_texto: 'How Knokim works and guides that are useful with any launcher. If yours isn’t here, write to me from the contact page.',
+  ayuda_simple: 'View as plain text',
   guia_comparar: 'See the full comparison',
   guia_mundos: 'How to move a world by hand',
   guia_crasheos: 'How to read a crash',
