@@ -3,7 +3,7 @@ import type { Idioma } from './textos.ts';
 
 export type Bloque = 'mundos' | 'servidores' | 'mods';
 
-export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas';
+export type Llave = 'titulo' | 'datos' | 'buscador' | 'boton_perfil' | 'boton_fondo' | 'avisos_mods' | 'avisos_version' | 'opcionales' | 'ping' | 'relieve' | 'temblor' | 'golpes' | 'entradas';
 
 export interface Config {
   color: string;

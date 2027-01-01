@@ -71,6 +71,8 @@ main > canvas, .sombra { position: absolute; inset: 0; width: 100%; height: calc
 [data-tamano='completa'] .sombra { background: linear-gradient(0deg, rgb(8 8 8 / .84), rgb(8 8 8 / .5) 55%, transparent 88%), linear-gradient(180deg, rgb(8 8 8 / .42), transparent 72px); }
 header { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 10px 160px 0 14px; }
 .buscar { pointer-events: auto; display: flex; align-items: center; gap: 11px; height: 44px; padding: 0 12px; border-radius: 4px; transition: background-color .15s; }
+.nueva { pointer-events: auto; height: 36px; padding: 0 14px; border-radius: 4px; background: var(--acento); color: var(--sobre); font-size: 14px; font-weight: 600; white-space: nowrap; animation: brota .34s var(--rebote); }
+.nueva:hover { background: color-mix(in oklab, var(--acento), #fff 16%); }
 .buscar:hover { background: rgb(8 8 8 / .62); }
 kbd { font: inherit; font-size: 13px; padding: 2px 7px; border-radius: 3px; background: rgb(8 8 8 / .55); }
 .barra { display: none; position: absolute; inset: 0 0 auto; height: 60px; }
@@ -432,6 +434,11 @@ button.hoja > i:last-child { flex: none; }
 .config-volver:hover { background: color-mix(in oklab, var(--acento), #fff 16%); }
 [data-modo='ajustes'] .launcher { transform: translateX(110%) scale(.42); }
 [data-modo='ajustes'][data-mira] .launcher { transform: translateX(-34px) scale(.42); }
+.version-nueva { display: grid; justify-items: start; gap: 12px; margin: 14px 0 22px; padding: 18px; border-radius: 6px; background: var(--panel); }
+.version-nueva > b { font: 700 26px/1 var(--titulos); font-stretch: 75%; }
+.version-nueva p { max-height: 180px; overflow-y: auto; white-space: pre-line; }
+.version-nueva .tecla > i { position: absolute; inset: 0; background: color-mix(in oklab, var(--acento), #fff 30%); transform: scaleX(var(--avance, 0)); transform-origin: left; }
+.version-nueva .tecla > span { position: relative; }
 .config .nota { font-size: 15px; max-width: 60ch; }
 .config .tecla { height: 54px; min-width: 200px; font-size: 21px; }
 .dato { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; padding: 0 6px 0 14px; border-radius: 4px; background: var(--alto); }

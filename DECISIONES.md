@@ -16,3 +16,8 @@
 | 31/12/2026 | La web baja el `.exe` de los lanzamientos de GitHub | Costo cero y la versión se actualiza sola |
 | 31/12/2026 | La tabla comparativa muestra que Prism gasta menos memoria | Lo medido se publica aunque no convenga |
 | 31/12/2026 | Avisos de diseño descartados en la web: sello de Hallmark en el CSS, tecla de 62 px, preguntas con más de 80 palabras, portada que sigue bajo el pliegue | El sello es ruido en el código; la tecla es de la marca; las preguntas son para leer; el launcher tiene que verse grande |
+| 31/12/2026 | El launcher lee `/v.json` de la web y, si no contesta, el del último lanzamiento en GitHub | Dos direcciones gratis; ninguna depende de knok.im |
+| 31/12/2026 | Solo se instala una versión firmada con la clave de Knokim, y la firma tiene que nombrar esa versión | Si alguien cambia la web o el archivo, no puede meter otro programa ni una versión vieja |
+| 31/12/2026 | Antes de actualizar se copian la configuración, las cuentas y las fichas de perfiles (quedan las últimas 3) | Los mundos y mods no se copian: la actualización no los toca |
+| 31/12/2026 | No se actualiza con una partida abierta ni copiando mundos | Habría que cerrar Knokim en el medio |
+| 31/12/2026 | Publicar va en dos pasos, con un borrador en el medio | Da tiempo a subir el instalador a VirusTotal antes de que la web lo enlace |

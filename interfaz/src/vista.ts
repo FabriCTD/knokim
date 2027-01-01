@@ -48,7 +48,7 @@ export const HTML = `
   </aside>
   <main>
     <canvas></canvas><div class="sombra"></div>
-    <header data-tauri-drag-region><button class="buscar" data-buscar>${ICONOS.buscar}<span data-t="buscar_todo"></span><kbd>Ctrl K</kbd></button></header>
+    <header data-tauri-drag-region><button class="buscar" data-buscar>${ICONOS.buscar}<span data-t="buscar_todo"></span><kbd>Ctrl K</kbd></button><button class="nueva" data-nueva hidden></button></header>
     <section class="frente"><h1 data-titulo></h1><p data-datos></p>
       <div class="accion"><button class="tecla jugar" data-jugar><i></i><span data-texto></span></button><p data-estado role="status"></p></div>
       <div class="pregunta" hidden></div>

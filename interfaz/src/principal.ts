@@ -9,7 +9,7 @@ import { PantallaMods } from './pantalla-mods.ts';
 import { PantallaCrear, PantallaPerfil } from './pantalla-perfil.ts';
 import { PantallaTraer } from './pantalla-traer.ts';
 import { prepararSelector } from './selector-color.ts';
-import { SECCIONES, htmlConfig } from './config-vista.ts';
+import { type EstadoVersion, SECCIONES, htmlConfig } from './config-vista.ts';
 import { Sonido } from './sonido.ts';
 import { Tapa } from './tapa.ts';
 import { type Idioma, existe, fecha, limpiar, t, usarIdioma } from './textos.ts';
@@ -570,6 +570,7 @@ let soloCuenta = false;
 const faltaCuenta = (): boolean => !ingreso.cuentas.length && !llegada.demo;
 const pasos = (): typeof PASOS => (soloCuenta ? PASOS.filter((p) => p.nombre === 'tu_cuenta') : PASOS);
 let espacio: Espacio | undefined;
+let estadoVersion: EstadoVersion = { nueva: null, paso: 'quieto', falla: '' };
 
 function conectarSelector(caja: HTMLElement): void {
   const s = caja.querySelector<HTMLElement>('.selector');
@@ -599,7 +600,7 @@ function pintarConfig(entra = true): void {
   const caja = uno('.config-cuerpo');
   const alto = caja.scrollTop;
   const foco = document.activeElement instanceof HTMLElement && caja.contains(document.activeElement) ? document.activeElement.dataset : undefined;
-  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), ingreso, espacio, ram: llegada.ram });
+  caja.innerHTML = htmlConfig(paso, { config, fotos: fotos(), ingreso, espacio, ram: llegada.ram, version: estadoVersion });
   // Cambiar una opción repinta la sección: quien usa teclado sigue parado en el mismo lugar.
   if (foco) [...caja.querySelectorAll<HTMLElement>('button, input')].find((b) => JSON.stringify({ ...b.dataset }) === JSON.stringify({ ...foco }))?.focus({ preventScroll: true });
   caja.classList.toggle('entra', entra);
@@ -643,6 +644,41 @@ guiado.addEventListener('click', (e) => {
   if (d) tocarCuentas(d);
 });
 
+const botonNueva = uno<HTMLButtonElement>('[data-nueva]');
+const irAVersion = (): void => abrirConfig('ajustes', SECCIONES.findIndex((s) => s.id === 'acerca'));
+
+function ponerVersion(x: Partial<EstadoVersion>): void {
+  estadoVersion = { ...estadoVersion, ...x };
+  botonNueva.hidden = !estadoVersion.nueva;
+  if (estadoVersion.nueva) botonNueva.textContent = t('hay_version', { v: estadoVersion.nueva.version });
+  if (modo === 'ajustes' && SECCIONES[paso]?.id === 'acerca') pintarConfig(false);
+}
+
+/** `callada`: la búsqueda al abrir no molesta si no hay internet. */
+async function buscarVersion(callada: boolean): Promise<void> {
+  ponerVersion({ paso: 'buscando', falla: '' });
+  try {
+    const nueva = await pedir('buscar_version', {});
+    ponerVersion({ nueva, paso: callada ? 'quieto' : 'al_dia' });
+  } catch (e) {
+    ponerVersion({ paso: 'quieto', falla: callada ? '' : explicar(e) });
+  }
+}
+
+async function actualizarKnokim(): Promise<void> {
+  ponerVersion({ paso: 'bajando', falla: '' });
+  try {
+    await pedir('actualizar', {});
+  } catch (e) {
+    ponerVersion({ paso: 'quieto', falla: explicar(e) });
+  }
+}
+
+botonNueva.addEventListener('click', irAVersion);
+void listen<number>('actualizando', (e) => {
+  if (estadoVersion.paso === 'bajando') configurador.querySelector<HTMLElement>('[data-actualizar]')?.style.setProperty('--avance', e.payload.toFixed(4));
+});
+
 async function medirEspacio(): Promise<void> {
   try {
     espacio = await pedir('medir_espacio', {});
@@ -658,7 +694,9 @@ configurador.addEventListener('click', (e) => {
   if ('memoriaGeneral' in d) {
     cambiar({ memoria: config.memoria === null ? 4 : null });
     pintarConfig(false);
-  } else if ('abrirDatos' in d) void pedir('abrir_datos', {}).catch((x: unknown) => avisar(explicar(x)));
+  } else if ('buscarVersion' in d) void buscarVersion(false);
+  else if ('actualizar' in d) void actualizarKnokim();
+  else if ('abrirDatos' in d) void pedir('abrir_datos', {}).catch((x: unknown) => avisar(explicar(x)));
   else if ('limpiarTemporal' in d) void pedir('limpiar_temporal', {}).then(medirEspacio, (x: unknown) => avisar(explicar(x)));
 });
 
@@ -1133,3 +1171,5 @@ if (jugando?.abierta) {
 if (!llegada.config) abrirConfig('inicio');
 else if (faltaCuenta() && !jugando) pedirCuenta();
 void pedir('como_termino', {}).then((f) => f && termino(f));
+// Después del primer cuadro, para no demorar el arranque.
+if (usa('avisos_version')) window.setTimeout(() => void buscarVersion(true), 2500);

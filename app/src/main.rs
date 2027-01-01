@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actualizar;
 mod imagenes;
 mod ordenes;
 mod partida;
@@ -77,13 +78,17 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| ventana::mostrar(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(k)
+        .manage(actualizar::Pendiente::default())
         .register_asynchronous_uri_scheme_protocol("imagen", |ctx, pedido, responder| {
             let r = ctx.app_handle().state::<Knokim>().inner().clone();
             tauri::async_runtime::spawn_blocking(move || responder.respond(imagenes::responder(&r, pedido.uri())));
         })
         .invoke_handler(tauri::generate_handler![
             como_termino,
+            actualizar::buscar_version,
+            actualizar::actualizar,
             ordenes::ver,
             ordenes::guardar_config,
             ordenes::catalogo,

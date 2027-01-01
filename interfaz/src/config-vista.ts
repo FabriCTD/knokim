@@ -1,9 +1,16 @@
 import type { Config } from './config.ts';
-import type { Espacio } from './nucleo.ts';
+import type { Espacio, Nueva } from './nucleo.ts';
 import { type Clave, limpiar, peso, t } from './textos.ts';
 import { type Ingreso, PASOS, htmlCuentas, llaves, opciones } from './vista.ts';
 
+export interface EstadoVersion {
+  nueva: Nueva | null;
+  paso: 'quieto' | 'buscando' | 'al_dia' | 'bajando';
+  falla: string;
+}
+
 export interface Datos {
+  version: EstadoVersion;
   config: Config;
   fotos: string[];
   ingreso: Ingreso;
@@ -49,6 +56,13 @@ const espacio = ({ espacio: e }: Datos): string => {
     <div class="acciones"><button class="plano gris" data-abrir-datos>${t('abrir_carpeta')}</button><button class="plano gris" data-limpiar-temporal${e.temporal ? '' : ' disabled'}>${t('limpiar_temporal')}</button></div>`;
 };
 
+const acerca = ({ config: c, version: v }: Datos): string => `<p class="nota">${t('acerca_version', { v: __VERSION__ })}</p>
+  ${v.nueva
+    ? `<div class="version-nueva"><b>${t('hay_version', { v: limpiar(v.nueva.version) })}</b>${v.nueva.notas ? `<p>${limpiar(v.nueva.notas)}</p>` : ''}<button class="tecla" data-actualizar${v.paso === 'bajando' ? ' disabled' : ''}><i></i><span>${t(v.paso === 'bajando' ? 'bajando_version' : 'actualizar_ya')}</span></button><small>${t('actualizar_nota')}</small></div>`
+    : `<div class="acciones"><button class="plano gris" data-buscar-version${v.paso === 'buscando' ? ' disabled' : ''}>${t(v.paso === 'buscando' ? 'buscando_version' : 'buscar_version')}</button></div>${v.paso === 'al_dia' ? `<p class="nota" role="status">${t('version_al_dia')}</p>` : ''}`}
+  ${v.falla ? `<p class="error" role="alert">${limpiar(v.falla)}</p>` : ''}
+  ${llaves(c, 'avisos', ['avisos_version'])}<p class="nota">${t('acerca_legal')}</p>`;
+
 export const SECCIONES: Seccion[] = [
   { id: 'cuentas', nombre: 'tu_cuenta', texto: 'cuentas_texto', html: (d) => htmlCuentas(d.ingreso) },
   { id: 'juego', nombre: 'paso_juego', texto: 'juego_texto', html: juego },
@@ -61,7 +75,7 @@ export const SECCIONES: Seccion[] = [
   { id: 'idioma', nombre: 'paso_idioma', texto: 'idioma_texto', html: dePaso('paso_idioma') },
   { id: 'traer', nombre: 'paso_traer', texto: 'traer_texto', html: () => `<button class="tecla" data-nav="traer">${t('elegir_que_traer')}</button>` },
   { id: 'espacio', nombre: 'espacio', texto: 'espacio_texto', html: espacio },
-  { id: 'acerca', nombre: 'acerca', texto: 'acerca_texto', html: () => `<p class="nota">${t('acerca_version', { v: __VERSION__ })}</p><p class="nota">${t('acerca_legal')}</p>` },
+  { id: 'acerca', nombre: 'acerca', texto: 'acerca_texto', html: acerca },
 ];
 
 export const htmlConfig = (cual: number, d: Datos): string => {

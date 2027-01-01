@@ -136,7 +136,14 @@ export interface Espacio {
   libre: number;
 }
 
+export interface Nueva {
+  version: string;
+  notas: string;
+}
+
 interface Ordenes {
+  buscar_version: [Record<string, never>, Nueva | null];
+  actualizar: [Record<string, never>, null];
   cuentas: [Record<string, never>, CuentaVista[]];
   entrar_cuenta: [{ listo: string }, CuentaVista[]];
   elegir_cuenta: [{ uuid: string }, CuentaVista[]];

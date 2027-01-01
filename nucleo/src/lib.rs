@@ -18,6 +18,7 @@ pub mod perfiles;
 pub mod puntos;
 pub mod rangos;
 pub mod rendimiento;
+pub mod respaldo;
 pub mod rutas;
 pub mod servidores;
 pub mod versiones;
