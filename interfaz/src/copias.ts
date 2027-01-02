@@ -4,7 +4,7 @@ import type { Config } from './config.ts';
 import { mostrar } from './dialogo.ts';
 import { avisar } from './dom.ts';
 import { type Guardado, type Hecho, type Lugar, type Tarjeta, explicar, pedir } from './nucleo.ts';
-import { limpiar, momento, peso, t } from './textos.ts';
+import { enLinux, limpiar, momento, peso, t } from './textos.ts';
 import { opciones } from './vista.ts';
 
 const NUBES = { onedrive: 'OneDrive', drive: 'Google Drive', dropbox: 'Dropbox' } as const;
@@ -35,7 +35,7 @@ export class Copias {
   html(): string {
     const c = this.config();
     if (!c.carpeta) {
-      return `<fieldset><legend>${t('copia_donde')}</legend><div class="lugares">${this.lugares.map((l) => `<button class="plano gris" data-copia-en="${limpiar(l.carpeta)}"><b>${l.que === 'disco' ? t('disco_x', { x: limpiar(l.carpeta.slice(0, 2)) }) : NUBES[l.que]}</b><small>${limpiar(l.carpeta)}</small></button>`).join('')}<button class="plano gris" data-copia-elegir><b>${t('otra_carpeta')}</b><small>${t('otra_carpeta_d')}</small></button></div></fieldset>
+      return `<fieldset><legend>${t('copia_donde')}</legend><div class="lugares">${this.lugares.map((l) => `<button class="plano gris" data-copia-en="${limpiar(l.carpeta)}"><b>${l.que === 'disco' ? t('disco_x', { x: limpiar(enLinux ? (l.carpeta.split('/').at(-1) ?? '') : l.carpeta.slice(0, 2)) }) : NUBES[l.que]}</b><small>${limpiar(l.carpeta)}</small></button>`).join('')}<button class="plano gris" data-copia-elegir><b>${t('otra_carpeta')}</b><small>${t('otra_carpeta_d')}</small></button></div></fieldset>
         ${this.estado()}<p class="nota">${t('copia_nube_nota')}</p>`;
     }
     const { va } = this;

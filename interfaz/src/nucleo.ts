@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Config } from './config.ts';
-import { existe, t } from './textos.ts';
+import { enLinux, existe, t } from './textos.ts';
 
 export type Loader = 'vanilla' | 'fabric' | 'quilt' | 'forge' | 'neoforge';
 
@@ -480,7 +480,7 @@ export interface Vistazo {
 export const pedir = <K extends keyof Ordenes>(orden: K, datos: Ordenes[K][0]): Promise<Ordenes[K][1]> => invoke(orden, datos);
 
 export const imagen = (tipo: 'mundo' | 'foto' | 'fondo' | 'mod' | 'recurso' | 'skin' | 'traer' | 'icono' | 'bloque', partes: string[], ancho = 0): string =>
-  `http://imagen.localhost/${[tipo, ...partes].map(encodeURIComponent).join('/')}${ancho ? `?ancho=${ancho}` : ''}`;
+  `${enLinux ? 'imagen://localhost' : 'http://imagen.localhost'}/${[tipo, ...partes].map(encodeURIComponent).join('/')}${ancho ? `?ancho=${ancho}` : ''}`;
 
 export function explicar(e: unknown): string {
   const f = e as Partial<Falla>;

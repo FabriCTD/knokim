@@ -139,7 +139,6 @@ export const en: Textos = {
   cierre_texto: 'No paid version, and the code is out in the open.',
   creditos: 'Minecraft pictures by the people who make these shaders. See credits',
   legal: 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.',
-  apoyo: 'Project supported by',
   licencia: 'GPL-3.0 licence',
   cont_titulo: 'Contact',
   cont_descripcion: 'Write to Knokim about a bug, an idea, a permission or anything else.',

@@ -137,7 +137,6 @@ export const es = {
   cierre_texto: 'Sin versión paga y con el código a la vista.',
   creditos: 'Fotos de Minecraft de quienes hacen estos shaders. Ver créditos',
   legal: 'No es un producto oficial de Minecraft. No está aprobado por Mojang ni por Microsoft, ni asociado con ellos.',
-  apoyo: 'Proyecto apoyado por',
   licencia: 'Licencia GPL-3.0',
   cont_titulo: 'Contacto',
   cont_descripcion: 'Escribile a Knokim por una falla, una idea, un permiso o lo que necesites.',
