@@ -26,8 +26,6 @@ El código está en [`nucleo/src/cuentas.rs`](nucleo/src/cuentas.rs). Más detal
 
 [Fabri](https://github.com/FabriCTD), por su cuenta. Para escribirle, contacto@lu1hpf.com. Para avisar de una falla de seguridad, [esta página](https://knok.im/seguridad/).
 
-.im/seguridad/).
-
 ## Compilar
 
 Hace falta Rust, Node 24 y las herramientas de C++ de Visual Studio.
