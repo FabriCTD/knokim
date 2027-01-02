@@ -31,6 +31,8 @@ export interface Config {
   borroso: number;
   /** Cada cuántos segundos, o una por vez que se abre. */
   rota: '12' | '60' | '300' | 'abrir';
+  /** Qué tan rápido pasa de una foto a la otra. */
+  ritmo: 'lento' | 'normal' | 'rapido';
   tamano: 'franja' | 'completa';
   orden: Bloque[];
   ocultos: Bloque[];
@@ -86,6 +88,7 @@ export const INICIAL: Config = {
   oscuro: 40,
   borroso: 0,
   rota: '12',
+  ritmo: 'normal',
   tamano: 'franja',
   orden: ['mundos', 'servidores', 'mods'],
   ocultos: [],

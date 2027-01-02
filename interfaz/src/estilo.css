@@ -311,9 +311,10 @@ input[type='range'] { flex: 1; height: 44px; accent-color: var(--acento); }
 
 /* Salida: cada parte se va por su lado. */
 aside, .abajo, .frente, header { will-change: auto; }
-:is([data-fase='saliendo'], [data-fase='abierto']) :is(aside, .abajo, .frente, header, .sombra) { opacity: 0; transition: opacity .28s, transform .5s cubic-bezier(.6, 0, .9, .4); }
+:is([data-fase='saliendo'], [data-fase='abierto']) :is(aside, .abajo, .frente, header, .sombra, .personaje) { opacity: 0; transition: opacity .28s, transform .5s cubic-bezier(.6, 0, .9, .4); }
 [data-mov='epico'] :is([data-fase='saliendo'], [data-fase='abierto']) aside { transform: translateX(-110%); }
 [data-mov='epico'] :is([data-fase='saliendo'], [data-fase='abierto']) .abajo { transform: translateY(100%); }
+[data-mov='epico'] :is([data-fase='saliendo'], [data-fase='abierto']) .personaje { transform: translateY(60px); }
 [data-mov='epico'] :is([data-fase='saliendo'], [data-fase='abierto']) .frente { transform: translateX(-90px); }
 .abajo, .frente, header { transition: opacity .4s, transform .6s var(--sale), inset .5s var(--sale); }
 [data-fase='saliendo'] main > canvas { left: calc(-1 * var(--menu)); width: calc(100% + var(--menu)); height: 100%; }
