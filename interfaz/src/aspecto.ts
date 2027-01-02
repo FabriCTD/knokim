@@ -3,7 +3,7 @@ import { esEscena } from './escenas.ts';
 import { DISENOS } from './icono.ts';
 
 /** Lo que vuelve al original con «restablecer el aspecto». */
-export const DE_ASPECTO = ['color', 'colorDeFoto', 'icono', 'colorIcono', 'tema', 'tono', 'fondo', 'fotos', 'vistas', 'oscuro', 'borroso', 'rota', 'tamano', 'orden', 'ocultos', 'menu', 'lista', 'movimiento', 'teclado', 'volumen', 'sonido', 'esquinas', 'letra', 'tamLetra', 'botonForma', 'botonTam', 'botonTexto', 'pose', 'lado', 'estilos'] as const satisfies (keyof Config)[];
+export const DE_ASPECTO = ['color', 'colorDeFoto', 'icono', 'colorIcono', 'tema', 'tono', 'fondo', 'fotos', 'vistas', 'oscuro', 'borroso', 'rota', 'ritmo', 'tamano', 'orden', 'ocultos', 'menu', 'lista', 'movimiento', 'teclado', 'volumen', 'sonido', 'esquinas', 'letra', 'tamLetra', 'botonForma', 'botonTam', 'botonTexto', 'pose', 'lado', 'estilos'] as const satisfies (keyof Config)[];
 
 const LLAVES: Llave[] = ['titulo', 'datos', 'buscador', 'boton_perfil', 'boton_fondo', 'relieve', 'temblor', 'golpes', 'entradas', 'clic_fondo', 'personaje', 'hora'];
 export const esDeAspecto = (k: Llave): boolean => LLAVES.includes(k);
@@ -32,6 +32,7 @@ const VIAJA = {
   oscuro: entre(0, 100),
   borroso: entre(0, 20),
   rota: una('12', '60', '300', 'abrir'),
+  ritmo: una('lento', 'normal', 'rapido'),
   tamano: una('franja', 'completa'),
   orden: (v) => lista(bloque, 3)(v) && (v as unknown[]).length === INICIAL.orden.length,
   ocultos: lista(bloque, 3),

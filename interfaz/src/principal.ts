@@ -192,6 +192,17 @@ function fondosAPasar(): { lista: string[]; va: number } {
 }
 
 let tocado = 0;
+let vuelve = 0;
+const TARDA: Record<Config['ritmo'], number> = { lento: 2, normal: 0.95, rapido: 0.4 };
+
+/** Pasa a otra foto y vuelve, para ver la velocidad sin cambiar la elegida. */
+function mostrarRitmo(): void {
+  const { lista, va } = fondosAPasar();
+  if (lista.length < 2) return;
+  clearTimeout(vuelve);
+  const volver = (): void => void tapa.mostrar(fondoActual(), 0.5, 0.5).catch(() => undefined);
+  void tapa.mostrar(urlFoto(lista[(va + 1) % lista.length]!, 1920), 0.5, 0.5).then(() => (vuelve = window.setTimeout(volver, tapa.tarda * 1000 + 500)), () => undefined);
+}
 
 /** Devuelve si hubo cambio: en ese caso el golpe lo da la foto al entrar. */
 function pasarFondo(desde: [number, number]): boolean {
@@ -871,6 +882,7 @@ function aplicar(): void {
   tapa.quieto = quieto();
   app.dataset['esquinas'] = config.esquinas;
   app.dataset['apagados'] = config.apagados.join(' ');
+  tapa.tarda = TARDA[config.ritmo];
   tapa.relieve = config.movimiento === 'epico' && usa('relieve') ? 1 : 0;
   Object.assign(sonido, { tecla: config.teclado, volumen: config.volumen, donde: config.sonido });
   const abajo = uno('.abajo');
@@ -1253,7 +1265,8 @@ function poner(clave: keyof Config, crudo: string): void {
     usarIdioma(idiomaActual());
     traducir();
     pintarPerfil();
-  } else if (clave === 'movimiento') {
+  } else if (clave === 'ritmo') mostrarRitmo();
+  else if (clave === 'movimiento') {
     pintarTitulo();
     tapa.golpear(0.5, 0.4);
   } else if (clave === 'menu' && valor === 'expande') {

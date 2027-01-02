@@ -52,6 +52,7 @@ const barra = (clave: 'oscuro' | 'borroso', titulo: Clave, hasta: number, valor:
 
 const fondo = (d: Datos): string => `${dePaso('paso_fondo')(d)}
   ${d.config.fondo === 'rotan' ? deConfig(d.config, 'rota', 'cada_cuanto', [['12', 'rota_12'], ['60', 'rota_60'], ['300', 'rota_300'], ['abrir', 'rota_abrir']]) : ''}
+  ${d.config.movimiento === 'quieto' ? '' : deConfig(d.config, 'ritmo', 'ritmo', [['lento', 'ritmo_lento'], ['normal', 'ritmo_normal'], ['rapido', 'ritmo_rapido']])}
   <fieldset><legend>${t('como_se_ve_foto')}</legend>${barra('oscuro', 'oscurecer', 100, d.config.oscuro)}${barra('borroso', 'desenfocar', 20, d.config.borroso)}</fieldset>`;
 
 const letra = ({ config: c }: Datos): string => `${deConfig(c, 'letra', 'letra_tipo', [['knokim', 'letra_knokim'], ['moderna', 'letra_moderna'], ['maquina', 'letra_maquina'], ['libro', 'letra_libro']])}

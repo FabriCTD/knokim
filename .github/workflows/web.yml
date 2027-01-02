@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['web/**', 'interfaz/**', 'package.json', '.github/workflows/web.yml']
+  # Los mods destacados cambian todas las semanas.
+  schedule:
+    - cron: '20 9 * * 1'
   workflow_dispatch:
 
 permissions:

@@ -82,6 +82,8 @@ export interface Portada {
   readonly lienzo: HTMLCanvasElement;
   quieto: boolean;
   relieve: number;
+  /** Segundos que tarda una foto en pasar a la otra. */
+  tarda: number;
   preparar(src: string): void;
   mostrar(src: string, x?: number, y?: number, golpe?: boolean): Promise<void>;
   /** Sin ola: para la foto que la página ya estaba mostrando. */
@@ -127,6 +129,7 @@ class Tapa implements Portada {
   private cercaDe = 0;
   /** Cuánto se levantan los bloques bajo el cursor: 0 lo apaga. */
   relieve = 1;
+  tarda = 0.95;
   /** Progreso de carga entre 0 y 1, o nada cuando no está cargando. */
   avance: number | undefined;
   cuadros = 0;
@@ -303,7 +306,7 @@ class Tapa implements Portada {
     const dt = Math.min(0.05, Math.max(0, (ahora - this.antes) / 1000));
     this.antes = ahora;
     this.t += dt;
-    this.cambio = Math.min(1, this.cambio + dt / (this.sigue ? 0.25 : 0.95));
+    this.cambio = Math.min(1, this.cambio + dt / (this.sigue ? Math.min(0.25, this.tarda) : this.tarda));
     if (this.cambio === 1 && this.sigue) this.entrar(this.sigue.imagen, this.sigue.desde, this.sigue.golpe);
     const cargando = this.avance !== undefined || this.saliendo;
     this.apaga = this.quieto ? 0 : Math.max(0, Math.min(1, this.apaga + (cargando ? dt / 0.28 : -dt / 0.35)));
@@ -366,6 +369,7 @@ class TapaSimple implements Portada {
   private pendiente = 0;
   private antes = 0;
   relieve = 0;
+  tarda = 0.95;
 
   constructor(readonly lienzo: HTMLCanvasElement, public quieto: boolean) {
     this.g = lienzo.getContext('2d', { alpha: false })!;
@@ -434,7 +438,7 @@ class TapaSimple implements Portada {
   private cuadro(ahora: number): void {
     const dt = Math.max(0, ahora - this.antes) / 1000;
     this.antes = ahora;
-    this.entra = Math.min(1, this.entra + dt / 0.35);
+    this.entra = Math.min(1, this.entra + dt / (this.tarda * 0.37));
     if (this.saliendo) this.sale = this.quieto ? 1 : Math.min(1, this.sale + dt / 0.6);
     this.dibujar();
     this.pendiente = this.entra < 1 || (this.saliendo && this.sale < 1) ? requestAnimationFrame((a) => this.cuadro(a)) : 0;

@@ -121,6 +121,7 @@ function cables(): void {
     svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
     svg.replaceChildren();
     const parado = r.height > r.width;
+    const punta = (e: HTMLElement): Element => e.querySelector('img') ?? e.firstElementChild!;
     const medio = (e: Element): Punto => {
       const b = e.getBoundingClientRect();
       return [b.left - r.left + b.width / 2, b.top - r.top + b.height / 2];
@@ -133,12 +134,12 @@ function cables(): void {
       return signo > 0 ? a + 2 : de - 12;
     };
     const unir = (e: HTMLElement, i: number, n: number, signo: number): Punto[] => {
-      const o = medio(e.firstElementChild!);
+      const o = medio(punta(e));
       const lejos = i - (n - 1) / 2;
       const [a, b] = (parado ? [1, 0] : [0, 1]) as [0 | 1, 0 | 1];
       const borde = k[a] - signo * tam * 0.44;
       const llega = k[b] + (lejos * tam * 0.72) / n;
-      const desde = orilla(e.firstElementChild!, signo);
+      const desde = orilla(punta(e), signo);
       const dobla = borde - signo * (Math.abs(borde - desde) * (0.62 - (Math.abs(lejos) / n) * 0.9));
       const p = (x: number, y: number): Punto => (parado ? [y, x] : [x, y]);
       return [p(desde, o[b]), p(dobla, o[b]), p(dobla, llega), p(borde, llega)];

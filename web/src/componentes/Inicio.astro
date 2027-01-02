@@ -1,6 +1,7 @@
 ---
 import { Image } from 'astro:assets';
 import mods from '../../demo/mods.json';
+import { destacados } from '../destacados.ts';
 import { lanzamiento } from '../lanzamiento.ts';
 import { datosDePortada } from '../datos.ts';
 import { FOTOS } from '../fotos.ts';
@@ -25,7 +26,20 @@ const lista = preguntas(t, !!(await lanzamiento()));
 const primera = FOTOS[0]!;
 // El navegador guarda la demo 10 minutos: sin esto, la vieja pide archivos que ya no están.
 const armado = Date.now().toString(36);
-const launchers: [nombre: string, logo?: string][] = [['Modrinth App', 'modrinth.svg'], ['CurseForge', 'curseforge.svg'], ['Prism', 'prism.svg'], [t.oficial], ['MultiMC', 'multimc.png'], ['GDLauncher', 'gdlauncher.svg'], ['ATLauncher', 'atlauncher.svg']];
+// Mojang no deja usar su logo: el del oficial es un bloque de pasto dibujado para esta web.
+const launchers: [nombre: string, logo: string, web: string][] = [
+  ['Modrinth App', 'demo/launchers/modrinth.svg', 'https://modrinth.com/app'],
+  ['CurseForge', 'demo/launchers/curseforge.svg', 'https://www.curseforge.com/download/app'],
+  ['Prism', 'demo/launchers/prism.svg', 'https://prismlauncher.org/'],
+  [t.oficial, 'bloque.svg', 'https://www.minecraft.net/download'],
+  ['MultiMC', 'demo/launchers/multimc.png', 'https://multimc.org/'],
+  ['GDLauncher', 'demo/launchers/gdlauncher.svg', 'https://gdlauncher.com/'],
+  ['ATLauncher', 'demo/launchers/atlauncher.svg', 'https://atlauncher.com/'],
+];
+// Cada fila repite 6 mods de las otras en cada punta, así no queda un hueco en pantallas anchas.
+const FILA = 10, PUNTA = 6;
+const muro = await destacados();
+const filas = [0, 1, 2].map((f) => Array.from({ length: FILA + 2 * PUNTA }, (_, i) => ({ m: muro[(f * FILA + i - PUNTA + muro.length) % muro.length]!, repetido: i < PUNTA || i >= FILA + PUNTA })));
 // Lo que viaja por los cables, en el mismo orden que `llegan`.
 const cosas = [
   ['valle', 'cueva', 'montana', 'hielo'].map((n) => `${base}/demo/escenas/${n}-chica.webp`),
@@ -84,7 +98,7 @@ const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf
     <div class="red ancho" data-cosas={JSON.stringify(cosas)}>
       <svg aria-hidden="true"></svg>
       <ul class="origenes" aria-label={t.de_donde}>
-        {launchers.map(([nombre, logo]) => <li>{logo ? <img src={`${base}/demo/launchers/${logo}`} alt="" width="64" height="64" /> : <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h12v3H2zM2 6.5h5V14H2zM8.5 6.5H14v3H8.5zM8.5 11H14v3H8.5z" /></svg>}<span>{nombre}</span></li>)}
+        {launchers.map(([nombre, logo, web]) => <li><a href={web}><img src={`${base}/${logo}`} alt="" width="64" height="64" /><span>{nombre}</span></a></li>)}
       </ul>
       <div class="llave"><Logo /></div>
       <ul class="llegan">{t.llegan.map((n) => <li><b aria-hidden="true">0</b><span>{n}</span></li>)}</ul>
@@ -100,10 +114,10 @@ const COLORES = ['#ffd60a', '#ff8a1f', '#ff4d3d', '#ff7ab8', '#58b8ff', '#2dd4bf
       <p>{t.mods_texto}</p>
     </div>
     <div class="muro">
-      {[0, 1, 2].map((f) => (
+      {filas.map((fila, f) => (
         <ul style={`--sentido: ${f % 2 ? 1 : -1}`}>
-          {mods.slice(f * 10, f * 10 + 10).map((m) => (
-            <li><a href={`https://modrinth.com/mod/${m.slug}`}><img src={m.icon_url} alt="" width="96" height="96" loading="lazy" /><span>{m.title}</span></a></li>
+          {fila.map(({ m, repetido }) => (
+            <li aria-hidden={repetido ? 'true' : undefined}><a href={`https://modrinth.com/mod/${m.slug}`} tabindex={repetido ? -1 : undefined}><img src={m.icon_url} alt="" width="96" height="96" loading="lazy" /><span>{m.title}</span></a></li>
           ))}
         </ul>
       ))}
