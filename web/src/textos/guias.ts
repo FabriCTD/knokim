@@ -30,7 +30,7 @@ export const guias: Record<Idioma, Record<Guia, Texto>> = {
       nombre: 'Comparar launchers',
       titulo: 'Qué launcher de Minecraft Java elegir',
       descripcion: 'Knokim, Prism, Modrinth App y el launcher oficial comparados en la misma PC. Cuánto tardan en abrir, cuánta memoria usan y de dónde sacan los mods.',
-      corta: 'Si jugás sin mods, alcanza con el oficial. Si querés mods de CurseForge o usás Mac o Linux, Prism. Si buscás algo cómodo para modpacks de Modrinth, Modrinth App. Knokim es para Windows, trae lo que ya tenés en los otros y explica los crasheos, pero todavía no se puede bajar.',
+      corta: 'Si jugás sin mods, alcanza con el oficial. Si querés mods de CurseForge o usás Mac, Prism. Si buscás algo cómodo para modpacks de Modrinth, Modrinth App. Knokim es para Windows y Linux, trae lo que ya tenés en los otros y explica los crasheos, pero todavía no se puede bajar.',
       partes: [
         ['Los cuatro, lado a lado', [
           {
@@ -39,7 +39,7 @@ export const guias: Record<Idioma, Record<Guia, Texto>> = {
               ['Abre su ventana en', '0,05 s', '0,24 s', '0,67 s', '4,80 s'],
               ['Memoria al abrir', '154 MB', '24 MB', '427 MB', '377 MB'],
               ['Mods desde adentro', 'Modrinth', 'Modrinth y CurseForge', 'Modrinth', 'No'],
-              ['Sistemas', 'Windows', 'Windows, Mac y Linux', 'Windows, Mac y Linux', 'Windows, Mac y Linux'],
+              ['Sistemas', 'Windows y Linux', 'Windows, Mac y Linux', 'Windows, Mac y Linux', 'Windows, Mac y Linux'],
               ['Código abierto', 'Sí, GPL-3.0', 'Sí, GPL-3.0', 'Sí, GPL-3.0', 'No'],
               ['Se puede bajar', 'Todavía no', 'Sí', 'Sí', 'Sí'],
             ],
@@ -53,7 +53,7 @@ export const guias: Record<Idioma, Record<Guia, Texto>> = {
           ['Modrinth App', `${MODRINTH} tiene la búsqueda de mods y modpacks más cómoda, porque es la de la propia Modrinth.`],
           ['Knokim', 'Para juntar lo que tenés repartido en otros launchers y que te expliquen por qué se cerró el juego. Mientras jugás baja a 26 MB.'],
         ]]],
-        ['En qué pierde Knokim', ['Gasta más memoria que Prism con la ventana abierta, porque se dibuja con un motor web. No baja mods de CurseForge, no tiene versión para Mac ni Linux y es nuevo, así que lo probó mucha menos gente.']],
+        ['En qué pierde Knokim', ['Gasta más memoria que Prism con la ventana abierta, porque se dibuja con un motor web. No baja mods de CurseForge, no tiene versión para Mac y es nuevo, así que lo probó mucha menos gente.']],
         ['Todos piden tener Minecraft', ['Los cuatro usan tu cuenta de Microsoft y hace falta haber comprado Minecraft Java. Desconfiá de un launcher que promete jugar sin comprarlo.']],
       ],
     },
@@ -277,7 +277,7 @@ export const guias: Record<Idioma, Record<Guia, Texto>> = {
       nombre: 'Compare launchers',
       titulo: 'Which Minecraft Java launcher to choose',
       descripcion: 'Knokim, Prism, Modrinth App and the official launcher compared on the same PC. How fast they open, how much memory they use and where their mods come from.',
-      corta: 'If you play without mods, the official launcher is enough. If you want CurseForge mods or use Mac or Linux, pick Prism. For an easy way into Modrinth modpacks, pick Modrinth App. Knokim is for Windows, brings over what you have in the others and explains crashes, but you can’t download it yet.',
+      corta: 'If you play without mods, the official launcher is enough. If you want CurseForge mods or use a Mac, pick Prism. For an easy way into Modrinth modpacks, pick Modrinth App. Knokim is for Windows and Linux, brings over what you have in the others and explains crashes, but you can’t download it yet.',
       partes: [
         ['The four, side by side', [
           {
@@ -286,7 +286,7 @@ export const guias: Record<Idioma, Record<Guia, Texto>> = {
               ['Opens its window in', '0.05 s', '0.24 s', '0.67 s', '4.80 s'],
               ['Memory once open', '154 MB', '24 MB', '427 MB', '377 MB'],
               ['Mods from inside', 'Modrinth', 'Modrinth and CurseForge', 'Modrinth', 'No'],
-              ['Systems', 'Windows', 'Windows, Mac and Linux', 'Windows, Mac and Linux', 'Windows, Mac and Linux'],
+              ['Systems', 'Windows and Linux', 'Windows, Mac and Linux', 'Windows, Mac and Linux', 'Windows, Mac and Linux'],
               ['Open source', 'Yes, GPL-3.0', 'Yes, GPL-3.0', 'Yes, GPL-3.0', 'No'],
               ['Available now', 'Not yet', 'Yes', 'Yes', 'Yes'],
             ],
@@ -300,7 +300,7 @@ export const guias: Record<Idioma, Record<Guia, Texto>> = {
           ['Modrinth App', `${MODRINTH} has the easiest mod and modpack search, because it’s Modrinth’s own.`],
           ['Knokim', 'To gather what you have spread across other launchers and be told why the game closed. While you play it drops to 26 MB.'],
         ]]],
-        ['Where Knokim loses', ['It uses more memory than Prism with its window open, because it draws itself with a web engine. It doesn’t download CurseForge mods, has no Mac or Linux version and is new, so far fewer people have tried it.']],
+        ['Where Knokim loses', ['It uses more memory than Prism with its window open, because it draws itself with a web engine. It doesn’t download CurseForge mods, has no Mac version and is new, so far fewer people have tried it.']],
         ['They all need Minecraft', ['All four use your Microsoft account and you need to have bought Minecraft Java. Be wary of any launcher that promises to let you play without buying it.']],
       ],
     },

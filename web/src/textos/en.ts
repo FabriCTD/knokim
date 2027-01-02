@@ -1,7 +1,7 @@
 import type { Textos } from './index.ts';
 
 export const en: Textos = {
-  titulo_pagina: 'Knokim, a free Minecraft Java launcher for Windows',
+  titulo_pagina: 'Knokim, a free Minecraft Java launcher for Windows and Linux',
   descripcion: 'Brings your worlds over from Modrinth, CurseForge, Prism or the official launcher, installs Modrinth mods and frees its memory while you play. Free and open source.',
   saltar: 'Skip to content',
   menu: 'Sections',
@@ -13,7 +13,7 @@ export const en: Textos = {
   otro_idioma: 'Español',
 
   h1: 'A free launcher for Minecraft Java',
-  bajada: 'It runs on Windows and it’s open source. It brings over the worlds you already have, and mods install from inside.',
+  bajada: 'It runs on Windows and Linux, and it’s open source. It brings over the worlds you already have, and mods install from inside.',
   otra_foto: 'Change the picture',
   foto_de: '{s} shader, by {a}',
   bajar: 'Download for Windows',
@@ -123,7 +123,7 @@ export const en: Textos = {
   enlaces: 'Links',
   perdida: 'This page doesn’t exist',
   preguntas: [
-    ['What is Knokim?', 'A free, open source Minecraft Java launcher for Windows. It keeps your profiles, worlds, servers and Modrinth mods in one place, and drops to 26 MB of memory while you play.'],
+    ['What is Knokim?', 'A free, open source Minecraft Java launcher for Windows and Linux. It keeps your profiles, worlds, servers and Modrinth mods in one place, and drops to 26 MB of memory while you play.'],
     ['Do I need to own Minecraft?', 'Yes. You sign in with the Microsoft account you bought it with. Without an account, Knokim won’t start the game.'],
     ['What happens to my worlds in the other launcher?', 'They stay where they are. Knokim copies the ones you pick from the official launcher, Modrinth App, CurseForge, Prism, MultiMC, ATLauncher or GDLauncher and works on the copy, so you can keep using the other one.'],
     ['Can I back up my worlds?', 'Yes. Pick another drive or your cloud folder, such as OneDrive or Google Drive, and Knokim copies the worlds that changed when you close the game. A restored world shows up as a separate one, so it never replaces yours.'],
@@ -131,7 +131,7 @@ export const en: Textos = {
     ['Which versions does it run?', 'The ones Mojang publishes, including old ones and snapshots. Each profile can use Fabric, Forge, NeoForge or Quilt.'],
     ['Does it have CurseForge mods?', 'No, mods come from Modrinth. You can open a CurseForge modpack from its .zip file. Knokim builds the profile and shows you which mods to download by hand.'],
     ['What else can I install from the launcher?', 'Modrinth modpacks, resource packs, shaders and data packs. Servers too, and if one needs mods Knokim builds the profile with them.'],
-    ['Does it work on Mac or Linux?', 'No. Only on Windows 10 and 11.'],
+    ['Does it work on Mac or Linux?', 'On Linux, yes. We tested it on Ubuntu 24.04, Debian 12 and Fedora. Not on Mac yet. On Windows it runs on 10 and up.'],
     ['Why does Windows warn me when I install it?', 'Because the installer isn’t signed. The certificate is paid every year and Knokim charges nothing. The code is published so anyone can check it.'],
   ],
 

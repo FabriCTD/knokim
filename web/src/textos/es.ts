@@ -1,5 +1,5 @@
 export const es = {
-  titulo_pagina: 'Knokim, launcher de Minecraft Java gratis para Windows',
+  titulo_pagina: 'Knokim, launcher de Minecraft Java gratis para Windows y Linux',
   descripcion: 'Trae tus mundos de Modrinth, CurseForge, Prism o el launcher oficial, instala mods de Modrinth y suelta la memoria mientras jugás. Gratis y de código abierto.',
   saltar: 'Ir al contenido',
   menu: 'Secciones',
@@ -11,7 +11,7 @@ export const es = {
   otro_idioma: 'English',
 
   h1: 'Un launcher gratis para Minecraft Java',
-  bajada: 'Es para Windows y de código abierto. Trae los mundos que ya tenés y los mods se instalan desde adentro.',
+  bajada: 'Es para Windows y Linux, y de código abierto. Trae los mundos que ya tenés y los mods se instalan desde adentro.',
   otra_foto: 'Cambiar la foto',
   foto_de: 'Shader {s}, de {a}',
   bajar: 'Bajar para Windows',
@@ -121,7 +121,7 @@ export const es = {
   enlaces: 'Enlaces',
   perdida: 'Esta página no existe',
   preguntas: [
-    ['¿Qué es Knokim?', 'Un launcher de Minecraft Java para Windows, gratis y de código abierto. Junta tus perfiles, mundos, servidores y mods de Modrinth, y baja a 26 MB de memoria mientras jugás.'],
+    ['¿Qué es Knokim?', 'Un launcher de Minecraft Java para Windows y Linux, gratis y de código abierto. Junta tus perfiles, mundos, servidores y mods de Modrinth, y baja a 26 MB de memoria mientras jugás.'],
     ['¿Tengo que tener Minecraft comprado?', 'Sí. Entrás con la cuenta de Microsoft donde lo compraste. Sin cuenta, Knokim no abre el juego.'],
     ['¿Qué pasa con mis mundos del otro launcher?', 'Quedan donde están. Knokim copia los que elijas del launcher oficial, Modrinth App, CurseForge, Prism, MultiMC, ATLauncher o GDLauncher y trabaja sobre la copia, así que podés seguir usando el otro.'],
     ['¿Puedo guardar una copia de mis mundos?', 'Sí. Elegís otro disco o la carpeta de tu nube, como OneDrive o Google Drive, y Knokim copia los mundos que cambiaron cuando cerrás el juego. Al recuperar uno aparece como un mundo aparte, así no pisa el que tenés.'],
@@ -129,7 +129,7 @@ export const es = {
     ['¿Qué versiones abre?', 'Las que publica Mojang, también las viejas y las de prueba. Cada perfil puede llevar Fabric, Forge, NeoForge o Quilt.'],
     ['¿Tiene los mods de CurseForge?', 'No, los mods salen de Modrinth. Podés abrir un modpack de CurseForge desde su archivo .zip. Knokim arma el perfil y te muestra qué mods bajar a mano.'],
     ['¿Qué más se instala desde el launcher?', 'Modpacks, texturas, shaders y datapacks de Modrinth. También servidores, y si uno pide mods Knokim arma el perfil con esos mods.'],
-    ['¿Anda en Mac o en Linux?', 'No. Solo en Windows 10 y 11.'],
+    ['¿Anda en Mac o en Linux?', 'En Linux sí. Lo probamos en Ubuntu 24.04, Debian 12 y Fedora. En Mac todavía no. En Windows anda desde el 10.'],
     ['¿Por qué Windows me avisa al instalarlo?', 'Porque el instalador no está firmado. El certificado se paga todos los años y Knokim no cobra nada. El código está publicado para que cualquiera lo revise.'],
   ],
 

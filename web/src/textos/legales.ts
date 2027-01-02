@@ -67,7 +67,7 @@ export const legales: Record<Idioma, Record<Cual, Legal>> = {
         ['En pocas palabras', ['Knokim no junta estadísticas ni vende datos. No hay un servidor de Knokim que reciba lo que hacés.']],
         ['Qué queda en tu PC', [
           [
-            ['Tu cuenta', 'Tu nombre de jugador y el permiso que da Microsoft para abrir el juego. El permiso se guarda cifrado con Windows. Tu contraseña nunca pasa por Knokim.'],
+            ['Tu cuenta', 'Tu nombre de jugador y el permiso que da Microsoft para abrir el juego. El permiso se guarda cifrado en tu PC. Tu contraseña nunca pasa por Knokim.'],
             ['Tus perfiles', 'Mundos, mods, servidores, ajustes y skins guardadas.'],
             ['Cuánto jugaste', 'Sale de los registros que escribe Minecraft y se usa para el resumen del año.'],
             ['Los registros del juego', 'Knokim los lee para explicar un crasheo. No los manda a ningún lado.'],
@@ -187,7 +187,7 @@ export const legales: Record<Idioma, Record<Cual, Legal>> = {
         ['In short', ['Knokim collects no statistics and sells no data. There is no Knokim server that receives what you do.']],
         ['What stays on your PC', [
           [
-            ['Your account', 'Your player name and the permission Microsoft gives to open the game. The permission is stored encrypted by Windows. Your password never goes through Knokim.'],
+            ['Your account', 'Your player name and the permission Microsoft gives to open the game. The permission is stored encrypted on your PC. Your password never goes through Knokim.'],
             ['Your profiles', 'Worlds, mods, servers, settings and saved skins.'],
             ['How much you played', 'It comes from the logs Minecraft writes and is used for the year in review.'],
             ['The game’s logs', 'Knokim reads them to explain a crash. It sends them nowhere.'],

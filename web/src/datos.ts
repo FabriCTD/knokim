@@ -25,7 +25,7 @@ export async function datosDePortada(idioma: Idioma, url: string, sitio: URL): P
         featureList: [t.mundos_titulo, t.mods_titulo, t.crasheo_titulo, ...t.resto.map(([que, como]) => `${que}. ${como}`)],
         applicationCategory: 'GameApplication',
         applicationSubCategory: 'Minecraft launcher',
-        operatingSystem: 'Windows 10, Windows 11',
+        operatingSystem: 'Windows 10, Windows 11, Linux',
         inLanguage: ['es', 'en'],
         isAccessibleForFree: true,
         license: 'https://www.gnu.org/licenses/gpl-3.0.html',

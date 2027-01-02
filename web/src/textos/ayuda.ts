@@ -12,7 +12,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
       nombre: 'Primeros pasos',
       titulo: 'Primeros pasos con Knokim',
       descripcion: 'Qué necesitás para usar Knokim, cómo entrar con tu cuenta de Microsoft, crear un perfil y abrir Minecraft Java por primera vez.',
-      corta: 'Necesitás Windows 10 u 11 y una cuenta de Microsoft con Minecraft Java comprado. Elegís cómo se ve, entrás con tu cuenta, creás un perfil y apretás Jugar. Java y los archivos del juego se bajan solos.',
+      corta: 'Necesitás Windows 10 u 11, o Linux, y una cuenta de Microsoft con Minecraft Java comprado. Elegís cómo se ve, entrás con tu cuenta, creás un perfil y apretás Jugar. Java y los archivos del juego se bajan solos.',
       partes: [
         ['La primera vez', [{ pasos: [
           'Abrí Knokim y elegí color, fondo y portada. Podés saltear todo y cambiarlo después.',
@@ -53,7 +53,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
         ]],
         ['Duplicar y borrar', [[
           ['Duplicar', 'Hace una copia completa. Sirve para probar mods sin arriesgar el perfil bueno.'],
-          ['Mandar a la papelera', 'El perfil va a la papelera de Windows con sus mundos, así que lo podés recuperar.'],
+          ['Mandar a la papelera', 'El perfil va a la papelera con sus mundos, así que lo podés recuperar.'],
         ]]],
         ['Volver atrás', [
           'Knokim guarda cómo estaban los mods y su configuración antes de cada cambio, y también al empezar cada día que jugás. Quedan los últimos 10 cambios y 30 días.',
@@ -170,7 +170,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
           ['No hay internet', 'Lo que ya se bajó queda guardado y sigue desde ahí.'],
           ['El servidor de descargas no responde', 'Es del lado de Mojang, Modrinth o el loader. Probá en un rato.'],
           ['La descarga llegó dañada varias veces', 'Suele ser un antivirus o una red que cambia los archivos. Probá con otra conexión.'],
-          ['Windows no dejó tocar un archivo', 'Está abierto en otro programa, muchas veces el mismo Minecraft. Cerralo y probá de nuevo.'],
+          ['No se pudo tocar un archivo', 'En Windows está abierto en otro programa, muchas veces el mismo Minecraft. Cerralo y probá de nuevo. En Linux fijate de quién es la carpeta.'],
         ]]],
         ['Cuando se cierra Minecraft', [
           'Knokim lee el registro del juego y te dice el motivo con un botón para arreglarlo. Puede instalar el mod que falta, cambiar una versión, apagar el que falla o ajustar la memoria.',
@@ -193,7 +193,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
       corta: 'Todo está en Configuración, adentro de Aspecto. Los cambios se ven al momento, se guardan solos y se pueden volver atrás en Restablecer sin tocar tus mundos ni tus perfiles.',
       partes: [
         ['Qué se cambia en cada sección', [[
-          ['Color y tema', 'Un color para toda la ventana y los temas Oscuro, Claro, OLED o Como Windows.'],
+          ['Color y tema', 'Un color para toda la ventana y los temas Oscuro, Claro, OLED o el de tu sistema.'],
           ['Fondo', 'Escenas de Knokim, tus capturas o cualquier imagen. Puede ser una fija o que vayan rotando, más oscura o desenfocada.'],
           ['Letra', 'Cuatro estilos y varios tamaños. Los botones crecen con la letra.'],
           ['Botón Jugar', 'Su forma, su tamaño y lo que dice.'],
@@ -214,7 +214,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
       nombre: 'Getting started',
       titulo: 'Getting started with Knokim',
       descripcion: 'What you need to use Knokim, how to sign in with your Microsoft account, create a profile and open Minecraft Java for the first time.',
-      corta: 'You need Windows 10 or 11 and a Microsoft account that owns Minecraft Java. Choose how it looks, sign in, create a profile and press Play. Java and the game files download on their own.',
+      corta: 'You need Windows 10 or 11, or Linux, and a Microsoft account that owns Minecraft Java. Choose how it looks, sign in, create a profile and press Play. Java and the game files download on their own.',
       partes: [
         ['The first time', [{ pasos: [
           'Open Knokim and pick your color, background and home. You can skip it all and change it later.',
@@ -255,7 +255,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
         ]],
         ['Duplicate and delete', [[
           ['Duplicate', 'Makes a full copy. Handy for trying mods without risking the good profile.'],
-          ['Send to recycle bin', 'The profile goes to the Windows recycle bin with its worlds, so you can get it back.'],
+          ['Send to recycle bin', 'The profile goes to the recycle bin with its worlds, so you can get it back.'],
         ]]],
         ['Going back', [
           'Knokim saves how your mods and their settings were before each change, and also at the start of each day you play. It keeps the last 10 changes and 30 days.',
@@ -372,7 +372,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
           ['No internet', 'What’s already downloaded is kept and it continues from there.'],
           ['The download server isn’t responding', 'It’s on the side of Mojang, Modrinth or the loader. Try again in a while.'],
           ['A download arrived damaged several times', 'Usually an antivirus or a network that alters files. Try another connection.'],
-          ['Windows blocked a file', 'It’s open in another program, often Minecraft itself. Close it and try again.'],
+          ['A file couldn’t be changed', 'On Windows it’s open in another program, often Minecraft itself. Close it and try again. On Linux, check who owns the folder.'],
         ]]],
         ['When Minecraft closes', [
           'Knokim reads the game log and tells you the reason, with a button to fix it. It can install a missing mod, change a version, turn off the one that fails or adjust the memory.',
@@ -395,7 +395,7 @@ export const ayudas: Record<Idioma, Record<Ayuda, Texto>> = {
       corta: 'It’s all in Settings, under Appearance. Changes show right away, save on their own and can be undone in Reset without touching your worlds or profiles.',
       partes: [
         ['What each section changes', [[
-          ['Color and theme', 'One color for the whole window and the Dark, Light, OLED or Match Windows themes.'],
+          ['Color and theme', 'One color for the whole window and the Dark, Light, OLED or system themes.'],
           ['Background', 'Knokim’s scenes, your screenshots or any picture. Keep one fixed or let them rotate, darker or blurred.'],
           ['Font', 'Four styles and several sizes. Buttons grow with the text.'],
           ['Play button', 'Its shape, its size and what it says.'],
